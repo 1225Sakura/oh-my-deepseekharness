@@ -1,5 +1,6 @@
 ---
 name: execute
+tier: core
 description: 把已批准的任务落地为能跑、有验证证据的代码
 when-to-use: 工作已理解、任务就是把它做出来——已有批准的计划或规格，需要实现并附验证证据。不适用于：想法还模糊（先 plan 或 deep-interview）、纯评估已有工作（用 review/verify）。
 ---

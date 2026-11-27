@@ -13,7 +13,7 @@ import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import {
   stripNonActivating, detectKeyword, buildArmedState,
-  writeModeState, readBackViaStateRead, renderActivationNotice, registerKeywordHook,
+  writeModeState, readBackViaStateRead, renderActivationNotice, registerKeywordHook, LOOKOUT_TARGETS,
 } from '../../lib/hook.js'
 
 async function tmpWorkdir() {
@@ -218,6 +218,49 @@ test('监听器：命中 → 模式状态落盘 + 下游注入 [MAGIC KEYWORD] �
     expect(injected.source).toEqual({ kind: 'oh-my-dsh:keyword-hook' }) // v4：对象形态（原断言编码了裸字符串缺陷）
     // 命中日志行（e2e 证据面）
     expect(infos.some(l => l.includes('[keyword-hook] hit trigger=\'cancelomd\''))).toBe(true)
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
+test('0.9.0 lookout 注入：autopilot 命中 → 激活块附带飞行前扫描摘要；lookout 抛错 → 不注入不影响激活；非目标模式不调 lookout', async () => {
+  expect([...LOOKOUT_TARGETS].sort()).toEqual(['autopilot', 'ralph'])
+  const cwd = await tmpWorkdir()
+  const calls = []
+  const lookout = async (args) => { calls.push(args); return { findings: [{ severity: 'warn', code: 'workspace.dirty', message: '工作树有未提交改动' }], summary: { block: 0, warn: 1, info: 0 } } }
+  const { ctx, captured } = fakeCtx()
+  await registerKeywordHook(ctx, { createUserMessage: fakeCreateUserMessage, config: { stateDir: '.omd' }, stateTable: TABLE, lookout })
+  try {
+    const out = await captured['agent/pre-step'](
+      { agent: { session: { header: { id: 'sess-LO', cwd } } }, messages: [userMsg('autopilot 帮我做一个字数统计工具')] },
+      async () => ({ kind: 'enter', messages: [userMsg('autopilot 帮我做一个字数统计工具')] }),
+    )
+    const injected = out.messages.at(-1).content[0].text
+    expect(injected).toContain('[MAGIC KEYWORD: autopilot]')
+    expect(injected).toContain('lookout：0 block / 1 warn / 0 info')
+    expect(injected).toContain('⚠ [workspace.dirty] 工作树有未提交改动')
+    expect(calls).toHaveLength(1)
+    expect(calls[0].brief).toContain('字数统计工具')
+    expect(calls[0].cwd).toBe(cwd)
+
+    // 抛错 → 激活块无 lookout 段，但激活照常
+    const { ctx: ctx2, captured: captured2 } = fakeCtx()
+    await registerKeywordHook(ctx2, { createUserMessage: fakeCreateUserMessage, config: { stateDir: '.omd' }, stateTable: TABLE, lookout: async () => { throw new Error('scan boom') } })
+    const out2 = await captured2['agent/pre-step'](
+      { agent: { session: { header: { id: 'sess-LO2', cwd } } }, messages: [userMsg('ralph: 同步徽章')] },
+      async () => ({ kind: 'enter', messages: [userMsg('ralph: 同步徽章')] }),
+    )
+    const injected2 = out2.messages.at(-1).content[0].text
+    expect(injected2).toContain('[MAGIC KEYWORD: ralph]')
+    expect(injected2).not.toContain('lookout：')
+
+    // 非目标模式（cancel）→ 不调 lookout
+    const { ctx: ctx3, captured: captured3 } = fakeCtx()
+    const calls3 = []
+    await registerKeywordHook(ctx3, { createUserMessage: fakeCreateUserMessage, config: { stateDir: '.omd' }, stateTable: TABLE, lookout: async (a) => { calls3.push(a); return { findings: [], summary: { block: 0, warn: 0, info: 0 } } } })
+    await captured3['agent/pre-step'](
+      { agent: { session: { header: { id: 'sess-LO3', cwd } } }, messages: [userMsg('cancelomd')] },
+      async () => ({ kind: 'enter', messages: [] }),
+    )
+    expect(calls3).toHaveLength(0)
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
 

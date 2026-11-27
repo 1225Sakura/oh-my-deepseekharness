@@ -1,5 +1,6 @@
 ---
 name: cancel
+tier: core
 description: Use when canceling any active omd mode (autopilot, ralph, team, ralplan, deep-interview) — cancelomd/stopomd — and cleaning up mode state.
 when-to-use: Triggered by the `cancelomd` / `stopomd` keywords or the `/omd-cancel` command; also when the user says stop while a mode is active, or when a mode finished and needs proper state cleanup. Deliberately does NOT match bare "cancel"/"stop" to avoid false triggers in everyday language.
 ---
@@ -43,10 +44,10 @@ Auto-detects which mode is active and cancels it in dependency order:
 
 Follow the team shutdown protocol (spec §3.4):
 
-1. Read team state (`omd_state_read({ mode: "team" })`) for the roster of active teammates.
-2. Send each teammate a shutdown instruction via `send_message`; idle/ready teammates wake on the message.
+1. Read team state (`omd_state_read({ mode: "team" })`) for `members` (the teammate-name list); if empty, fall back to `list_agents` and take every non-`lead` row.
+2. For each name, `send_message({ agent: <name>, message: "shutdown" })`; idle/ready teammates wake on the message.
 3. Wait for confirmations. Because dsh is message-driven (no timer face), confirmation is event-driven: process responses as they arrive at the next model step; do not busy-poll.
-4. `list_agents` to confirm no member is still running; `interrupt_agent` any member that ignores shutdown.
+4. `list_agents` to confirm no member is still `running`; only when `interrupt_agent` is in the tool surface (built-in presets disable it by default), `interrupt_agent({ agent: <name> })` any member that ignores shutdown.
 5. Only after all members are confirmed stopped or interrupted: `omd_state_clear({ mode: "team" })`.
 6. Record unresponsive members in the cancellation report.
 

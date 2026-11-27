@@ -1,5 +1,6 @@
 ---
 name: cancel
+tier: core
 description: 取消任何活跃的 omd 执行模式（autopilot、ralph、team、ralplan、deep-interview）并清理模式状态
 when-to-use: 由 `cancelomd` / `stopomd` 关键词或 `/omd-cancel` 命令触发；也用于模式活跃时用户说停、或模式完成后需要正规清理状态。刻意不匹配裸 "cancel"/"stop"，防日常用语误触发。
 ---
@@ -43,10 +44,10 @@ when-to-use: 由 `cancelomd` / `stopomd` 关键词或 `/omd-cancel` 命令触发
 
 走 team 关闭协议（规格 §3.4）：
 
-1. `omd_state_read({ mode: "team" })` 读活跃队员名册。
-2. 用 `send_message` 给每个队员发 shutdown 指令；idle/ready 队员收到消息即唤醒。
+1. `omd_state_read({ mode: "team" })` 读 `members`（队员名清单）；若为空，`list_agents` 兜底取全部非 `lead` 行。
+2. 对每个名字 `send_message({ agent: <name>, message: "shutdown" })`；idle/ready 队员收到消息即唤醒。
 3. 等确认。dsh 是消息驱动（无定时器面），确认是事件驱动的：在下一个模型步骤处理到达的回复，不轮询。
-4. `list_agents` 确认无队员仍在运行；无视 shutdown 的队员用 `interrupt_agent` 打断。
+4. `list_agents` 确认无队员仍为 `running`；仅当 `interrupt_agent` 在工具面时（内置预置默认关闭）对无视 shutdown 的队员 `interrupt_agent({ agent: <name> })`。
 5. 全部队员确认停止或被 interrupt 之后才 `omd_state_clear({ mode: "team" })`。
 6. 无响应队员记入取消报告。
 

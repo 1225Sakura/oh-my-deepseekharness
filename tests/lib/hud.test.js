@@ -116,6 +116,18 @@ test('renderCard：stale 主模式含锁定子串「未更新」；stale 行保�
   expect(lines[lines.length - 1]).toContain('未更新')    // stale 行保底最后一条
 })
 
+test('0.9.0 renderCard：detail.interventions 有信号 → 预算内追加「⚠ 干预信号」行；无信号零变化', () => {
+  const view = buildHudView({
+    status: { activeCount: 1, modes: [{ mode: 'autopilot', sessionId: 's1', current_phase: 'execution', iteration: 3, updatedAt: '2026-11-27T00:00:00.000Z' }] },
+    stats: {},
+  })
+  const plain = renderCard(view.summary, view.detail)
+  expect(plain).not.toContain('干预信号')
+  const withIv = renderCard(view.summary, { ...view.detail, interventions: [{ code: 'repeated-error', message: '同一错误已出现 3 次' }, { code: 'stale-teammate', message: '队员 impl 超时' }] })
+  expect(withIv).toContain('⚠ 干预信号 2 项：同一错误已出现 3 次')
+  expect(withIv.split('\n').length).toBeLessThanOrEqual(8)
+})
+
 test('renderCard：空态（HUD 重设计 R1）——「没有运行」+ 上次活动行 + 启动提示 + 记忆行', () => {
   const card = renderCard(summarize({ status: { activeCount: 0, modes: [] }, stats: { working: 1 } }))
   const lines = card.split('\n')

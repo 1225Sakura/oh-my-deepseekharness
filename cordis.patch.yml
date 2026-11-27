@@ -1,10 +1,11 @@
 # oh-my-dsh bundle patch: mounts the omd orchestration plugin into the host
 # composition of a dsh profile. The plugin registers the protocol section,
 # bilingual skills/role cards, /omd-doctor /omd-cancel commands and the
-# omd_memory_*/omd_delegate/omd_state_* tool families in-process
-# (58 state-plane tools register via ctx.tools.register — no child process).
+# omd_memory_*/omd_delegate/omd_context_audit/omd_lookout/omd_interventions/omd_defend_*
+# tool families in-process (38 omd_* tools register via ctx.tools.register — no child process).
 #
 # Install: `dsh plugin --profile <name> add @sakura12/oh-my-deepseekharness` (npm or a local path).
+# Requires dsh >=0.2.0-rc.1 <0.3.0 (0.9.0 dropped the 0.1.x lines).
 - insert:
     - id: oh-my-dsh
       name: '@sakura12/oh-my-deepseekharness'

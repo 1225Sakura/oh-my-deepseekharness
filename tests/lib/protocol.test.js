@@ -87,6 +87,15 @@ test('S8-C1/C2：协议路由表注记 omd_delegate 硬路由语义（细节已�
   expect(text).toContain('硬路由')
 })
 
+test('0.9.0 ralph 分工：协议明示 omd ralph（PRD+证据契约）与宿主原生 ralph 工具（轻量 fresh-agent）的边界；graph 残留清零', () => {
+  const text = renderProtocol({ config: Config.parse({}), probeReport: {}, roles: [] })
+  expect(text).toContain('ralph 分工')
+  expect(text).toMatch(/omd ralph.*PRD.*证据契约/)
+  expect(text).toMatch(/宿主原生 `ralph` 工具.*fresh-agent/)
+  expect(text).toMatch(/不独立验证/)
+  expect(text).not.toContain('graph 运行控制') // graph 运行时已退役，协议不再提及
+})
+
 test('renderProtocol 是同步函数且完整渲染遵守 2–7KiB 总字节预算（三期瘦身下限同步收缩）', () => {
   const roles = Array.from({ length: 33 }, (_, i) => ({ name: `omd-agent-${i}`, tier: 'high' }))
   const probeReport = { core: { status: 'failure', detail: 'x'.repeat(1000) } }
@@ -157,18 +166,23 @@ test('team 技能承载宿主工作法与五阶段纪律，双语正文均可独
   const zh = await readFile(join(root, 'assets/skills/team/SKILL.zh.md'), 'utf8')
   const en = await readFile(join(root, 'assets/skills/team/SKILL.md'), 'utf8')
   for (const doc of [zh, en]) {
-    for (const tool of ['spawn_teammate', 'send_message', 'team_task_create', 'team_task_update',
+    // 0.9.0 dsh 0.2.2 契约：队员原语是 subagent/subagent_fork（可命名），send_message 按名寻址；
+    // spawn_teammate 是幻觉名（宿主无此工具）——断言其不再出现
+    for (const tool of ['subagent', 'send_message', 'list_agents', 'team_task_create', 'team_task_update',
       'wait_agent', 'interrupt_agent', 'omd_handoff_write', 'omd_state_write', 'omd_state_clear'])
       expect(doc).toContain(tool)
-    expect(doc).toContain('expectUpdatedAt')
+    expect(doc).not.toContain('spawn_teammate')
+    expect(doc).toContain('agent:') // send_message 按名寻址形状
     expect(doc).toMatch(/五阶段|five-stage/)
     expect(doc).toMatch(/team-plan/)
     expect(doc).toMatch(/team-fix/)
-    expect(doc).toContain('叶子执行者')
-    expect(doc).toContain('互斥')
+    expect(doc).toMatch(/叶子执行者|leaf executor/)
+    expect(doc).toMatch(/互斥|mutual exclusion/)
+    // interrupt_agent 默认关闭的事实必须写明（宿主 0.2.2-rc.1 subagent-interrupt-default）
+    expect(doc).toMatch(/默认关闭|[Dd]isabled by default/)
   }
   expect(zh).toContain('运行时就是宿主')
   expect(zh).toContain('交接文档')
-  expect(en).toContain('the runtime IS the host')
+  expect(en).toMatch(/the runtime IS the host/i)
   expect(en).toContain('handoff docs')
 })

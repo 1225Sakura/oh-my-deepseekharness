@@ -79,7 +79,7 @@
 | 22 | 阶段交接 handoff_* | ✅ 维持 | `handoff.mjs` **3 工具**（本轮枚举） | 上游交接为 team skill 交接文档约定 |
 | 23 | wiki 知识库 | ✅ 维持 | `assets/skills/wiki/`「会话边界清单」（R-4 维持） | 仍在（`skills/wiki`） |
 | 24 | trace 时间线工具面 | ✅ 维持 | `trace.mjs` **4 工具** + `.omd/trace/<id>.jsonl` append-only；另有 events.jsonl 派发审计面（U8，`lib/events.js`） | 仍在（`skills/trace`）；上游新 refit 消费同类仪表面 → 评估 #7 ⚠️部分 |
-| 25 | 代码智能 MCP | ✅ 维持 | `codeintel.mjs` **9 工具**（ast_grep_search/replace + lsp 七面；napi 缺席显式报错） | 上游无对应 MCP 面（omd 自有） |
+| 25 | 代码智能 MCP | ✅ 维持（0.9.0 形态变更） | `codeintel.mjs` **3 工具**：ast_grep_search/replace + `lsp_query`（宿主 `ctx.lsp` 缝薄适配器，单工具 4 操作 definition/references/implementation/hover；原自研 7 工具 vscode-jsonrpc 进程管理退役）；napi 缺席/宿主未挂 dsh-lsp 均显式报错 | 上游无对应 MCP 面（omd 自有）；LSP 走宿主 seam 是 dsh-native 一贯方向 |
 | 26 | 会话历史搜索 | 🚫 维持（R-1） | dsh 宿主 `recall` 为正规面 | 仍在上游（`src/tools/session-history-tools.ts` + `cli session-search`）——上游存在不改变宿主面判定，R-1 维持 |
 
 ### E. Hook 矩阵（3）

@@ -40,7 +40,7 @@ when-to-use: 开一个人类与 agent 共建的仓库；知识只存在于人脑
 
 - `CLAUDE.md` 在吗？`AGENTS.md` 在吗？（规则：任一存在就原地扩展；把缺失的那个建成一行指针指向另一个；**绝不两个都新建**）
 - `GLOSSARY.md`、`docs/adr/`、`docs/standards/`、`docs/business/`、`design-system/`、`.dsh/skills/`、`scripts/`、`.gitattributes`——哪些在、哪些缺？
-- omd 插件装了吗？——只在 omd 会话内值得查（看系统提示词的 omd 协议段和 `omd_state_*` 等 58 个内置工具）；不在就静默跳过（有没有 omd，harness 都能跑）
+- omd 插件装了吗？——只在 omd 会话内值得查（看系统提示词的 omd 协议段和 `omd_state_*` 等 38 个内置工具）；不在就静默跳过（有没有 omd，harness 都能跑）
 
 先报告地图，再动手。
 

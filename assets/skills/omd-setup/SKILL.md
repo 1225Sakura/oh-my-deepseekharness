@@ -49,8 +49,12 @@ All keys with defaults:
 | `routing.defaultTier` | `medium` | Fallback tier for off-table roles (audited as fallback in run-state.json) |
 | `stateDir` | `.omd` | Project state directory name (renaming caveat: protocol/skill docs use `.omd/` in examples throughout; rename only if you must) |
 | `team.staleAfterMs` | `300000` | Worker no-heartbeat stale threshold |
+| `hudRoute` | `true` | HUD data-route switch (false = the loopback read-only route is not registered) |
+| `hudPreset` | `focused` | HUD panel preset: `minimal` / `focused` / `full` |
 | `codeIntel.astGrep` | `true` | ast_grep_* switch (tool errors explicitly when @ast-grep/napi is absent) |
-| `codeIntel.lspServers` | `{}` | LSP registry: `{ <name>: { command, args?, languages?, env? } }`; servers themselves come from the user environment |
+| `codeIntel.lsp` | `true` | `omd_lsp_query` switch — runs over the host `ctx.lsp` seam (the host must mount `@deepseek-ai/dsh-lsp` + `dsh-lsp-stdio`; language servers are configured on the host `lsp-stdio` row). `codeIntel.lspServers` was removed in 0.9.0 |
+| `defend.mode` | `monitor` | Safety gate: `off` no scan / `monitor` record everything, never change decisions / `enforce` decide by tier (block→deny, ask→ask) |
+| `defend.tiers` | `{}` | Per-code or per-prefix tier override, e.g. `{ "inject.": "block", "path.env": "allow" }` |
 | `autopilot.maxIterations` | `10` | autopilot goal round cap (also `create_goal`'s `max_goal_rounds`) |
 | `autopilot.maxQaCycles` | `5` | autopilot QA loop bound |
 | `autopilot.maxValidationRounds` | `3` | autopilot re-validation bound |

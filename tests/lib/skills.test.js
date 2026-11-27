@@ -2,7 +2,8 @@ import { test, expect } from 'vitest'
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadAssets, registerAssets } from '../../lib/skills.js'
+import { fileURLToPath } from 'node:url'
+import { loadAssets, registerAssets, compressDescription, tierStats, SUMMARY_MAX_CHARS } from '../../lib/skills.js'
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'omd-'))
@@ -92,4 +93,99 @@ test('损坏 frontmatter 回归钉（主动深审轮 R1 重要项）：单文件
     expect(assets.roles.some(r => r.name === 'broken-agent')).toBe(false)
     expect(assets.errors.filter(e => e.includes('资产解析失败')).length).toBe(2) // skill+agent 各一条
   } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+// ---------- 0.9.0 分层目录 ----------
+
+test('compressDescription：≤上限整句保留（信息不丢）；超上限取首分句；显式 summary 优先；无分句截断加省略号', () => {
+  // 短描述（≤96）即使含 —— 也整句保留——压缩是预算机制，不是信息销毁
+  expect(compressDescription('只读的深度仓库分析通道——返回带显式置信度的结论')).toBe('只读的深度仓库分析通道——返回带显式置信度的结论')
+  // 超上限 → 首分句
+  expect(compressDescription('Use when a task needs facts about DSH; and when the user asks to design, review, build, install, enable, or debug a DSH plugin bundle')).toBe('Use when a task needs facts about DSH')
+  expect(compressDescription('用回归安全、删除优先的流程清理 AI 生成的代码残渣，支持只评审模式（--review）')).toBe('用回归安全、删除优先的流程清理 AI 生成的代码残渣，支持只评审模式（--review）')
+  expect(compressDescription('任意长描述', '显式摘要优先')).toBe('显式摘要优先')
+  const long = '无分隔符的超长描述'.repeat(30)
+  const out = compressDescription(long)
+  expect(out.length).toBe(SUMMARY_MAX_CHARS)
+  expect(out.endsWith('…')).toBe(true)
+  expect(compressDescription('短')).toBe('短')
+  expect(compressDescription(undefined)).toBe('')
+})
+
+async function tieredFixture() {
+  const root = await mkdtemp(join(tmpdir(), 'omd-tier-'))
+  await mkdir(join(root, 'agents'), { recursive: true })
+  const mk = async (dir, fm, body) => {
+    await mkdir(join(root, 'skills', dir), { recursive: true })
+    await writeFile(join(root, 'skills', dir, 'SKILL.md'), `---\n${fm}\n---\n${body}\n`)
+  }
+  await mk('core-one', 'name: core-one\ndescription: core skill with a fairly long description that must stay intact——and more\ntier: core', 'CORE')
+  await mk('ext-one', 'name: ext-one\ndescription: extension skill——lots of elaboration that should never reach the catalog because it exceeds the summary budget we set for the model-facing skill directory', 'EXT')
+  await mk('ext-two', 'name: ext-two\ndescription: whatever\ntier: extension\nsummary: 自定义摘要', 'EXT2')
+  await mk('ext-three', 'name: ext-three\ndescription: no tier field defaults to extension——and a long tail that pushes this description well past the summary budget limit for the catalog', 'EXT3')
+  return root
+}
+
+test('loadAssets 读 tier/summary：core 保留全文，extension 生成压缩摘要；无 tier 字段默认 extension', async () => {
+  const root = await tieredFixture()
+  try {
+    const assets = await loadAssets({ assetsRoot: root, language: 'en' })
+    const by = Object.fromEntries(assets.skills.map(s => [s.name, s]))
+    expect(by['core-one'].tier).toBe('core')
+    expect(by['ext-one'].tier).toBe('extension')
+    expect(by['ext-two'].tier).toBe('extension')
+    expect(by['ext-three'].tier).toBe('extension')
+    expect(by['ext-one'].summary).toBe('extension skill')
+    expect(by['ext-two'].summary).toBe('自定义摘要') // 显式 summary 优先
+    expect(by['ext-three'].summary).toBe('no tier field defaults to extension')
+    expect(by['core-one'].description).toContain('and more') // 原描述不丢
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+test('registerAssets 分层注册：core 目录带全文 description，extension 目录带 summary；正文完整', async () => {
+  const root = await tieredFixture()
+  try {
+    const assets = await loadAssets({ assetsRoot: root, language: 'en' })
+    const registered = []
+    registerAssets({ skills: { register: e => registered.push(e) } }, assets)
+    const by = Object.fromEntries(registered.map(e => [e.name, e]))
+    expect(by['core-one'].description).toContain('and more')
+    expect(by['ext-one'].description).toBe('extension skill')
+    expect(by['ext-two'].description).toBe('自定义摘要')
+    expect(by['ext-three'].description).toBe('no tier field defaults to extension')
+    // 正文完整（skill 工具加载时读全文）
+    expect(by['ext-one'].content).toContain('EXT')
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+test('tierStats：core/extension 计数与目录字符节省', async () => {
+  const root = await tieredFixture()
+  try {
+    const assets = await loadAssets({ assetsRoot: root, language: 'en' })
+    const st = tierStats(assets)
+    expect(st.core).toBe(1)
+    expect(st.extension).toBe(3)
+    expect(st.savedChars).toBeGreaterThan(0)
+    expect(st.catalogChars).toBeLessThan(st.fullChars)
+    expect(st.catalogChars).toBe(registeredDescLen(assets))
+    function registeredDescLen(a) {
+      const reg = []
+      registerAssets({ skills: { register: e => reg.push(e) } }, a)
+      return reg.reduce((n, e) => n + e.description.length, 0)
+    }
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+test('真实资产：core 集合 == protocol.CORE_SKILLS；分层后目录字符数显著低于全文本', async () => {
+  const root = join(fileURLToPath(new URL('../../', import.meta.url)), 'assets')
+  const { CORE_SKILLS } = await import('../../lib/protocol.js')
+  const assets = await loadAssets({ assetsRoot: root, language: 'zh' })
+  const core = assets.skills.filter(s => s.tier === 'core').map(s => s.name).sort()
+  expect(core).toEqual([...CORE_SKILLS].sort())
+  const st = tierStats(assets)
+  expect(st.core).toBe(13)
+  expect(st.extension).toBe(assets.skills.length - 13)
+  // 扩展摘要全部不超上限；整体目录至少省 25%
+  for (const s of assets.skills) if (s.tier === 'extension') expect(s.summary.length).toBeLessThanOrEqual(SUMMARY_MAX_CHARS)
+  expect(st.savedChars / st.fullChars).toBeGreaterThan(0.25)
 })

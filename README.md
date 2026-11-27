@@ -1,6 +1,6 @@
 # oh-my-dsh (omd)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 377 passed](https://img.shields.io/badge/tests-377%20passed-brightgreen)](./tests)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 417 passed](https://img.shields.io/badge/tests-417%20passed-brightgreen)](./tests)
 
 **DeepSeek Harness 的多智能体编排层** —— OMC / OMX 编排理念的 dsh 宿主适配实现。
 Multi-agent orchestration layer for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), adapted from:
@@ -8,7 +8,7 @@ Multi-agent orchestration layer for [DeepSeek Harness](https://github.com/deepse
 - [oh-my-claudecode (OMC)](https://github.com/Yeachan-Heo/oh-my-claudecode) — Claude Code 编排层
 - [oh-my-codex (OMX)](https://github.com/Yeachan-Heo/oh-my-codex) — Codex 编排层
 
-omd 以单个 dsh 插件交付：注入编排协议到系统提示词、注册 48 个 skill 目录 + 33 个 `omd-agent-*` 角色卡（64 个双语文件，会话技能目录共 80 条）与 3 个斜杠命令、提供 34 个进程内注册的状态/记忆/协调/代码智能工具（`ctx.tools.register` 直注册，无子进程；cwd/sessionId 自动从会话锚派生）。三种执行模式（autopilot / ralph / team）：autopilot 与 ralph 由 dsh 原生 `goal` / `ralph` 工具驱动前台循环；team 由宿主原生 `agentTeams` 面承载（`spawn_teammate`/`send_message`/`team_task_*`/`wait_agent`），omd 只贡献五阶段纪律与交接文档（lib/team.js 领队运行时已退役）。
+omd 以单个 dsh 插件交付：注入编排协议到系统提示词、注册 48 个 skill 目录（**分层目录**：core 13 带全文描述常驻，extension 35 只带压缩摘要——目录 token 省 30%）+ 33 个 `omd-agent-*` 角色卡（64 个双语文件；角色卡不进目录，派发时内联全文）与 3 个斜杠命令、提供 38 个进程内注册的 `omd_` 前缀工具（`ctx.tools.register` 直注册，无子进程；`cwd`/`sessionId` 自动从会话锚派生）。三种执行模式（autopilot / ralph / team）：autopilot 与 ralph 由 dsh 原生 `goal` 循环驱动前台迭代；team 由宿主原生 subagent 面承载（`subagent`/`subagent_fork` 按名编排 + `send_message`/`list_agents`/`wait_agent`），omd 只贡献五阶段纪律与交接文档。0.9.0 新增四个自愈面：**上下文审计**、**飞行前扫描**、**干预面**、**安全门**。
 
 ---
 
@@ -24,11 +24,11 @@ dsh plugin --profile <profile> add /path/to/oh-my-deepseekharness
 
 > `<profile>` 是 dsh 的隔离配置/插件组合单元（本机如 `web`）；`dsh plugin` 实为转发 pnpm 到该 profile 目录，add/remove 均用 npm 包名。**装完必须重启或重载 profile**（重开 `dsh web`）再开新会话，插件树才会重载生效——然后在会话里输入「setup omd」走安装向导，或直接 `/omd-doctor` 验装。
 
-要求：Node.js ≥ 22.19；dsh 宿主兼容范围以 package.json 的 peerDependencies 为权威（0.1.2 / 0.1.5 / 0.1.7 三条 0.1.x 线与 ≥0.2.0-rc 线；0.2.0-rc.2 与 0.2.1-rc.5 实测全绿——0.2.1 删除了 subagents 服务级 `start`（改 `startActivation`），0.7.1 起 `omd_delegate` 经双形态 feature-detect 自适应新旧两线）。兼容性质证的逐条证据台账是仓内审计产物（`.omd/plans/`，gitignored），不随 npm 包发布。所有 `@deepseek-ai/*` 依赖均为宿主义务（peerDependencies，缺失自动降级，见下文「依赖边界」）。可选能力依赖（optionalDependencies，缺席显式降级不阻断）：`@ast-grep/napi`（ast_grep_* 工具）、`vscode-jsonrpc` / `vscode-languageserver-protocol` / `vscode-uri`（lsp_* 工具）。
+要求：Node.js ≥ 22.19；**dsh 宿主 `>=0.2.0-rc.1 <0.3.0`**（0.9.0 起收窄到 0.2.x 线，放弃 0.1.x；实装 0.2.2-rc.5 实测全绿——宿主 `dsh-app-boot` 用 `includePrerelease:true` 判定 engines，rc 预发布线全部覆盖）。所有 `@deepseek-ai/*` 依赖均为宿主义务（peerDependencies，缺失自动降级，见下文「依赖边界」）。可选能力依赖（optionalDependencies，缺席显式降级不阻断）：`@ast-grep/napi`（`omd_ast_grep_*`）。LSP 能力自 0.9.0 起走宿主 `ctx.lsp` 能力缝（需宿主挂载 `@deepseek-ai/dsh-lsp` + `dsh-lsp-stdio`，omd 不再自带语言服务器进程管理）。
 
 验装：安装后在会话中输入 `/omd-doctor`（不确定可用入口时先 `/omd` 看速查）。
 
-**开发改动 → GUI 生效（install-local）**：profile 依赖若从 npm 解析（如 `^0.4.9`），仓库里的改动不会到达运行中的 GUI（2026-10-26 审查实证：实装 0.4.9 vs 仓库 0.5.1 漂移）。闭合链路：
+**开发改动 → GUI 生效（install-local）**：profile 依赖若从 npm 解析（如 `^0.8.1`），仓库里的改动不会到达运行中的 GUI。闭合链路：
 
 ```powershell
 pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重启 dsh web
@@ -44,9 +44,11 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 
 | 模式 | 一句话示例 | 说明 |
 |---|---|---|
-| **autopilot** | `autopilot 帮我做一个 CLI 字数统计工具` | 自然语言触发，goal 驱动的全流程自动编排（访谈→规划→执行→双评审门→沉淀检查点） |
+| **autopilot** | `autopilot 帮我做一个 CLI 字数统计工具` | 自然语言触发，goal 驱动的全流程自动编排（访谈→规划→执行→双评审门→沉淀检查点）；命中时飞行前扫描自动随激活块注入 |
 | **ralph** | `ralph: 把 README 的测试徽章数字同步到当前实际值` | 显式触发：行首 `ralph:` 或「用 ralph …」（锚定守卫防误触发；`/ralph` 斜杠形态经技能面加载，同效）；PRD + 证据契约的迭代循环，前台阻塞 |
-| **team** | `用 team 调研插件市场生态并出报告` | 无关键词，只能显式调用；五阶段流水线 + 宿主原生协作面（`spawn_teammate` 队员 / `team_task_*` 任务板 / `send_message` 信箱 / `wait_agent` 收变 / `omd_handoff_*` 交接） |
+| **team** | `用 team 调研插件市场生态并出报告` | 无关键词，只能显式调用；五阶段流水线 + 宿主原生协作面（队员经 `omd_delegate({ role, name })` 或 `subagent({ name })` 命名派发 / `send_message({ agent })` 按名通信 / `team_task_*` 任务板（宿主挂载 agent-team 时）/ `omd_handoff_*` 交接） |
+
+**ralph 分工**（宿主 0.2.2 自带原生 `ralph` 工具）：omd ralph = PRD + 证据契约 + 独立 verifier 签字的前台循环；原生 `ralph` = 无 PRD 的轻量 fresh-agent 循环（只有有界报告、不独立验证）。用户显式要 Ralph 式迭代且不需证据台账时才用原生；要可审计的"完成"用 omd ralph。
 
 三个斜杠命令与取消/诊断入口：
 
@@ -66,16 +68,20 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 
 | 维度 | 内容 |
 |---|---|
-| 执行模式 | **3** 种：autopilot（goal 循环）/ ralph（PRD 迭代）/ team（五阶段流水线 + 领队运行时），模式互斥 + 触发守卫防误触发 |
-| 角色 | **33** 个委派角色卡（`omd-agent-*`：OMC 19 + OMX 移植 14——api-reviewer / style-reviewer / performance-reviewer / quality-reviewer / quality-strategist / build-fixer / dependency-expert / information-architect / vision / product-analyst / product-manager / ux-researcher / researcher / explore-harness），各带档位（low 5 / medium 17 / high 11）与职责资产 |
-| Skills | **49** 个（中英双语资产）：3 执行模式 + 规划 + 质量 + 研究 + 记忆 + 基础设施与元 + OMX 移植 4（analyze / best-practice-research / design / performance-goal） |
-| 内置工具 | **34** 个（进程内 `ctx.tools.register` 直注册，`omd_` 前缀，无子进程）：`omd_state_*`×5 / `omd_notepad_*`×6 / `omd_prd_*`×4 / `omd_handoff_*`×3 / `omd_events_*`×1/ `omd_trace_*`×4 / `omd_hud_*`×2 / 代码智能×9（`omd_ast_grep_*`×2 + `omd_lsp_*`×7）；`cwd`/`sessionId` 由 `exec.agent` 会话锚自动派生（cwd 可显式覆盖用于多仓/worktree）。graph DAG 运行时已退役——声明式编排直接用宿主 workflow 工具 |
-| Team 纪律 | 五阶段流水线（team-plan→prd→exec→verify→fix(≤3)→终态）+ 交接文档契约（`omd_handoff_*` 五段固定格式）；协作/生命周期/任务板由宿主原生 `agentTeams` 承载（`spawn_teammate`/`send_message`/`team_task_*`/`wait_agent`/`interrupt_agent`），大改动用宿主 `worktrees` 工具隔离——`lib/team.js` 领队运行时已退役（二期③） |
-| HUD | 三层承载：web GUI 右侧边栏 `omd-hud` 面板（client half，`lib/client.js`，自适应轮询五要素卡：活跃 5s，空转退避至 ≤30s；full preset 另渲染「队员」「工具调用」两区）/ 数据路由 `GET /oh-my-dsh/hud.json`（loopback 私有面另聚合 team registry 为 `workers`、聚合 `.omd/state/events.jsonl` 派发事件总线为 `toolCalls`）/ 工具面 `omd_hud_render` `omd_hud_summary`（CLI 会话同款摘要） |
-| 代码智能 | `omd_ast_grep_search` / `omd_ast_grep_replace`（结构化语法检索/重写，$VAR/$$$VARS 元变量，dryRun 默认不落盘）；`omd_lsp_start/stop/status/document_symbols/references/definition/diagnostics`（Config `codeIntel.lspServers` 注册表驱动，单实例/崩溃重启 ≤2/随插件卸载回收） |
-| Hook | c2 keyword-hook（`agent/pre-step` 原生拦截点，唯一 hook 电线）+ 机械 leaf-guard（`agent/created` → leaf 作用域 `tools.restrict` 隐藏编排工具） |
-| 跨会话记忆 | `omd_memory_set/get/list/delete`（宿主 storage domain 承载）+ notepad 三区（priority 永久 / working 7 天 / MANUAL 永不清理）+ autopilot/ralph 收尾沉淀检查点（替代 OMC hook 自动 learner） |
-| 路由 | c3 自适应路由（4 特征 + 表上限钳制 + fallback 审计）+ `omd_delegate` 硬路由工具（tier/model 经 spawn 路径强制生效） |
+| 执行模式 | **3** 种：autopilot（goal 循环）/ ralph（PRD 迭代）/ team（五阶段流水线 + 宿主 subagent 面），模式互斥 + 触发守卫防误触发 |
+| 角色 | **33** 个委派角色卡（`omd-agent-*`：OMC 19 + OMX 移植 14——api-reviewer / style-reviewer / performance-reviewer / quality-reviewer / quality-strategist / build-fixer / dependency-expert / information-architect / vision / product-analyst / product-manager / ux-researcher / researcher / explore-harness），各带档位（low 5 / medium 17 / high 11）与职责资产；不进模型目录，`omd_delegate` 派发时内联全文 |
+| Skills | **48** 个（中英双语资产）**分层目录**：core 13（autopilot / ralph / team / ralplan / deep-interview / cancel / plan / execute / review / verify / tdd / map / omd-doctor）目录带全文描述；extension 35 只带压缩摘要（≤96 字符，省 30% 目录 token），命中后经 `skill` 工具加载全文；不确定用哪个先用 `map` |
+| 内置工具 | **38** 个 `omd_` 前缀进程内工具（`ctx.tools.register` 直注册，无子进程）：状态面 28（`omd_state_*`×5 / `omd_notepad_*`×6 / `omd_prd_*`×4 / `omd_handoff_*`×3 / `omd_events_*`×1 / `omd_trace_*`×4 / `omd_hud_*`×2 / `omd_ast_grep_*`×2 / `omd_lsp_query`×1）+ 插件直注 10（`omd_memory_*`×4 / `omd_delegate` / `omd_context_audit` / `omd_lookout` / `omd_interventions` / `omd_defend_report`+`omd_defend_scan`）；`cwd`/`sessionId` 由 `exec.agent` 会话锚自动派生（cwd 可显式覆盖用于多仓/worktree） |
+| 上下文审计 | `omd_context_audit`：审计每次请求携带的固定负载——工具 schema 字符（含 omd_* 归因与最重 Top8）、协议段/运行时 context、技能目录分层统计、粗估 token，给出可执行精简建议（借鉴 dsh-context-doctor） |
+| 飞行前扫描 | `omd_lookout`：autopilot/ralph 关键词命中时自动随激活块注入；也可手动调。扫 brief（破坏性命令/密钥/范围模糊）、workspace（脏树/无测试/.env/大文件/.omd 未 ignore）、模式状态（互斥冲突/stale）。**纯建议，绝不阻断**（借鉴 OMC lookout） |
+| 干预面 | `omd_interventions` + HUD：监听宿主 `tools/result`/`agent/error`/`subagent/start|end`/`agent/status`，自动检测 repeated-error（同错误 ≥3 次）/ tool-error-storm（60s ≥5 错）/ stale-teammate（队员超 `team.staleAfterMs` 无 end）；HUD 卡与 `hud.json` 的 `detail.interventions` 同步显示；上下文压力经宿主 tokenMeter（借鉴 OMC Intervention + dsh-budget） |
+| 安全门 | `omd_defend_report` / `omd_defend_scan`：三缝（`agent/pre-step` + `tools/pre-execute` + `tools/post-execute`）检测间接 prompt 注入（忽略指令/伪造 system/角色重置/外传凭证/隐瞒用户）、敏感路径（.env/私钥/.ssh/.aws/凭证）、密钥形态、破坏性命令。**默认 `monitor`**（全部记录，绝不改决策）；`enforce` 下 block 级→deny/block、ask 级→ask；规则分级可按 code/前缀覆盖（借鉴 dsh-defend） |
+| Team 纪律 | 五阶段流水线（team-plan→prd→exec→verify→fix(≤3)→终态）+ 交接文档契约（`omd_handoff_*` 五段固定格式）；协作/生命周期由宿主原生 subagent 面承载，大改动用宿主 `worktrees` 服务隔离 |
+| HUD | 三层承载：web GUI 右侧边栏 `omd-hud` 面板（client half，`lib/client.js`，自适应轮询五要素卡：活跃 5s，空转退避至 ≤30s）/ 数据路由 `GET /oh-my-dsh/hud.json`（loopback 私有面聚合 `.omd/state/events.jsonl` 派发事件总线为 `toolCalls`、干预信号为 `detail.interventions`）/ 工具面 `omd_hud_render` `omd_hud_summary`（CLI 会话同款摘要） |
+| 代码智能 | `omd_ast_grep_search` / `omd_ast_grep_replace`（结构化语法检索/重写，$VAR/$$$VARS 元变量，dryRun 默认不落盘）；`omd_lsp_query`（宿主 `ctx.lsp` 缝薄适配器，单工具 4 操作：definition/references/implementation/hover；1-based 游标，locations 相对 workspace 根；宿主未挂载 dsh-lsp 时显式报错） |
+| Hook | c2 keyword-hook（`agent/pre-step` 原生拦截点，唯一 hook 电线；命中 autopilot/ralph 顺带飞行前扫描）+ 机械 leaf-guard（`agent/created` → leaf 作用域 `tools.restrict` 隐藏编排工具）+ 安全门三缝监听 |
+| 跨会话记忆 | `omd_memory_set/get/list/delete`（宿主 storage domain 承载）+ notepad 三区（priority 永久 / working 7 天 / MANUAL 永不清理）+ autopilot/ralph 收尾沉淀检查点 |
+| 路由 | c3 自适应路由（4 特征 + 表上限钳制 + fallback 审计）+ `omd_delegate` 硬路由工具（tier/model 经 spawn 路径强制生效；可选 `name` 透传宿主 subagent 命名，回传 `name` 供 `send_message` 按名续谈） |
 
 功能点对齐全景（OMC/OMX 45 功能点：✅34 / ⚠️1 / ❌0 / 🚫10 含决定记录）见 `docs/feature-parity-audit.md`。
 
@@ -96,11 +102,13 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 | `autopilot.maxIterations` | 自然数 ≥1，默认 `10` | autopilot 最大轮次（`create_goal` 的 max_goal_rounds 默认值） |
 | `autopilot.maxQaCycles` | 自然数 ≥1，默认 `5` | QA 循环上限 |
 | `autopilot.maxValidationRounds` | 自然数 ≥1，默认 `3` | re-validation 轮次上限 |
-| `team.staleAfterMs` | 自然数 ≥1，默认 `300000` | 队员无心跳 stale 阈值 |
+| `team.staleAfterMs` | 自然数 ≥1，默认 `300000` | 队员无心跳 stale 阈值（干预面 `stale-teammate` 规则同口径） |
 | `hudRoute` | 布尔，默认 `true` | HUD 数据路由 `/oh-my-dsh/hud.json` 开关（安全阀：该 loopback 只读路由无鉴权、`?cwd=` 可读任意已存在目录的 `.omd` 摘要——多用户/非可信本机环境可关闭；`omd_hud_render` 不受影响） |
-| `hudPreset` | `'minimal' \| 'focused' \| 'full'`，默认 `'focused'` | HUD 面板预设：minimal=纯卡文本 / focused=主模式卡+告警 / full=追加记忆三区/队员/工具调用/数据面 |
-| `codeIntel.astGrep` | 布尔，默认 `true` | ast_grep_* 开关（`@ast-grep/napi` 缺席时工具显式报错） |
-| `codeIntel.lspServers` | `dict`，默认 `{}` | LSP 注册表：`{ <name>: { command, args?, languages?, env? } }`——语言服务器本体由用户环境提供 |
+| `hudPreset` | `'minimal' \| 'focused' \| 'full'`，默认 `'focused'` | HUD 面板预设 |
+| `codeIntel.astGrep` | 布尔，默认 `true` | `omd_ast_grep_*` 开关（`@ast-grep/napi` 缺席时工具显式报错） |
+| `codeIntel.lsp` | 布尔，默认 `true` | `omd_lsp_query` 开关（走宿主 `ctx.lsp` 缝；宿主未挂载 dsh-lsp 时工具显式报错。**0.8.1 的 `codeIntel.lspServers` 注册表已移除**——语言服务器配置归宿主 `dsh-lsp-stdio` 行） |
+| `defend.mode` | `'off' \| 'monitor' \| 'enforce'`，默认 `'monitor'` | 安全门模式：off 不扫 / monitor 全记录不改决策 / enforce 按 tier 决策（block→deny/block，ask→ask） |
+| `defend.tiers` | `dict<string>`，默认 `{}` | 按 code 或前缀覆盖规则分级，如 `{ "inject.": "block", "path.env": "allow" }`。默认：`inject.*`/`secret.*`=ask，`path.*`=block（`path.env` 读=ask 写=block），`destructive.*`=block |
 
 配置示例（写在 **profile 目录的 `cordis.patch.yml`**——如 `C:\Users\<你>\.dsh\profiles\<profile>\cordis.patch.yml`，不是包内自带的同名只读挂载补丁；用 `- id: oh-my-dsh` + `config:` 覆盖形式，改完重载 profile）：
 
@@ -116,28 +124,34 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
       omd-agent-verifier: deepseek/deepseek-reasoner
     autopilot:
       maxIterations: 15
+    defend:
+      mode: enforce          # 谨慎：block 级规则会真正拦截工具调用
+      tiers:
+        inject.: block       # 工具结果里的注入指令 → 拦截
     codeIntel:
-      lspServers:
-        typescript:
-          command: typescript-language-server
-          args: ["--stdio"]
-          languages: [typescript]
+      astGrep: true
 ```
 
 ### 「stale」阈值总表（同一术语三处语义，一处可查）
 
 | 面 | 阈值 | 配置键 | 含义 |
 |---|---|---|---|
-| team 队员心跳 | 5 分钟 | `team.staleAfterMs` | 队员超阈值无心跳 → stale（检测+呈面，绝不自动杀） |
-| 模式状态（ralph/autopilot 等非 team） | 2 小时 | 无（规格 §5.4 定值） | 状态文件超阈值未更新 → HUD/协议判 stale（只报告不自动续跑） |
+| team 队员心跳 | 5 分钟 | `team.staleAfterMs` | 队员超阈值无 end → 干预面 `stale-teammate` 信号（检测+呈面，绝不自动杀） |
+| 模式状态（ralph/autopilot 等） | 2 小时 | 无（规格 §5.4 定值） | 状态文件超阈值未更新 → HUD/协议判 stale；飞行前扫描 `state.stale` 同口径 |
 
-### 迁移说明 / Migration（0.4.4 → 0.4.5 行为变更）
+### 迁移说明 / Migration（0.8.1 → 0.9.0）
 
-**`tiers` 三档默认值从写死的 `glm-5.3-flash` 改为 `'inherit'`（继承主会话模型路由）**。影响面：
+**破坏性变更**：
 
-- 已显式配置 `tiers` 或经 `roleOverrides` 覆盖的部署：**不受影响**；
-- 经 `omd_delegate` 显式指定 `model` 的派发：**不受影响**（显式 model 绕过档位表，一等硬指定）；
-- 未做任何配置的部署：档位派发从「固定 glm-5.3-flash」变为「继承主会话模型」——成本敏感部署（希望档位派发继续走指定小模型）应在 Config 中把 `tiers.<tier>` 显式写回具体模型 id。
+1. **dsh 兼容范围收窄**：`engines.dsh` 与 7 个 `@deepseek-ai/dsh-*` peer 从四条线并集改为 `>=0.2.0-rc.1 <0.3.0-0`（放弃 0.1.2/0.1.5/0.1.7 线）。宿主判定用 `includePrerelease:true`，0.2.x 的 rc 线全部覆盖。
+2. **LSP 收敛为宿主 seam 适配器**：7 个工具（`omd_lsp_start/stop/status/document_symbols/references/definition/diagnostics`）→ 1 个 `omd_lsp_query`（definition/references/implementation/hover）。删除自研 vscode-jsonrpc 进程管理（~300 行）与 3 个 `vscode-*` 可选依赖；`codeIntel.lspServers` 配置键移除。**symbols/diagnostics 不再提供**（宿主 seam 闭集无此操作）。宿主需挂载 `@deepseek-ai/dsh-lsp`（seam）+ `dsh-lsp-stdio`（stdio 提供方）——当前 dsh 0.2.2-rc.5 **未随宿主分发**该包（npm 上为 0.0.1-rc.x 独立线），未挂载时 `omd_lsp_query` 显式报错、probe 记 `codeIntel.detail` 提示。
+3. **`@deepseek-ai/dsh-mcp-client` 退出 peer 清单**：omd 代码零引用（MCP 时代遗留），进程内注册不经 MCP 客户端。
+4. **team 技能工具面校正**：原技能文案引用的 `spawn_teammate` 是幻觉名（宿主无此工具）；现为 `subagent`/`subagent_fork`（可命名）+ `send_message({ agent })` 按名寻址（宿主 0.2.2 subagent-names 变更）；`interrupt_agent` 在内置预置默认关闭，取消协议改为 shutdown 消息 + `list_agents` 确认。
+5. **`package.json` `files` 清单修正**：移除误入的 `null` 条目；`keywords` 移除已退役的 `graph-dag`/`mcp`。
+
+**新增（全部默认安全）**：四新能力各自独立降级；安全门默认 `monitor` 零行为变化；飞行前扫描纯建议。
+
+**`tiers` 三档默认值 `'inherit'`**（0.4.5 起不变）：未配置部署的档位派发继承主会话模型——成本敏感部署应在 Config 中把 `tiers.<tier>` 显式写回具体模型 id。
 
 ---
 
@@ -152,7 +166,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 │   ├── run-state.json                           # c6 七字段镜像（CAS，队长独占写）
 │   ├── boulder.json                             # ralph 进度石
 │   └── events.jsonl                             # U8 派发事件总线（route/fallback，append-only，读面尾部窗口 64 KiB；写面 ≥1MiB 轮转单档 events.jsonl.1——.1 归档不进读面/聚合）
-├── plans/          # autopilot/team 计划
+├── plans/          # autopilot/team 计划（team 任务板缺席时的任务表也在此）
 ├── specs/          # 规格文档
 ├── prd/            # ralph PRD（JSON + reconciliation.jsonl 台账）
 ├── handoffs/       # team 阶段交接（五段固定格式）
@@ -163,19 +177,22 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 └── notepad.md      # 三区记事本（Priority 永久 / Working 7 天过期 / MANUAL 永不清理）
 ```
 
-> `.omd/` 是运行时产物，建议加入 `.gitignore`。
+> `.omd/` 是运行时产物，建议加入 `.gitignore`（飞行前扫描会提醒）。
 
 ---
 
 ## 降级与依赖边界 / Graceful Degradation
 
 - **零第三方 dsh 插件依赖**：不依赖任何非 `@deepseek-ai/*` 官方插件。
-- 启动时能力探测与注册结果汇总渲染进系统提示词的能力矩阵（其中 core/storage 两项由 probe.js 实测探测；skills/stateTools/delegate/keywordHook/leafGuard/hudRoute/codeIntel/memoryTools/commands 九项为 apply 注册结果的追加记录——「注册成功」不等于「探测通过」），降级时协议指导模型走文件直读兜底：
+- 启动时能力探测与注册结果汇总渲染进系统提示词的能力矩阵（core/storage 两项由 probe.js 实测探测；其余为 apply 注册结果的追加记录——「注册成功」不等于「探测通过」），降级时协议指导模型走文件直读兜底：
   - 核心 inject 服务（tools/skills/systemPrompt/commands）缺失 → 插件启动即报错（唯一硬依赖）；
-  - `storage` 缺失 → 记忆工具不注册；
-  - 状态工具注册失败（probe 记 `stateTools: failure`）→ `omd_state_*`/`omd_notepad_*`/`omd_prd_*`/`omd_handoff_*`/`omd_trace_*`/`omd_hud_*` 不可用，协议降级为直接读写 `.omd/` 文件；
-  - `@ast-grep/napi` 缺失 → `ast_grep_*` 显式报错（probe 记 `codeIntel: unavailable`），LSP 不受影响；
+  - `storage` 缺失 → 记忆工具不注册、state/hud 依赖面降级；
+  - 状态工具注册失败 → `omd_state_*`/`omd_notepad_*`/`omd_prd_*`/`omd_handoff_*`/`omd_trace_*`/`omd_hud_*` 不可用，协议降级为直接读写 `.omd/` 文件；
+  - `@ast-grep/napi` 缺失 → `ast_grep_*` 显式报错（probe 记 `codeIntel: unavailable`）；
+  - 宿主未挂载 `dsh-lsp` → `omd_lsp_query` 显式报错（probe `codeIntel.detail` 提示安装）；ast_grep 不受影响；
+  - `ctx.on` 缺席（无事件面宿主）→ 干预面/安全门监听跳过，工具面照常；
   - `webServer` 缺席（CLI 会话）→ HUD 数据路由不注册（probe 记 `hudRoute: skipped`，`omd_hud_render` 同款可用）；
+  - 四新能力（contextAudit/lookout/interventions/defend）任一注册失败独立降级，不影响其余与插件本体；
   - 运行 `/omd-doctor` 可随时查看当前降级状态。
 
 ---
@@ -183,11 +200,13 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 ## 开发 / Development
 
 ```bash
-npm test            # vitest 全量（44 files / 377 tests）
+npm test            # vitest 全量（48 files / 417 tests）
 npm run test:watch
 ```
 
 `lib/client.js`（HUD client half）是**手工维护的懒加载 CJS bundle**（无构建步骤），格式经 `tests/lib/client-bundle.test.js` 沙箱断言；dsh web 宿主需重启以装载/更新 client 插件。
+
+devDependencies 钉死在实装宿主版本（当前 `0.2.2-rc.5`），`npm install` 需 `--legacy-peer-deps`（dsh 包间 peer 精确互钉，npm 严格解析无法去重）。
 
 上游快照约定：`reference/`（gitignored 本机快照）升级 OMC/OMX 版本后，必须同轮更新 `docs/upstream-form-*.md` 形态卡与 `docs/feature-parity-audit.md`，并跑 `npm test -- upstream-forms` 守门（两层门：仓内一致性恒跑；reference 缺席环境漂移层 skip 属预期）。
 

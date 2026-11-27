@@ -1,17 +1,16 @@
 // tests/state/codeintel.test.js
-// v0.4 P2-E 代码智能 MCP 验收：
+// 代码智能工具面验收（0.9.0 LSP 迁宿主 seam 版）：
 // ① ast_grep_search：元变量模式命中 file:line、语言过滤、跳过 node_modules/.omd、maxResults 有界
 // ② ast_grep_replace：dryRun 只出计划不落盘；dryRun=false 应用且 $VAR/$$$VARS 替换正确（逆序编辑不漂移）
 // ③ napi 缺席 → 显式报错（不静默降级成文本 grep）
-// ④ LSP：mock server 全链 start→symbols/references/definition/diagnostics→stop；未注册 server 显式报错
+// ④ lsp_query：宿主 ctx.lsp 缝薄适配器——4 操作映射、1-based→0-based 转换、locations 按 resolvedWorkspaceUri 相对化、
+//    seam 缺席/配置禁用显式报错、非 file: URI 与根外 URI 原样保留
 import { test, expect } from 'vitest'
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { makeCodeIntelTools, substituteRewrite } from '../../lib/state/tools/codeintel.mjs'
-
-const MOCK_LSP = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'mock-lsp.mjs')
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { makeCodeIntelTools, substituteRewrite, LSP_OPERATIONS, relativizeLocationUri } from '../../lib/state/tools/codeintel.mjs'
 
 async function fixture() {
   const cwd = await mkdtemp(join(tmpdir(), 'omd-ci-'))
@@ -120,122 +119,124 @@ test('napi 加载失败 → 显式报错（不静默降级）；astGrep=false �
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
 
-// ---------- ④ LSP（mock server 全链） ----------
-
-function lspTools() {
-  return makeCodeIntelTools({
-    codeIntel: {
-      lspServers: { mock: { command: process.execPath, args: [MOCK_LSP], languages: ['javascript'] } },
-    },
-  })
-}
-
-test('lsp 全链：start → symbols/references/definition/diagnostics → status → stop', async () => {
-  const cwd = await fixture()
-  const t = lspTools()
-  try {
-    const started = await t.lspStart({ cwd, server: 'mock' })
-    expect(started.ok).toBe(true)
-    expect(started.pid).toBeGreaterThan(0)
-
-    const syms = await t.lspDocumentSymbols({ cwd, server: 'mock', file: 'src/a.js' })
-    expect(syms.count).toBe(2)
-    expect(syms.symbols.map(s => s.name)).toEqual(['foo', 'Bar'])
-    expect(syms.symbols[0].line).toBe(1) // 0-based → 1-based 转换
-
-    const refs = await t.lspReferences({ cwd, server: 'mock', file: 'src/a.js', line: 1, character: 10 })
-    expect(refs.count).toBe(2)
-    expect(refs.locations[0].file).toContain('a.js')
-
-    const def = await t.lspDefinition({ cwd, server: 'mock', file: 'src/a.js', line: 1, character: 10 })
-    expect(def.count).toBe(1)
-    expect(def.locations[0].range.start.line).toBe(0) // LSP 原始 0-based range 透传
-
-    const diags = await t.lspDiagnostics({ cwd, server: 'mock', file: 'src/a.js', waitMs: 2000 })
-    expect(diags.count).toBe(1)
-    expect(diags.diagnostics[0]).toMatchObject({ line: 1, severity: 2, code: 'mock-warning' })
-
-    const status = await t.lspStatus()
-    expect(status.registered).toEqual(['mock'])
-    expect(status.running).toHaveLength(1)
-    expect(status.running[0].openDocs).toBe(1)
-
-    const stopped = await t.lspStop({ server: 'mock' })
-    expect(stopped.stopped).toBe(true)
-    const status2 = await t.lspStatus()
-    expect(status2.running).toHaveLength(0)
-  } finally {
-    // 兜底回收（测试失败也不留子进程）
-    try { await t.lspStop({ server: 'mock' }) } catch { /* 已停 */ }
-    await rm(cwd, { recursive: true, force: true })
-  }
-}, 20000)
-
-test('lsp：未注册 server 显式报错；lsp_stop 未运行幂等', async () => {
-  const cwd = await fixture()
-  const t = lspTools()
-  try {
-    await expect(t.lspStart({ cwd, server: 'typescript' })).rejects.toThrow("未注册的语言服务器 'typescript'")
-    const r = await t.lspStop({ server: 'never-started' })
-    expect(r.note).toBe('未运行')
-  } finally { await rm(cwd, { recursive: true, force: true }) }
-})
-
-// ---------- 评审修复回归（v0.4.1） ----------
-
-test('评审#2：spawn 不存在的 command → 显式报错而非打崩 MCP server', async () => {
-  const cwd = await fixture()
-  const t = makeCodeIntelTools({
-    codeIntel: { lspServers: { ghost: { command: 'definitely-not-a-real-binary-omd-xyz', args: [], languages: [] } } },
-  })
-  try {
-    await expect(t.lspStart({ cwd, server: 'ghost' })).rejects.toThrow(/启动失败|ENOENT|exit|write after a stream/i)
-  } finally { await rm(cwd, { recursive: true, force: true }) }
-}, 20000)
-
-test('评审#4：initialize 无响应 → initializeTimeoutMs 内显式超时（不无限悬挂）', async () => {
-  const cwd = await fixture()
-  // 挂起服务器：读 stdin 但永不回复
-  const t = makeCodeIntelTools({
-    codeIntel: {
-      lspServers: {
-        hung: { command: process.execPath, args: ['-e', 'process.stdin.resume()'], languages: [], initializeTimeoutMs: 800 },
-      },
-    },
-  })
-  try {
-    const start = Date.now()
-    await expect(t.lspStart({ cwd, server: 'hung' })).rejects.toThrow(/超时/)
-    expect(Date.now() - start).toBeLessThan(5000) // 在注入的 800ms 超时附近失败，不悬挂
-  } finally { await rm(cwd, { recursive: true, force: true }) }
-}, 20000)
-
-test('评审：崩溃预算真实生效（2 次崩溃后第 3 次拒绝；lsp_stop 复位）', async () => {
-  const cwd = await fixture()
-  const t = makeCodeIntelTools({
-    codeIntel: {
-      lspServers: {
-        crasher: { command: process.execPath, args: ['-e', 'setTimeout(()=>process.exit(1),100)'], languages: [], initializeTimeoutMs: 500 },
-      },
-    },
-  })
-  try {
-    for (let i = 0; i < 3; i++) {
-      await t.lspStart({ cwd, server: 'crasher' }).catch(() => {}) // 握手多半超时/失败，child 随后 exit 入账
-      await new Promise(r => setTimeout(r, 300)) // 等 exit 事件入账
-    }
-    // 崩溃 ≥2 后拒绝（预算账本独立于 servers 存活期）
-    await expect(t.lspStart({ cwd, server: 'crasher' })).rejects.toThrow(/崩溃重启已达上限/)
-    await t.lspStop({ server: 'crasher' }) // 显式 stop 复位预算
-    // 复位后不再因预算拒绝（可能因握手失败抛别的错，但不是预算错）
-    await expect(t.lspStart({ cwd, server: 'crasher' })).rejects.toThrow(/^(?!.*崩溃重启已达上限).*$/)
-  } finally { await rm(cwd, { recursive: true, force: true }) }
-}, 30000)
-
 test('评审#3：astGrep=false 时 replace 同样显式禁用（search 不再独木难支）', async () => {
   const cwd = await fixture()
   try {
     const t = makeCodeIntelTools({ codeIntel: { astGrep: false } })
     await expect(t.astGrepReplace({ cwd, pattern: 'foo($A)', rewrite: 'bar($A)', lang: 'javascript' })).rejects.toThrow('禁用')
   } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
+// ---------- ④ lsp_query（宿主 ctx.lsp 缝薄适配器） ----------
+
+/** 假 seam：记录请求、按操作返回闭集结果；形状锚 dsh-lsp types.d.ts LspService/LspQueryResult。 */
+function fakeLsp(respond) {
+  const calls = []
+  return {
+    calls,
+    async query(request) {
+      calls.push(request)
+      return respond(request)
+    },
+  }
+}
+
+test('lsp_query：4 操作映射到 seam 闭集；1-based 输入转 0-based；workspaceRoot=cwd；filePath 绝对化', async () => {
+  const cwd = await fixture()
+  try {
+    const root = pathToFileURL(cwd).href
+    const lsp = fakeLsp(r => ({ kind: 'locations', locations: [], resolvedWorkspaceUri: root }))
+    const t = makeCodeIntelTools({ codeIntel: {}, lsp })
+    expect(t.lspAvailable).toBe(true)
+    for (const [short, seam] of Object.entries(LSP_OPERATIONS)) {
+      const r = await t.lspQuery({ cwd, operation: short, file: 'src/a.js', line: 3, character: 8 })
+      expect(r).toMatchObject({ operation: short, file: 'src/a.js', count: 0, locations: [] })
+      const req = lsp.calls.at(-1)
+      expect(req.operation).toBe(seam)
+      expect(req.position).toEqual({ line: 2, character: 7 })
+      expect(req.workspaceRoot).toBe(cwd)
+      expect(req.filePath).toBe(join(cwd, 'src', 'a.js'))
+    }
+    // 绝对路径原样透传
+    await t.lspQuery({ cwd, operation: 'definition', file: join(cwd, 'src', 'a.js'), line: 1, character: 1 })
+    expect(lsp.calls.at(-1).filePath).toBe(join(cwd, 'src', 'a.js'))
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
+test('lsp_query：locations 按 resolvedWorkspaceUri 相对化并转 1-based；根外/非 file: URI 原样保留', async () => {
+  const cwd = await fixture()
+  try {
+    const root = pathToFileURL(cwd).href
+    const lsp = fakeLsp(() => ({
+      kind: 'locations',
+      resolvedWorkspaceUri: root,
+      locations: [
+        { uri: pathToFileURL(join(cwd, 'src', 'a.js')).href, range: { start: { line: 0, character: 9 }, end: { line: 0, character: 12 } } },
+        { uri: pathToFileURL(join(tmpdir(), 'elsewhere.js')).href, range: { start: { line: 5, character: 0 }, end: { line: 5, character: 3 } } },
+        { uri: 'untitled:Untitled-1', range: { start: { line: 1, character: 0 }, end: { line: 1, character: 1 } } },
+      ],
+    }))
+    const t = makeCodeIntelTools({ codeIntel: {}, lsp })
+    const r = await t.lspQuery({ cwd, operation: 'references', file: 'src/a.js', line: 1, character: 10 })
+    expect(r.count).toBe(3)
+    expect(r.locations[0]).toEqual({ file: 'src/a.js', line: 1, character: 10, endLine: 1, endCharacter: 13 })
+    expect(r.locations[1].file).toMatch(/^file:/) // 根外：保留 URI
+    expect(r.locations[2].file).toBe('untitled:Untitled-1') // 非 file:：原样
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
+test('lsp_query：hover 归一化（contents + 可选 range）；null hover 透传', async () => {
+  const cwd = await fixture()
+  try {
+    let next = { contents: '```ts\nfunction foo(a: number): number\n```', range: { start: { line: 0, character: 9 }, end: { line: 0, character: 12 } } }
+    const lsp = fakeLsp(() => ({ kind: 'hover', hover: next }))
+    const t = makeCodeIntelTools({ codeIntel: {}, lsp })
+    const r = await t.lspQuery({ cwd, operation: 'hover', file: 'src/a.js', line: 1, character: 10 })
+    expect(r.hover).toEqual({ contents: next.contents, line: 1, character: 10 })
+    next = null
+    const r2 = await t.lspQuery({ cwd, operation: 'hover', file: 'src/a.js', line: 1, character: 10 })
+    expect(r2.hover).toBeNull()
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
+test('lsp_query：seam 抛 LspError（如 LSP_UNAVAILABLE）→ 原因透传不吞', async () => {
+  const cwd = await fixture()
+  try {
+    const lsp = fakeLsp(() => { const e = new Error('no LSP provider handles "src/a.js"'); e.code = 'LSP_UNAVAILABLE'; throw e })
+    const t = makeCodeIntelTools({ codeIntel: {}, lsp })
+    await expect(t.lspQuery({ cwd, operation: 'definition', file: 'src/a.js', line: 1, character: 10 }))
+      .rejects.toThrow('no LSP provider handles')
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
+test('lsp_query：宿主未挂载 seam → lspAvailable=false 且显式可行动错误；codeIntel.lsp=false 同样显式', async () => {
+  const cwd = await fixture()
+  try {
+    const absent = makeCodeIntelTools({ codeIntel: {} })
+    expect(absent.lspAvailable).toBe(false)
+    await expect(absent.lspQuery({ cwd, operation: 'definition', file: 'src/a.js', line: 1, character: 1 }))
+      .rejects.toThrow(/宿主 LSP 能力缝不可用.*dsh-lsp/)
+    const disabled = makeCodeIntelTools({ codeIntel: { lsp: false }, lsp: fakeLsp(() => ({ kind: 'locations', locations: [], resolvedWorkspaceUri: '' })) })
+    expect(disabled.lspAvailable).toBe(false)
+    await expect(disabled.lspQuery({ cwd, operation: 'definition', file: 'src/a.js', line: 1, character: 1 }))
+      .rejects.toThrow('禁用')
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
+test('lsp_query：非法操作名显式报错（闭集外的 symbols/diagnostics 不再是 omd 工具）', async () => {
+  const cwd = await fixture()
+  try {
+    const t = makeCodeIntelTools({ codeIntel: {}, lsp: fakeLsp(() => ({ kind: 'hover', hover: null })) })
+    await expect(t.lspQuery({ cwd, operation: 'documentSymbols', file: 'src/a.js', line: 1, character: 1 }))
+      .rejects.toThrow(/未知操作 'documentSymbols'/)
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
+test('relativizeLocationUri：纯函数边界——根内相对化、根外/非 file:/非法 URI 原样', () => {
+  const root = pathToFileURL(join(tmpdir(), 'omd-root')).href
+  expect(relativizeLocationUri(pathToFileURL(join(tmpdir(), 'omd-root', 'x', 'y.ts')).href, root)).toBe('x/y.ts')
+  expect(relativizeLocationUri(pathToFileURL(join(tmpdir(), 'omd-root-other', 'y.ts')).href, root)).toMatch(/^file:/)
+  expect(relativizeLocationUri('https://example.com/x', root)).toBe('https://example.com/x')
+  expect(relativizeLocationUri('not a uri', root)).toBe('not a uri')
+  expect(relativizeLocationUri(pathToFileURL(join(tmpdir(), 'omd-root', 'y.ts')).href, 'not a uri')).toMatch(/^file:/)
 })

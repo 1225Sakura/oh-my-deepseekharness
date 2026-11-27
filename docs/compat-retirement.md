@@ -33,6 +33,19 @@
 | writer-memory | notepad 三区 | notepad_write_priority（永久）/write_working（7 天）/write_manual（永不清理） | 记忆分层化 |
 | local-build-reminder | 无直接等价（如实差异） | 语义替代：omd-doctor（注册/冒烟诊断）+ events_read（派发审计面） | 构建提醒属宿主/CI 通知承载，dsh 无此事件面——依赖宿主，不硬造 |
 
+## D. 0.9.0 退役面（dsh 0.2.x 收窄 + 宿主缝迁移）
+
+| 退役项 | 继任者 | 差异说明 |
+|---|---|---|
+| `omd_lsp_start` / `omd_lsp_stop` / `omd_lsp_status` / `omd_lsp_document_symbols` / `omd_lsp_diagnostics` | `omd_lsp_query`（+ 宿主 `dsh-lsp-stdio` 行 config） | 语言服务器进程管理整体归宿主 seam；**symbols/diagnostics 不再提供**（seam 闭集只有 4 个语义操作）；新增 implementation/hover |
+| Config `codeIntel.lspServers` 注册表 | 宿主 `@deepseek-ai/dsh-lsp-stdio` 行的 `config`（command/args/扩展名映射） | omd 不再自管服务器生命周期；配置位置从 omd 行迁到宿主 lsp-stdio 行 |
+| `vscode-jsonrpc` / `vscode-languageserver-protocol` / `vscode-uri` 可选依赖 | 无（删除） | ~300 行自研进程管理 + 3 依赖一并退役；`npm install` 不再拉 vscode-* |
+| `@deepseek-ai/dsh-mcp-client` peer | 无 | omd 代码零引用（MCP 时代遗留）；peer 清单 8→7 |
+| dsh 0.1.2 / 0.1.5 / 0.1.7 兼容线 | `>=0.2.0-rc.1 <0.3.0-0` | 四线并集收窄为 0.2.x 单线；devDeps 钉实装 0.2.2-rc.5 |
+| team 技能里的 `spawn_teammate` | `subagent` / `subagent_fork`（可命名）或 `omd_delegate({ role, name })` | `spawn_teammate` 是幻觉名（宿主从未有此工具）；宿主 0.2.2 subagent-names 后 `send_message({ agent })` 按名寻址 |
+| team/cancel 对 `interrupt_agent` 的默认依赖 | shutdown `send_message` + `list_agents` 确认 | 宿主 0.2.2-rc.1 内置预置默认关闭 `interrupt_agent`；仅在工具面存在时才用 |
+| `package.json` `files` 内 `null` 条目 / keywords `graph-dag` `mcp` | 无 | 误入与过期元数据清理 |
+
 ## defer 台账 schema
 
 defer 裁决（共识计划 W2）的登记模板；登记处 = `.omd/state/defer-ledger.md`（运行态，gitignored 不入库）——**本节为已提交资产的 schema 锚**，fresh clone 可据此初始化台账。

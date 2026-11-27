@@ -96,6 +96,7 @@ function auditOmd() {
   // 本仓面恒可测，不受 reference 缺席影响
   const skillsDirs = listDirs(path.join(ROOT, 'assets', 'skills')) ?? [];
   const agentMd = countFilesRecursive(path.join(ROOT, 'assets', 'agents'), n => n.endsWith('.md'));
+  // 口径 A：状态面工具——lib/state/tools/*.mjs 的 registerTool（经 state-tools.js 收集器统一直注册，omd_ 前缀）
   const toolsDir = path.join(ROOT, 'lib', 'state', 'tools');
   const mcpToolsByFile = {};
   let mcpToolsTotal = 0;
@@ -105,15 +106,29 @@ function auditOmd() {
     mcpToolsTotal += c;
   }
   const byFileSum = Object.values(mcpToolsByFile).reduce((a, b) => a + b, 0);
+  // 口径 B：直接注册工具——lib/*.js 顶层模块经 ctx.tools.register(defineTool({ name: 'omd_*' }))（0.9.0 起
+  // memory/context-audit/lookout/intervene/defend 均在此列；delegate 的 omd_delegate 也算——它是模型可见工具）
+  const directToolsByFile = {};
+  let directToolsTotal = 0;
+  for (const f of readdirSync(path.join(ROOT, 'lib')).filter(n => n.endsWith('.js')).sort()) {
+    const names = new Set([...readFileSync(path.join(ROOT, 'lib', f), 'utf8').matchAll(/name:\s*'(omd_[a-z0-9_]+)'/g)].map(m => m[1]));
+    if (names.size) { directToolsByFile[f.replace(/\.js$/, '')] = names.size; directToolsTotal += names.size; }
+  }
   return {
     assets: {
       skillsDirs: skillsDirs.length,
       agentMdFiles: agentMd,
       agentRoles: agentMd === null ? null : agentMd / 2, // 双语口径: 角色数 = .md 文件数 / 2
+      coreSkills: skillsDirs.filter(d => {
+        try { return /^tier:\s*core\s*$/m.test(readFileSync(path.join(ROOT, 'assets', 'skills', d, 'SKILL.md'), 'utf8')) } catch { return false }
+      }).length,
     },
     mcpToolsTotal,
     mcpToolsByFile,
     mcpToolsSumCheck: byFileSum === mcpToolsTotal, // 分量加总须等于总量
+    directToolsTotal,
+    directToolsByFile,
+    toolsTotal: mcpToolsTotal + directToolsTotal, // 模型可见 omd_* 工具总数（README/doctor 口径）
   };
 }
 

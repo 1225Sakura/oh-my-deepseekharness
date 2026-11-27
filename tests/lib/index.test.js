@@ -40,7 +40,7 @@ test('插件导出符合 cordis 约定', () => {
   expect(typeof Config.parse).toBe('function')
 })
 
-test('apply 全量注册：1 section + 1 context + 40 skill + 19 角色 + 3 命令 + 4 记忆工具 + 34 状态工具', async () => {
+test('apply 全量注册：1 section + 1 context + skill + 3 命令 + 4 记忆工具 + 33 工具', async () => {
   const { ctx, reg } = mockCtx()
   const assetsRoot = await mkdtemp(join(tmpdir(), 'omd-'))
   await mkdir(join(assetsRoot, 'skills', 'x'), { recursive: true })
@@ -53,7 +53,7 @@ test('apply 全量注册：1 section + 1 context + 40 skill + 19 角色 + 3 命�
   expect(reg.contexts).toHaveLength(1)
   expect(reg.skills).toHaveLength(1)   // A2 契约：角色卡退出模型目录，仅技能注册（fixture 规模；真实 assets 是 49 技能+33 角色卡不注册）
   expect(reg.commands).toHaveLength(3)
-  expect(reg.tools).toHaveLength(38)   // 二期③：34 状态面 + 4 记忆面
+  expect(reg.tools).toHaveLength(37)   // 0.9.0：28 状态面 + 5 新能力 + 4 记忆面
   // §7-2 核验：dsh-system-prompt 的 section/context 均强制有限 order；text 必须同步求值
   expect(Number.isFinite(reg.sections[0].order)).toBe(true)
   expect(Number.isFinite(reg.contexts[0].order)).toBe(true)
@@ -65,7 +65,7 @@ test('apply 全量注册：1 section + 1 context + 40 skill + 19 角色 + 3 命�
 
 // M1.1 核心回归：storage 探测 ok 时记忆工具真实注册（修复前 inject 缺 storage →
 // cordis 访问抛错 → 误判 unavailable → 记忆工具永远不注册）
-test('storage ok → probeReport.storage=ok 且 4 个记忆工具真实注册（34 状态工具同场）', async () => {
+test('storage ok → probeReport.storage=ok 且 4 个记忆工具真实注册（33 工具同场）', async () => {
   const { ctx, reg } = mockCtx()
   const assetsRoot = await mkdtemp(join(tmpdir(), 'omd-'))
   await mkdir(join(assetsRoot, 'skills', 'x'), { recursive: true })
@@ -77,9 +77,52 @@ test('storage ok → probeReport.storage=ok 且 4 个记忆工具真实注册（
   expect(probeReport.stateTools.status).toBe('ok')
   expect(reg.tools.filter(t => t.name.startsWith('omd_memory_')).map(t => t.name).sort())
     .toEqual(['omd_memory_delete', 'omd_memory_get', 'omd_memory_list', 'omd_memory_set'])
-  expect(reg.tools.filter(t => !t.name.startsWith('omd_memory_'))).toHaveLength(34)
+  expect(reg.tools.filter(t => !t.name.startsWith('omd_memory_'))).toHaveLength(33)
   // hooksBridge unavailable 不进降级公告（二期前置项）
   expect(reg.contexts[0].text()).not.toContain('hooksBridge')
+})
+
+test('0.9.0 四新能力独立注册：probe 四项 ok（defend 带 mode=monitor）、五个工具名在册、hook 收到 lookout 注入', async () => {
+  const { ctx, reg } = mockCtx()
+  const assetsRoot = await mkdtemp(join(tmpdir(), 'omd-'))
+  await mkdir(join(assetsRoot, 'skills', 'x'), { recursive: true })
+  await writeFile(join(assetsRoot, 'skills', 'x', 'SKILL.zh.md'), '---\nname: x\ndescription: d\n---\nbody\n')
+  await mkdir(join(assetsRoot, 'agents'), { recursive: true })
+  const { probeReport } = await setup(ctx, Config.parse({}), { assetsRoot, defineTool: (x) => x })
+  expect(probeReport.contextAudit.status).toBe('ok')
+  expect(probeReport.lookout.status).toBe('ok')
+  expect(probeReport.interventions.status).toBe('ok')
+  expect(probeReport.defend.status).toBe('ok')
+  expect(probeReport.defend.detail).toBe('mode=monitor')
+  const names = reg.tools.map(t => t.name)
+  for (const n of ['omd_context_audit', 'omd_lookout', 'omd_interventions', 'omd_defend_report', 'omd_defend_scan'])
+    expect(names, n).toContain(n)
+  // 状态面里 LSP 收敛为单工具；旧进程管理工具不再出现
+  expect(names).toContain('omd_lsp_query')
+  for (const gone of ['omd_lsp_start', 'omd_lsp_stop', 'omd_lsp_status', 'omd_lsp_document_symbols', 'omd_lsp_diagnostics'])
+    expect(names, gone).not.toContain(gone)
+  // 降级公告不含四新能力（全 ok 不公告）
+  const ctxText = reg.contexts[0].text()
+  for (const k of ['contextAudit', 'lookout', 'interventions', 'defend']) expect(ctxText).not.toContain(k)
+})
+
+test('0.9.0 四新能力任一失败独立降级：probe 记 failure、其余与插件本体不受影响', async () => {
+  const { ctx, reg } = mockCtx()
+  // 令 contextAudit 失败：schemas 抛错在 execute 期才发生，注册期失败面是 ctx.tools.register 抛——只对 omd_context_audit 抛
+  const origRegister = ctx.tools.register
+  ctx.tools.register = (t) => { if (t.name === 'omd_context_audit') throw new Error('audit boom'); return origRegister(t) }
+  const assetsRoot = await mkdtemp(join(tmpdir(), 'omd-'))
+  await mkdir(join(assetsRoot, 'skills', 'x'), { recursive: true })
+  await writeFile(join(assetsRoot, 'skills', 'x', 'SKILL.zh.md'), '---\nname: x\ndescription: d\n---\nbody\n')
+  await mkdir(join(assetsRoot, 'agents'), { recursive: true })
+  const { probeReport } = await setup(ctx, Config.parse({}), { assetsRoot, defineTool: (x) => x })
+  expect(probeReport.contextAudit.status).toBe('failure')
+  expect(probeReport.contextAudit.detail).toContain('audit boom')
+  expect(probeReport.lookout.status).toBe('ok')
+  expect(probeReport.interventions.status).toBe('ok')
+  expect(probeReport.defend.status).toBe('ok')
+  // 降级公告含 contextAudit
+  expect(reg.contexts[0].text()).toContain('contextAudit')
 })
 
 test('核心服务缺失时 apply 启动即报错（规格 §6.1 例外条款）', async () => {

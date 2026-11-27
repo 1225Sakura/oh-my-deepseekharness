@@ -54,7 +54,9 @@ Config 写在 **profile 目录的 `cordis.patch.yml`**（Windows 如 `C:\Users\<
 | `hudRoute` | `true` | HUD 数据路由开关（false=不注册 loopback 只读路由） |
 | `hudPreset` | `focused` | HUD 面板预设：`minimal` / `focused` / `full` |
 | `codeIntel.astGrep` | `true` | ast_grep_* 开关（@ast-grep/napi 缺席时工具显式报错） |
-| `codeIntel.lspServers` | `{}` | LSP 注册表：`{ <名>: { command, args?, languages?, env? } }`，语言服务器本体由用户环境提供 |
+| `codeIntel.lsp` | `true` | `omd_lsp_query` 开关——走宿主 `ctx.lsp` 能力缝（宿主需挂载 `@deepseek-ai/dsh-lsp` + `dsh-lsp-stdio`；语言服务器在宿主 `lsp-stdio` 行 config 配置。0.9.0 起 `codeIntel.lspServers` 已移除） |
+| `defend.mode` | `monitor` | 安全门：`off` 不扫 / `monitor` 全记录不改决策 / `enforce` 按 tier 决策（block→deny，ask→ask） |
+| `defend.tiers` | `{}` | 按 code 或前缀覆盖规则分级，如 `{ "inject.": "block", "path.env": "allow" }` |
 | `autopilot.maxIterations` | `10` | autopilot goal 轮数上限（即 `create_goal` 的 `max_goal_rounds`） |
 | `autopilot.maxQaCycles` | `5` | autopilot QA 循环界限 |
 | `autopilot.maxValidationRounds` | `3` | autopilot 复验轮数界限 |

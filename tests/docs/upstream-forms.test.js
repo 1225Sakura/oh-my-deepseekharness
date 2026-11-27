@@ -34,33 +34,38 @@ function parseBreakdown(text, marker) {
 }
 
 describe('Layer 1：仓内一致性门（恒跑，fresh clone 可分发）', () => {
-  test('L1a omd 侧三面计数 == 48/33/34，分量加总自洽（graph/team 运行时已退役）', async () => {
+  test('L1a omd 侧三面计数 == 48/33/38（状态面 28 + 直注 10），分量加总自洽，core 技能 13', async () => {
     const j = await runAudit()
     expect(j.omd.assets.skillsDirs).toBe(48)
     expect(j.omd.assets.agentRoles).toBe(33)
-    expect(j.omd.mcpToolsTotal).toBe(34)
+    expect(j.omd.assets.coreSkills).toBe(13) // 0.9.0 分层目录：tier: core 的技能数
+    expect(j.omd.mcpToolsTotal).toBe(28) // 状态面（registerTool 经收集器）——0.9.0 LSP 7→1
+    expect(j.omd.directToolsTotal).toBe(10) // 直注：memory×4 + delegate×1 + audit/lookout/interventions×3 + defend×2
+    expect(j.omd.toolsTotal).toBe(38)
     const byFile = j.omd.mcpToolsByFile
-    expect(Object.values(byFile).reduce((a, b) => a + b, 0)).toBe(34)
+    expect(Object.values(byFile).reduce((a, b) => a + b, 0)).toBe(28)
+    expect(Object.values(j.omd.directToolsByFile).reduce((a, b) => a + b, 0)).toBe(10)
+    expect(j.omd.directToolsByFile).toMatchObject({ memory: 4, defend: 2, delegate: 1, 'context-audit': 1, lookout: 1, intervene: 1 })
   })
 
   test('L1b package.json / README / omd-doctor 双语计数 == 实测', async () => {
     const j = await runAudit()
     const pkg = JSON.parse(await read('package.json'))
     expect(pkg.description).toContain('48 skills')
-    expect(pkg.description).toContain('34 built-in tools')
+    expect(pkg.description).toContain('38 built-in tools')
     const readme = await read('README.md')
     expect(readme).toMatch(/注册 48 个 skill/)
-    expect(readme).toMatch(/提供 34 个/)
+    expect(readme).toMatch(/提供 38 个/)
     for (const [file, skillsMarker, mcpMarker, sumMarker] of [
-      ['assets/skills/omd-doctor/SKILL.md', '| Skills | **48**', '**34** in-process `omd_`-prefixed tools', '(48/33/3/5/34)'],
-      ['assets/skills/omd-doctor/SKILL.zh.md', '| skill | **48**', '**34** 个 `omd_` 前缀进程内工具', '（48/33/3/5/34）'],
+      ['assets/skills/omd-doctor/SKILL.md', '| Skills | **48**', '**28** in-process', '(48/33/3/10/28'],
+      ['assets/skills/omd-doctor/SKILL.zh.md', '| skill | **48**', '**28** 个', '（48/33/3/10/28）'],
     ]) {
       const t = await read(file)
       expect(t, file + ' skills 计数').toContain(skillsMarker)
       expect(t, file + ' MCP 计数').toContain(mcpMarker)
       expect(t, file + ' 汇总行').toContain(sumMarker)
       // 分量分解与脚本实测对齐，加总=总数
-      const bd = parseBreakdown(t, '**34**')
+      const bd = parseBreakdown(t, '**28**')
       expect(bd, file + ' 括号分解可解析').not.toBeNull()
       for (const [name, count] of Object.entries(j.omd.mcpToolsByFile)) {
         expect(bd[name], file + ' 分解缺 ' + name).toBe(count)

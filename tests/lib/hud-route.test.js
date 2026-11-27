@@ -99,3 +99,32 @@ test('AC-6 空态/坏 registry：无 team 目录与 events → toolCalls 空聚�
     expect(s1.ok).toBe(true) // registry 残渣不再参与快照
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
+
+test('0.9.0 干预面：hudSnapshot 携 interventions → detail.interventions + 卡面行；handler 经 interventionsOf(cwd) 取数，抛错按空处理', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
+  try {
+    const s0 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE })
+    expect(s0.detail.interventions).toBeUndefined() // 无信号不注入
+    expect(s0.card).not.toContain('干预信号')
+    const iv = [{ code: 'repeated-error', message: '同一错误已出现 3 次', evidence: 'x' }]
+    const s1 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, interventions: iv })
+    expect(s1.detail.interventions).toEqual(iv)
+    expect(s1.card).toContain('⚠ 干预信号 1 项')
+    // 顶层键集白名单不变（interventions 只进 detail）
+    expect(Object.keys(s1).sort()).toEqual(['at', 'card', 'cwd', 'detail', 'lastActivity', 'modeCatalog', 'ok', 'preset', 'summary', 'toolCalls'])
+
+    let seenCwd = null
+    const h = makeHudHandler({ stateDir: '.omd', stateTable: MOCK_TABLE, interventionsOf: async (c) => { seenCwd = c; return iv } })
+    const res = mockRes()
+    await h({ method: 'GET', url: `/oh-my-dsh/hud.json?cwd=${encodeURIComponent(cwd)}` }, res)
+    expect(res.status).toBe(200)
+    expect(seenCwd).toBe(cwd)
+    expect(JSON.parse(res.body).detail.interventions).toEqual(iv)
+
+    const h2 = makeHudHandler({ stateDir: '.omd', stateTable: MOCK_TABLE, interventionsOf: async () => { throw new Error('ledger gone') } })
+    const res2 = mockRes()
+    await h2({ method: 'GET', url: `/oh-my-dsh/hud.json?cwd=${encodeURIComponent(cwd)}` }, res2)
+    expect(res2.status).toBe(200)
+    expect(JSON.parse(res2.body).detail.interventions).toBeUndefined()
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
