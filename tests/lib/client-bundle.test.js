@@ -451,6 +451,30 @@ test('㉖ 0.9.1 结构：面板根 className=omd-hud + role=status + 左侧 3px 
   expect(flat).toContain('fontVariantNumeric') // 数字 tabular
 })
 
+test('㉚ 评审修复：空态左轨用 idle 色（不读成「运行健康」）；warn 文字用 ink 而非琥珀（亮色 2.1:1 不达标）；触发词用 accentText（color-mix 提对比）', async () => {
+  const { loaderCalls } = await loadBundle()
+  const railOf = (tree) => findNodes(tree, (n) => n.props?.['aria-hidden'] === 'true')[0]
+  const idle = seedPanel(loaderCalls, snapPayload({
+    summary: { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 0, manual: 0 } },
+    detail: { primary: null, modes: [] },
+    modeCatalog: [{ mode: 'autopilot', label: '自动驾驶', hint: 'autopilot <你的任务>' }],
+  }))
+  expect(railOf(idle.tree).props.style.background).toContain('--dsw-alias-state-idle-primary')
+  expect(idle.tree.props['data-tier']).toBe('ok') // data-tier 仍按 tier 落
+  const hintSpan = findNodes(idle.tree, (n) => n.type === 'span' && n.children?.[0] === 'autopilot <你的任务>')[0]
+  expect(hintSpan.props.style.color).toContain('color-mix')
+  expect(hintSpan.props.style.color).toContain('--dsw-alias-link')
+  // warn：状态文字与 stale 行都不用琥珀
+  const warn = seedPanel(loaderCalls, snapPayload({ detail: { primary: 'ralph', modes: [modeEntry({ stale: true })] } }))
+  expect(warn.tree.props['data-tier']).toBe('warn')
+  const warnText = findNodes(warn.tree, (n) => n.type === 'span' && n.children?.[0] === '警告')[0]
+  expect(warnText.props.style.color).toContain('--dsw-alias-label-primary')
+  const stale = findNodes(warn.tree, (n) => n.type === 'div' && typeof n.children?.[0] === 'string' && n.children[0].includes('未更新'))[0]
+  expect(stale.props.style.color).toContain('--dsw-alias-label-primary')
+  // 轨仍带 warn 色相（色相留在点/轨）
+  expect(railOf(warn.tree).props.style.background).toContain('--dsw-alias-state-warn-primary')
+})
+
 test('㉗ 0.9.1 空态启动列表：渲染下发 hint（触发词为主体，accent 色）+ 右侧中文名；无 hint 回落 mode id', async () => {
   const { loaderCalls } = await loadBundle()
   const withHint = snapPayload({

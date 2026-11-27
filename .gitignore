@@ -11,3 +11,5 @@ node_modules/
 !.omd/plans/upgrade-tracking.md
 # 本地打包产物
 *.tgz
+# dsh-vision-router 工具产物（截图/crop 运行目录）
+.dsh-vision-router/
