@@ -8,7 +8,7 @@ when-to-use: 用户问起 HUD/状态栏设置、想要持续的会话状态可�
 
 > **v0.4 现状（诚实）**：OMC 的 HUD 是 Claude Code 的 `statusLine` 脚本，dsh 没有状态栏面——但 omd 的 HUD 已经以 dsh 原生形态落地三层：
 >
-> 1. **Client half 面板**（`lib/client.js`）：dsh web GUI 右侧边栏注册 tab 类型 `omd-hud`（guide 页「omd HUD」胶囊打开），自适应轮询 `/oh-my-dsh/hud.json`（活跃 5s，内容不变退避至 ≤30s） 渲染语义化面板：preset 三档（minimal/focused/full，缺省 focused）、idle 空态引导（渲染下发 modeCatalog：模式名+中文名同现）、活跃态主模式卡（中文标签：模式/阶段/轮次/任务/记忆；stale 时附「未更新」提示行）与 tier 三档色档（正常/警告/危险，颜色仅 CSS 变量视觉档、必带文字标记）。面板可见性前提：dsh web 宿主加载 omd 插件并已重启以装载 client bundle（HMR 不覆盖新插件激活）。
+> 1. **Client half 面板**（`lib/client.js`）：dsh web GUI 右侧边栏注册 tab 类型 `omd-hud`（guide 页「omd HUD」胶囊打开），自适应轮询 `/oh-my-dsh/hud.json`（活跃 5s，内容不变退避至 ≤30s） 渲染语义化面板：preset 三档（minimal/focused/full，缺省 focused）。**0.9.1 视觉**：继承 dsh design-platform 的 `--dsw-*` token（亮/暗自动跟随，无阴影无重圆角）——左侧 3px 状态色轨 + 顶部状态行（状态点 + 模式中文名 + 模式 id + 右侧状态文字，「什么在跑、健不健康」一眼可见）、字段区紧凑两列（阶段/轮次 · 代理/故事 · 最近活动；标签 label-secondary、值 tabular-nums，等宽只用于标识符/路径/数字）、PRD 真进度条、记忆一行三计数；空态=「待命」状态行 + 上次活动 + 「在会话里说」触发词列表（hint 随 modeCatalog 下发）+ 监测目录脚注。tier 三档色档（正常/警告/危险，颜色来自宿主 state-success/warn/error token、必带文字标记）。面板可见性前提：dsh web 宿主加载 omd 插件并已重启以装载 client bundle（HMR 不覆盖新插件激活）。
 > 2. **数据路由**（`lib/hud-route.js`）：web 宿主 exact GET `/oh-my-dsh/hud.json?cwd=`，面板的取数面（loopback 只读、no-store；?cwd= 可覆盖默认宿主进程锚点）。响应在五要素 summary/card 之外下发 `detail`/`modeCatalog`/`preset` 面板私有键（不进 MCP wire）。CLI 会话无 webServer → `hudRoute` probe 记 skipped，不是降级。
 > 3. **MCP server 面**：`omd_hud_render`（五要素 summary JSON + 至多 8 行中文状态卡文本）/ `omd_hud_summary`（纯 JSON）——任何会话（含 CLI）立即可用，数据源严格只有 `omd_state_get_status` + `omd_notepad_stats` 两个现成读面（lib/hud.js 设计约束——该约束仍适用于 MCP wire 面；/oh-my-dsh/hud.json loopback 私有面已经 P2 一次性修订扩展，修订来源=.omd/plans/ralplan-omd-upgrade-hud-observability.md ADR）。
 >
@@ -41,7 +41,7 @@ when-to-use: 用户问起 HUD/状态栏设置、想要持续的会话状态可�
 状态超过阈值未更新（stale；上次更新：2026-02-06T10:00:00.000Z）
 ```
 
-面板私有数据面（仅 `/oh-my-dsh/hud.json` 下发，不进 MCP wire）：`detail`（{primary, modes[]}，fresh-first，透传 label/current_phase/stale 等状态字段）、`modeCatalog`（五模式「模式名+中文名」常量目录，单源自 lib，client 只渲染不内置）、`preset`（minimal/focused/full，缺省 focused，来源 dsh Config 键 hud.preset）。
+面板私有数据面（仅 `/oh-my-dsh/hud.json` 下发，不进 MCP wire）：`detail`（{primary, modes[]}，fresh-first，透传 label/current_phase/stale 等状态字段）、`modeCatalog`（五模式「模式名+中文名+启动 hint」常量目录——`hint` 0.9.1 起随发（`autopilot <你的任务>` / `ralph: <任务>` / `用 team 做 <任务>` …），单源自 lib `MODE_LABELS`/`MODE_HINTS`，client 只渲染不内置；无 hint 条目回落 mode id）、`preset`（minimal/focused/full，缺省 focused，来源 dsh Config 键 hud.preset）。
 
 > **P2 修订记录（U8）**：hud.json 私有面数据源由 `omd_state_get_status` + `omd_notepad_stats` 扩展为再加 `.omd/team/*/registry.json` 聚合（`workers` 键）与 `.omd/state/events.jsonl` 聚合（`toolCalls` 键）；该扩展仅 hud.json 私有面生效（loopback 只读路由 `/oh-my-dsh/hud.json`）；MCP wire 面（`omd_hud_render`/`omd_hud_summary`/`omd_state_get_status` 形状）零变化。修订来源=.omd/plans/ralplan-omd-upgrade-hud-observability.md ADR。
 

@@ -1,6 +1,6 @@
 {
   "name": "@sakura12/oh-my-deepseekharness",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Multi-agent orchestration layer for DeepSeek Harness — 48 skills (13 core + 35 extension), 33 role cards, 38 built-in tools, context audit, lookout, interventions, defend & HUD (OMC/OMX adaptation, dsh-native)",
   "keywords": [
     "deepseek-harness",

@@ -421,3 +421,78 @@ test('㉔ 2026-10-26 审查 S3：minimal preset 也带监测目录行', async ()
   expect(flat).toContain('正在监测')
   expect(flat).toContain('D:/omd')
 })
+
+// ---- 0.9.1 HUD 视觉重设计（继承 dsh 设计系统）回归钉 ----
+
+test('㉕ 0.9.1 token 纪律：只用宿主 --dsw-* token；禁止不存在的 --dsh-* 与旧硬编码三色（"丑"的根因）', async () => {
+  const code = await readFile(BUNDLE, 'utf8')
+  for (const tok of ['--dsw-alias-label-primary', '--dsw-alias-label-secondary', '--dsw-alias-border-l1', '--dsw-alias-border-l2',
+    '--dsw-alias-bg-layer-2', '--dsw-alias-link', '--dsw-alias-state-success-primary', '--dsw-alias-state-warn-primary',
+    '--dsw-alias-state-error-primary', '--dsw-alias-state-idle-primary', '--dsh-font-family-code']) {
+    expect(code, tok).toContain(tok)
+  }
+  expect(code).not.toMatch(/--dsh-(border|surface|warn|error|success)/)
+  expect(code).not.toMatch(/#2a7|#d90|#d33/)
+})
+
+test('㉖ 0.9.1 结构：面板根 className=omd-hud + role=status + 左侧 3px 状态色轨（tier 色）；标签不再用 opacity 压层级', async () => {
+  const { loaderCalls } = await loadBundle()
+  const { tree } = seedPanel(loaderCalls, snapPayload({}))
+  expect(tree.type).toBe('div')
+  expect(tree.props.className).toBe('omd-hud')
+  expect(tree.props.role).toBe('status')
+  expect(tree.props['data-tier']).toBe('ok')
+  const rail = findNodes(tree, (n) => n.props?.['aria-hidden'] === 'true')[0] // fake React 不展平 children，按属性定位
+  expect(rail.type).toBe('div')
+  expect(rail.props.style.flex).toBe('0 0 3px')
+  expect(rail.props.style.background).toContain('--dsw-alias-state-success-primary')
+  const flat = JSON.stringify(tree)
+  expect(flat).not.toContain('"opacity"') // 标签层级走 label-secondary token，不再 opacity
+  expect(flat).toContain('fontVariantNumeric') // 数字 tabular
+})
+
+test('㉗ 0.9.1 空态启动列表：渲染下发 hint（触发词为主体，accent 色）+ 右侧中文名；无 hint 回落 mode id', async () => {
+  const { loaderCalls } = await loadBundle()
+  const withHint = snapPayload({
+    summary: { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 0, manual: 0 } },
+    detail: { primary: null, modes: [] },
+    modeCatalog: [{ mode: 'autopilot', label: '自动驾驶', hint: 'autopilot <你的任务>' }, { mode: 'ralph', label: 'Ralph 循环' }],
+  })
+  const { flat, tree } = seedPanel(loaderCalls, withHint)
+  expect(flat).toContain('在会话里说')
+  expect(flat).toContain('autopilot <你的任务>')
+  expect(flat).toContain('待命')
+  // 无 hint 条目回落 mode id
+  const rows = findNodes(tree, (n) => n.type === 'span' && n.children?.[0] === 'ralph')
+  expect(rows.length).toBeGreaterThan(0)
+  // hint 行用 accent（link token）
+  const hintSpan = findNodes(tree, (n) => n.type === 'span' && n.children?.[0] === 'autopilot <你的任务>')[0]
+  expect(hintSpan.props.style.color).toContain('--dsw-alias-link')
+})
+
+test('㉘ 0.9.1 PRD 进度=真进度条（role=progressbar + aria 值 + 百分比宽度）+ 文本；stale 行阈值文案受锁不变', async () => {
+  const { loaderCalls } = await loadBundle()
+  const s = snapPayload({ detail: { primary: 'ralph', modes: [modeEntry()], prd: { done: 1, total: 4, current: 'US-2' } } })
+  const { tree, flat } = seedPanel(loaderCalls, s)
+  const bars = findNodes(tree, (n) => n.props?.role === 'progressbar')
+  expect(bars).toHaveLength(1)
+  expect(bars[0].props['aria-valuenow']).toBe(1)
+  expect(bars[0].props['aria-valuemax']).toBe(4)
+  expect(bars[0].children[0].props.style.width).toBe('25%')
+  expect(flat).toContain('1/4 通过 · 当前 US-2')
+  // 无 PRD 不渲染
+  const noPrd = seedPanel(loaderCalls, snapPayload({}))
+  expect(findNodes(noPrd.tree, (n) => n.props?.role === 'progressbar')).toHaveLength(0)
+})
+
+test('㉙ 0.9.1 full 预设多张次要模式卡之间 hairline 分隔；时间脚注为本地 HH:MM:SS 而非裸 ISO', async () => {
+  const { loaderCalls } = await loadBundle()
+  const s = snapPayload({
+    preset: 'full',
+    detail: { primary: 'ralph', modes: [modeEntry(), modeEntry({ mode: 'autopilot', label: '自动驾驶', sessionId: 's2' }), modeEntry({ mode: 'team', label: '团队', sessionId: 's3' })] },
+  })
+  const { flat } = seedPanel(loaderCalls, s)
+  expect(flat).toContain('其他模式')
+  expect(flat).not.toContain('2026-02-06T10:00:05.000Z') // 脚注不再是裸 ISO
+  expect(flat).toMatch(/"\d{2}:\d{2}:\d{2}"/) // 本地 HH:MM:SS 作为独立文本节点
+})

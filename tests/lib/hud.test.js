@@ -3,7 +3,7 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  HUD_FIELDS, HUD_CONTRACT_VERSION, MODE_LABELS, PRESETS, HUD_DEFAULT_PRESET, TIER,
+  HUD_FIELDS, HUD_CONTRACT_VERSION, MODE_LABELS, MODE_HINTS, PRESETS, HUD_DEFAULT_PRESET, TIER,
   summarize, diffSummary, renderCard, buildHudView, createSummaryReader, createPollingHud,
 } from '../../lib/hud.js'
 const MOCK_TABLE = (() => { const m = new Map(); return { get: k => m.get(k), put: async (k, v) => { m.set(k, v) }, delete: async k => m.delete(k), keys: () => [...m.keys()] } })()
@@ -126,6 +126,22 @@ test('0.9.0 renderCard：detail.interventions 有信号 → 预算内追加「�
   const withIv = renderCard(view.summary, { ...view.detail, interventions: [{ code: 'repeated-error', message: '同一错误已出现 3 次' }, { code: 'stale-teammate', message: '队员 impl 超时' }] })
   expect(withIv).toContain('⚠ 干预信号 2 项：同一错误已出现 3 次')
   expect(withIv.split('\n').length).toBeLessThanOrEqual(8)
+})
+
+test('0.9.1 modeCatalog 随发 hint：五模式全覆盖、无 hint 的未知模式回落 mode id（目录单源自 lib，client 不内置）', () => {
+  const view = buildHudView({ status: { activeCount: 0, modes: [] }, stats: {} })
+  expect(view.modeCatalog).toHaveLength(5)
+  for (const row of view.modeCatalog) {
+    expect(row.hint, row.mode).toBeTypeOf('string')
+    expect(row.hint.length).toBeGreaterThan(0)
+  }
+  expect(Object.keys(MODE_HINTS).sort()).toEqual(Object.keys(MODE_LABELS).sort())
+  // 五条 hint 形态：有触发词的用触发词形态；无触发词的用显式调用形态
+  expect(MODE_HINTS.autopilot).toMatch(/^autopilot /)
+  expect(MODE_HINTS.ralph).toMatch(/^ralph:/)
+  expect(MODE_HINTS.team).toMatch(/^用 team /)
+  expect(MODE_HINTS.ralplan).toMatch(/ralplan/)
+  expect(MODE_HINTS['deep-interview']).toMatch(/deep-interview/)
 })
 
 test('renderCard：空态（HUD 重设计 R1）——「没有运行」+ 上次活动行 + 启动提示 + 记忆行', () => {

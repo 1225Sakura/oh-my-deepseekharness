@@ -304,6 +304,8 @@
 | `omd:lib/cwd-guard.js` | D11 |
 | `omd:lib/commands.js` | D8 |
 | `omd:lib/config.js` | D10 |
+| `omd:lib/context-audit.js` | D7 |
+| `omd:lib/defend.js` | D5 |
 | `omd:lib/delegate.js` | D12 |
 | `omd:lib/events.js` | D12 |
 | `omd:lib/graph/` | D14 |
@@ -311,9 +313,11 @@
 | `omd:lib/hud-route.js` | D7 |
 | `omd:lib/hud.js` | D7 |
 | `omd:lib/index.js` | D10 |
+| `omd:lib/intervene.js` | D7 |
 | `omd:lib/keywords.js` | D5 |
 | `omd:lib/leaf-guard.js` | D5 |
 | omd:lib/leaf-guard.js | D5 |
+| `omd:lib/lookout.js` | D5 |
 | `omd:lib/memory.js` | D4 |
 | `omd:lib/probe.js` | D10 |
 | `omd:lib/protocol.js` | D10 |
