@@ -275,7 +275,7 @@
 
 ## §6 映射表（= 脚本 MAP 键集，逐字一致；L1e 互断对照面）
 
-> 本表行集与 `scripts/audit-dimension-closure.mjs` 的 MAP 键集**逐字一致**（共 116 键）；脚本为机器权威，本表为人读面。改动协议见 §5-6。
+> 本表行集与 `scripts/audit-dimension-closure.mjs` 的 MAP 键集**逐字一致**（共 121 键）；脚本为机器权威，本表为人读面。改动协议见 §5-6。
 
 | 映射键（前缀规则；以 `/` 结尾者为目录级前缀） | 维度 |
 |---|---|
@@ -325,6 +325,7 @@
 | `omd:lib/runstate.js` | D13 |
 | `omd:lib/runtime.js` | D10 |
 | `omd:lib/skills.js` | D2 |
+| `omd:lib/sources.js` | D10 |
 | `omd:lib/state-domain.js` | D11 |
 | `omd:lib/state-tools.js` | D11 |
 | omd:lib/state-domain.js | D11 |
@@ -342,7 +343,9 @@
 | `omd:lib/state/tools/state.mjs` | D11 |
 | `omd:lib/state/tools/trace.mjs` | D4 |
 | `omd:tests/assets/` | D15 |
+| `omd:tests/compat/` | D15 |
 | `omd:tests/docs/` | D15 |
+| `omd:tests/helpers/` | D15 |
 | `omd:tests/fixtures/` | D15 |
 | `omd:tests/lib/` | D15 |
 | `omd:tests/lib/leaf-guard.test.js` | D15 |
@@ -352,6 +355,7 @@
 | `omd:tests/smoke.test.js` | D15 |
 | `omd:docs/dimension-framework.md` | D16 |
 | `omd:docs/compat-retirement.md` | D16 |
+| `omd:docs/host-compat.md` | D16 |
 | `omd:docs/hud-effort-seam.md` | D16 |
 | `omd:docs/pr-dsh-adapt.md` | D16 |
 | `omd:docs/soft-alias-assessment.md` | D16 |
@@ -369,6 +373,7 @@
 | `omd:scripts/audit-dimension-closure.mjs` | D16 |
 | `omd:scripts/audit-upstream-forms.mjs` | D16 |
 | `omd:scripts/install-local.ps1` | D16 |
+| `omd:scripts/verify-host-turn.mjs` | D16 |
 | `omd:bin/graph-runner.mjs` | D14 |
 | `ref:oh-my-claudecode/.claude-plugin` | D8 |
 | `ref:oh-my-claudecode/.clawhip` | D11 |

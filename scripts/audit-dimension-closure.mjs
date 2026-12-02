@@ -80,6 +80,7 @@ const MAP = {
   'omd:lib/runstate.js': ['D13'],
   'omd:lib/runtime.js': ['D10'],
   'omd:lib/skills.js': ['D2'],
+  'omd:lib/sources.js': ['D10'], // 会话消息 producer-owned source kind 单一来源（dsh 0.2.2 兼容加固）
   'omd:lib/state-domain.js': ['D11'],
   'omd:lib/state-tools.js': ['D11'],
   'omd:lib/tryget.js': ['D10'],
@@ -97,7 +98,9 @@ const MAP = {
   'omd:lib/state/tools/trace.mjs': ['D4'],
   // tests/ 顶层（首级目录级前缀 + 顶层文件逐条）
   'omd:tests/assets/': ['D15'],
+  'omd:tests/compat/': ['D15'], // 宿主真模块 oracle 测试（v4 准入 / seam 契约 / 落盘恢复重扫）
   'omd:tests/docs/': ['D15'],
+  'omd:tests/helpers/': ['D15'], // 测试辅助（host-oracle 定位器）
   'omd:tests/fixtures/': ['D15'],
   'omd:tests/lib/': ['D15'],
   'omd:tests/lib/leaf-guard.test.js': ['D15'],
@@ -108,6 +111,7 @@ const MAP = {
   // docs/（逐文件规则；docs/ 下出现首级子目录即 orphan——预期摩擦）
   'omd:docs/dimension-framework.md': ['D16'],
   'omd:docs/compat-retirement.md': ['D16'],
+  'omd:docs/host-compat.md': ['D16'], // 宿主兼容性说明（适配版本 / seam 清单 / 退役清单 / 升级检查清单）
   'omd:docs/hud-effort-seam.md': ['D16'],
   'omd:docs/pr-dsh-adapt.md': ['D16'],
   'omd:docs/soft-alias-assessment.md': ['D16'],
@@ -126,6 +130,7 @@ const MAP = {
   'omd:scripts/audit-dimension-closure.mjs': ['D16'],
   'omd:scripts/audit-upstream-forms.mjs': ['D16'],
   'omd:scripts/install-local.ps1': ['D16'],
+  'omd:scripts/verify-host-turn.mjs': ['D16'], // 真实轮次启动验证入口
   'omd:bin/graph-runner.mjs': ['D14'],
   // reference/oh-my-claudecode 顶层（按名取仓；快照 v5.7.0 实测 32 目录，逐目录规则）
   'ref:oh-my-claudecode/.claude-plugin': ['D8'],
