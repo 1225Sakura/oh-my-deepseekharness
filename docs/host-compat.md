@@ -110,7 +110,7 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
    宿主缺席的环境默认红；`OMD_HOST_ORACLE=skip` 可显式跳过，`DSH_HOST_ROOT` 可指定宿主目录。
 3. **`node scripts/verify-host-turn.mjs`**：建一次性 `webtest` profile（web 的 patch 层 + node_modules junction，web-app→headless），用 vault 的 `SAKURA_API_KEY` 跑一次真实轮次，校验：无 `format v4 message requires a producer-owned source kind`、新存档每行过宿主行准入、含 `plugin:oh-my-dsh:keyword-hook` 注入、未写模式状态、pending 条目全部可解释、web profile 的 node_modules 完好。**收尾先 `cmd /c rmdir` 删 junction 再删目录**（脚本已内置）。
 4. **`node ~/.dsh/cache/scan-all-archives.mjs`**：全量存档扫（v3 走真迁移、v4 走真准入），必须仍 **0 失败**。
-5. **重启 `dsh web`**：旧实例占 3080 时新实例会 EADDRINUSE 致命退出——先 `taskkill` 旧 PID。**失败启动会吃掉 profile node_modules 里的 junction**：启动失败后查 `Get-Item node_modules\cosmokit,...).LinkType` 并重跑 `~/.dsh/cache/fix-profile-junctions-2026-11-02.ps1`（每次 pnpm 插件操作后同理）。
+5. **重启 `dsh web`**：旧实例占 3080 时新实例会 EADDRINUSE 致命退出——先 `taskkill` 旧 PID。**失败启动会吃掉 profile node_modules 里的 junction**：启动失败后查 `Get-Item node_modules\@deepseek-ai\{cosmokit,schemastery}).LinkType`（应为 Junction → 宿主树）并重跑 `~/.dsh/cache/fix-profile-junctions-2026-11-02.ps1`（2026-12-02 起对齐 scoped 名；每次 pnpm 插件操作后同理）。从控制台直接启动时 stdout 不落文件——在会话里调 `omd_context_audit` 看当前请求的 `tools.omdCount`（无 `ctx.lsp` 缝宿主上 = 37）即可从进程内证明 omd 已激活且 `omd_lsp_query` 未被广告。
 6. **看启动 stdout**：`N entries did not activate` 的每条 pending 都要能解释（web 组合下不应有 web-only 以外的 pending）。
 7. **看首页 HTML** `globalThis["__DSH_BOOT__"].entries[]`：每个插件的 `inject` 列表（宿主会剔除已删 seam）——omd 的客户端条目 inject 三个 id 都在。
 8. **`dsh plugin --profile web list`**：omd 以 `link:D:/omd` 装在 web profile；`/omd-doctor` 验装（能力矩阵里 `codeIntel` 行应说明 `omd_lsp_query 未注册`）。
@@ -120,14 +120,28 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 | 入口 | 作用 | 副作用 |
 |---|---|---|
 | `npm test` | 全量（含 `tests/compat/` 宿主 oracle） | 无 |
-| `node scripts/verify-host-turn.mjs` | 真实轮次 + 新存档准入 | 新建并清理一次性 profile；`~/.dsh/sessions` 新增一个会话存档（只读校验，不删） |
+| `node scripts/verify-host-turn.mjs` | 真实轮次 + 新存档准入（headless） | 新建并清理一次性 profile；`~/.dsh/sessions` 新增一个会话存档（只读校验，不删） |
+| `node scripts/verify-cancel-e2e.mjs` | `/omd-cancel` 对真宿主 goals 服务的直接暂停路径（见下） | 新建并清理一次性 **web** 实例（`--port 0`，不碰 3080）；新增一个会话存档；消耗数轮模型 |
 | `node ~/.dsh/cache/scan-all-archives.mjs` | 全量存档扫描（只读） | 无 |
 | `pwsh scripts/install-local.ps1` | 打包装进 profile（`patchReload: live` 下改代码可热重载） | 覆盖 profile 内插件目录 |
+
+### 7.1 `/omd-cancel` 的真宿主验证（`scripts/verify-cancel-e2e.mjs`）
+
+`pauseGoalDirectly` 只被单测（假 goals 服务）覆盖不够——它调的是宿主 `goals.get/pause`，要对真服务跑一次。但 **headless 走不到 slash 命令**（`dsh-headless` 把任务文本直接 `agent.followup`，不经 `ctx.commands.execute`），所以脚本起一个一次性 web 实例（`dsh --profile <test> --no-open --port 0`；注意 `dsh web` 的 `web` 本身就是 profile 选择器，换 profile 不能写 `dsh web --profile x`），经 `/api` RPC 驱动：
+
+1. `/?token=` 交换 303 + cookie；信封 `POST /api/<method> {type:'client-request', rpcId, method, payload:{args}}`，`args` 恒为具名对象；
+2. `session/create {request:{cwd,sessionId}}` → `session/prompt {request:{requestId,sessionId,mode:'queue',content,clientTimeZone}}` 发 autopilot 提示（要求先 `create_goal` 且**不要停下等指令**——模型会在人类轮次里自己 `update_goal(pause)`）；
+3. 就绪信号 = 宿主自己的 `/goal` 命令回显 `Status: active`（goal 工具经 `run_code`/PTC 派发时**不会**出现 `tool/call name=create_goal` 行，协议文案里又有 `create_goal` 字样——扫会话页做子串匹配是假信号）；
+4. `commands/execute {agentId, line:'/omd-cancel', submittedAttachments:[]}` 一次 → 回显 `goal：已暂停（goal-…）` → `/goal` 复查 `Status: paused`；
+5. 新存档每行过宿主行准入，含 `plugin:oh-my-dsh:keyword-hook` 与 `plugin:oh-my-dsh:command-followup`，`command/done` 回显已暂停，不含旧形态 kind；
+6. 收尾：精确 `taskkill /PID <一次性实例> /T /F`，先 `rmdir` junction 再删目录。
+
+2026-12-02 对 0.2.2-rc.5 实测：`Status: active | armed` → `已暂停` → `Status: paused | disarmed`，追问轮执行 `state_clear` 且未调 `update_goal`，`storages/oh_my_dsh.json` 不含该会话键。非 active 分支（`paused（无需暂停）`）也被真服务验到。
 
 ## 8. 仍然遗留的兼容性债务
 
 - **客户端 `slots` 服务名无法静态钉死**：`@deepseek-ai/dsh-client-ui-slots` 是前端 bundle 内联的压缩模块，服务名在产物里不以字面量出现；契约测试只能钉「模块键存在 + `sidebar.right.pane.tab` 槽位名在 sidebar-right 包里」。真正端到端只有 GUI 里看 HUD 面板。
 - **`omd_delegate` 的 legacy `start(provider, request)` 回退路径**只被单测的假服务覆盖，没有对真实 0.2.0 宿主的 exercised 证据——既然 range 已抬到 0.2.2，这段回退可以择期删除。
 - **0.2.2-rc.1～rc.4 没有单独实测**：按线成员身份纳入 range；若某个 rc 缺 subagent-names 之类特性，只有 probe 矩阵会暴露。
-- **`scan-all-archives.mjs` / `fix-profile-junctions-*.ps1` / e2e 样板仍在 `~/.dsh/cache`**，不在仓内；本仓只收了 `scripts/verify-host-turn.mjs`。
+- **`scan-all-archives.mjs` / `fix-profile-junctions-*.ps1` 仍在 `~/.dsh/cache`**，不在仓内（本仓收了 `scripts/verify-host-turn.mjs` 与 `scripts/verify-cancel-e2e.mjs` 两个真实轮次入口）。junction 脚本 2026-12-02 起对齐 scoped 名 `@deepseek-ai/{cosmokit,schemastery}`（profile 内 20 处 import 全是 scoped、裸名 0 处）。
 - **历史存档里的旧 kind `oh-my-dsh:keyword-hook`** 只在 omd 自身的识别面兼容；宿主侧 v4 对任何非空非 `plugin` 的 kind 都准入，无需迁移。

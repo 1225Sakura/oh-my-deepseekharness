@@ -131,6 +131,7 @@ const MAP = {
   'omd:scripts/audit-upstream-forms.mjs': ['D16'],
   'omd:scripts/install-local.ps1': ['D16'],
   'omd:scripts/verify-host-turn.mjs': ['D16'], // 真实轮次启动验证入口
+  'omd:scripts/verify-cancel-e2e.mjs': ['D16'], // /omd-cancel 对真宿主 goals 服务的真实轮次验证
   'omd:bin/graph-runner.mjs': ['D14'],
   // reference/oh-my-claudecode 顶层（按名取仓；快照 v5.7.0 实测 32 目录，逐目录规则）
   'ref:oh-my-claudecode/.claude-plugin': ['D8'],
