@@ -56,6 +56,7 @@
 | 手抄 v4 准入四分支的回归测试（引用过期行号） | `tests/compat/v4-admission.test.js` 宿主真模块 oracle（两道门） | 规则变了会红；负对照钉死退役形态与裸字符串 |
 | `omd_lsp_query` 无条件注册 + 「请安装 dsh-lsp」提示 | 缝缺席不注册 + probe 如实说明（dsh 0.2.2-rc.5 未分发 dsh-lsp） | 注册一个必然报错的工具只会污染 schema；定义仍在 28 项清单，注册 37/38 |
 | peer 全部 `optional:true` | 硬 inject 的 6 包 `optional:false`，仅 `dsh-llm`/`dsh-storage-domain` optional | `peerDependenciesMeta` 如实反映硬/软依赖；`dsh-subagent` 进 peer 清单 |
+| `omd_delegate` 的 `startActivation({ request: { parent, prompt, … } })` 嵌套 spec | 扁平 spec：`prompt/parent/agentOptions/maxDepth` 在顶层 | 0.9.0 误读 `SubagentActivationSpec extends Omit<SubagentStartRequest,…>`；真宿主 `startActivation` 首行读 `spec.parent.id`，嵌套形状自 0.9.0 起 TypeError（`omd_delegate` 实际不可用）。单测 stub 曾同样写错而绿灯；现 stub 复刻宿主首行检查，`tests/compat/host-seams.test.js` 对已安装宿主源码+类型钉死契约 |
 
 ## defer 台账 schema
 

@@ -89,6 +89,24 @@ describe.skipIf(oracle.skip)(`宿主 seam 存在性契约（已安装宿主 ${or
     expect(disabled.skipped).toEqual(['omd_lsp_query'])
   })
 
+  test('dsh-subagent startActivation 契约：spec 是扁平对象（prompt/parent/agentOptions/maxDepth 顶层），运行时首行读 spec.parent.id', () => {
+    // omd_delegate 的派发形状必须与已安装宿主一致（0.9.0 曾把字段嵌进 request:{} → 真宿主 TypeError，单测 stub 同样写错故绿灯）。
+    const types = readFileSync(join(seams, 'dsh-subagent', 'lib', 'types', 'types.d.ts'), 'utf8');
+    expect(types).toContain('interface SubagentActivationSpec extends Omit<SubagentStartRequest, \'label\' | \'signal\'>');
+    const startReq = types.slice(types.indexOf('interface SubagentStartRequest'), types.indexOf('interface ResolvedSubagentStartRequest'));
+    expect(startReq, 'prompt 是 SubagentStartRequest 顶层字段').toMatch(/readonly prompt: ContentBlock\[\];/);
+    expect(startReq, 'parent 是 SubagentStartRequest 顶层字段').toMatch(/readonly parent: Agent;/);
+    expect(startReq, 'maxDepth 是 SubagentStartRequest 顶层字段').toMatch(/readonly maxDepth\?: number;/);
+    const specBlock = types.slice(types.indexOf('interface SubagentActivationSpec'), types.indexOf('interface SubagentActivation {'));
+    expect(specBlock, 'spec 不得有 request 嵌套字段').not.toMatch(/readonly request\??:/);
+    const runtime = readFileSync(join(seams, 'dsh-subagent', 'lib', 'index.js'), 'utf8');
+    const body = runtime.slice(runtime.indexOf('async startActivation(spec)'));
+    const fn = body.slice(0, body.indexOf('\n\t\t}\n') + 4);
+    expect(fn, '宿主运行时读顶层 spec.parent').toMatch(/spec\.parent\.id/);
+    expect(fn, '宿主运行时读顶层 spec.maxDepth').toMatch(/assertSubagentMaxDepth\(spec\.maxDepth\)/);
+    expect(fn).not.toMatch(/spec\.request\b/);
+  });
+
   test('宿主实况绊线：dsh 0.2.2-rc.5 未随宿主分发 dsh-lsp / dsh-lsp-stdio（分发后本测试变红 → 更新降级文案与 README）', () => {
     expect(existsSync(join(seams, 'dsh-lsp'))).toBe(false)
     expect(existsSync(join(seams, 'dsh-lsp-stdio'))).toBe(false)

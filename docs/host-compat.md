@@ -59,7 +59,7 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 | `systemPrompt` | `@deepseek-ai/dsh-system-prompt` | 硬 | 协议 section(order 100) + 运行时 context(order 130) |
 | `commands` | `@deepseek-ai/dsh-commands` | 硬 | `/omd` `/omd-doctor` `/omd-cancel` |
 | `storage` | `@deepseek-ai/dsh-storage` | 硬（inject） | storageDomain 域表（mode-state / 记忆） |
-| `subagents` | `@deepseek-ai/dsh-subagent` | 硬（inject） | `omd_delegate` 的 `startActivation` 派发 |
+| `subagents` | `@deepseek-ai/dsh-subagent` | 硬（inject） | `omd_delegate` 的 `startActivation` 派发——spec 是**扁平对象**（`SubagentActivationSpec extends Omit<SubagentStartRequest,'label'\|'signal'>`：`prompt/parent/agentOptions/maxDepth` 顶层；宿主首行读 `spec.parent.id`），`tests/compat/host-seams.test.js` 对已安装宿主源码+类型钉死 |
 | `llm`（动态 import `dsh-llm`） | `@deepseek-ai/dsh-llm` | 软 | `createUserMessage`、`resolveCallConfig` 路由校验 |
 | `storage-domain`（动态 import） | `@deepseek-ai/dsh-storage-domain` | 软 | `openStateDomain` |
 | `webServer`（`ctx.get` 软探测） | `@deepseek-ai/dsh-host-webserver` | 可选 | HUD 数据路由 `/oh-my-dsh/hud.json`（CLI 会话 skipped） |
@@ -86,6 +86,8 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 | 裸字符串 source | 过写期行门、**恢复期被拒** | `omdSource()` 只产 `{ kind }` 对象；负对照钉死不对称 |
 | `kind: 'user'` 的插件追问 | 宿主视为人类授权（`requireDirectHuman`） | 0.9.1 起 `COMMAND_SOURCE`；`/omd-cancel` goal 暂停改命令层直接执行 |
 | `@deepseek-ai/dsh-mcp-client` peer | 仍存在，omd 零引用 | 0.9.0 退出 peer 清单 |
+| `startActivation({ request: {…} })` 嵌套 spec | 宿主 spec 为扁平对象（`extends Omit<SubagentStartRequest,…>`） | 0.9.0 误读 → `omd_delegate` 在真宿主上 TypeError（`spec.parent.id`）；0.9.1 修为扁平 spec，stub 复刻宿主首行检查 + 宿主契约测试 |
+| `patchReload: live` 热重载插件 JS | 实测不覆盖 `lib/*.js`（改 delegate.js 后在跑实例行为不变） | 改服务端代码需重启 `dsh web`；只有 cordis patch 层是 live |
 | `omd_lsp_*` 进程管理 5 工具 / `codeIntel.lspServers` | — | 0.9.0 退役（见 `compat-retirement.md` D 节） |
 | dsh 0.1.x / 0.2.0 / 0.2.1 线 | — | 0.9.1 退出 range（§1） |
 

@@ -1,7 +1,9 @@
 // tests/lib/delegate-activation.test.js
-// startActivation 调用面单测（ralplan-dsh-021-compat D4 A1-A6；stub 形状锚宿主
-// dsh-subagent@0.2.1-rc.5：startActivation({provider,label,request,signal,delivery})→
-// {childId,result,dispose}，出处 types/types.d.ts:25-38；resolveMaxDepth 出处 index.d.ts:129）。
+// startActivation 调用面单测（ralplan-dsh-021-compat D4 A1-A7）。
+// 2026-12 兼容加固修正：spec 是**扁平**对象（SubagentActivationSpec extends Omit<SubagentStartRequest,'label'|'signal'>：
+// prompt/parent/agentOptions/maxDepth 在顶层，宿主 startActivation 首行读 spec.parent.id）。旧版 stub 把字段嵌进
+// request:{} 并据此断言——把对 "extends Omit" 的误读钉成了绿灯，真宿主上 omd_delegate 自 0.9.0 起 TypeError。
+// 现 stub 复刻宿主首行检查（spec.parent.id），嵌套形状会像真宿主一样炸。真模块契约见 tests/compat/host-seams.test.js。
 import { test, expect } from 'vitest'
 import { Config } from '../../lib/config.js'
 import { DELEGATE_PROVIDER, registerDelegateTool } from '../../lib/delegate.js'
@@ -24,6 +26,8 @@ function makeActivationFakes({ childText = 'OK-DELEGATE', stopReason = 'complete
     ...(withResolveMaxDepth ? { resolveMaxDepth: v => (v === undefined ? 1 : v) } : {}),
     async startActivation(spec) {
       calls.activation.push(spec)
+      // 复刻宿主首行（dsh-subagent startActivation）：agents.get(spec.parent.id)——嵌套形状在此 TypeError
+      void spec.parent.id
       if (startError) throw startError
       return {
         childId: 'child-1',
@@ -62,7 +66,7 @@ test('A2/A5 activation 路径：角色卡全文内联 + 叶子豁免（与 legac
   const { def, calls, parent } = await setupTool({ roles: [{ name: 'omd-agent-explore', tier: 'low', content: 'ROLE BODY ACTIVATION' }] })
   await def.execute({ ...EXEC_ARGS, role: 'omd-agent-explore', tier: 'low' }, { agent: parent })
   expect(calls.activation).toHaveLength(1)
-  const wire = JSON.stringify(calls.activation[0].request.prompt)
+  const wire = JSON.stringify(calls.activation[0].prompt)
   expect(wire).toContain('<role_card>')
   expect(wire).toContain('ROLE BODY ACTIVATION')
   expect(wire).toContain('叶子执行者')
@@ -70,7 +74,7 @@ test('A2/A5 activation 路径：角色卡全文内联 + 叶子豁免（与 legac
   expect(wire).not.toContain('先经 skill 工具')
 })
 
-test('A1：spec 全字段精确形状（provider/label 顶层/content-blocks/parent 同一引用/agentOptions/maxDepth/delivery/signal；request 内无 label/signal）', async () => {
+test('A1：spec 扁平精确形状（provider/label/prompt/parent 同一引用/agentOptions/maxDepth/delivery/signal 全在顶层；无 request 嵌套）', async () => {
   const { def, calls, parent } = await setupTool()
   const out = await def.execute(EXEC_ARGS, { agent: parent })
   expect(out.ok).toBe(true)
@@ -79,13 +83,13 @@ test('A1：spec 全字段精确形状（provider/label 顶层/content-blocks/par
   expect(spec.provider).toBe('spawn')
   expect(spec.label).toBe('探针')
   expect(spec.delivery).toBe('caller')
-  expect(spec.request.prompt).toEqual([{ type: 'text', text: '只输出 OK-DELEGATE' }])
-  expect(spec.request.parent).toBe(parent) // exact live 同一引用（:3045 恒等校验）
-  expect(spec.request.agentOptions).toEqual({ provider: 'glm', model: 'glm-5.3-flash' })
-  expect(spec.request.maxDepth).toBe(1)
-  expect(spec.request).not.toHaveProperty('label')
-  expect(spec.request).not.toHaveProperty('signal')
+  expect(spec.prompt).toEqual([{ type: 'text', text: '只输出 OK-DELEGATE' }])
+  expect(spec.parent).toBe(parent) // exact live 同一引用（startActivation 恒等校验）
+  expect(spec.agentOptions).toEqual({ provider: 'glm', model: 'glm-5.3-flash' })
+  expect(spec.maxDepth).toBe(1)
   expect(spec.signal).toBeInstanceOf(AbortSignal)
+  expect(spec, '0.9.0 的 request:{} 嵌套是对 extends Omit 的误读，宿主读 spec.parent.id 会炸').not.toHaveProperty('request')
+  expect(Object.keys(spec).sort()).toEqual(['agentOptions', 'delivery', 'label', 'maxDepth', 'parent', 'prompt', 'provider', 'signal'])
 })
 
 test('A2：activation.result reject → 执行失败前缀 + dispose 恰一次', async () => {
@@ -109,11 +113,11 @@ test('A4：stopReason≠completed → 既有 diagnostic 呈面语义不变', asy
     .rejects.toThrow(/子代理异常结束 stopReason=error；diagnostic=child route rejected/)
 })
 
-test('A5：resolveMaxDepth 缺席（0.1.2/0.1.5 线形状）→ request 省略 maxDepth', async () => {
+test('A5：resolveMaxDepth 缺席（旧线形状）→ spec 省略 maxDepth', async () => {
   const { def, calls, parent } = await setupTool({ withResolveMaxDepth: false })
   const out = await def.execute(EXEC_ARGS, { agent: parent })
   expect(out.ok).toBe(true)
-  expect(calls.activation[0].request).not.toHaveProperty('maxDepth')
+  expect(calls.activation[0]).not.toHaveProperty('maxDepth')
 })
 
 test('A6：startActivation reject → 启动失败前缀 + 原文透传（(a)-(d) 可判别）', async () => {
