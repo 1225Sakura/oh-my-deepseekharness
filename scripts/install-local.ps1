@@ -7,7 +7,7 @@
 #   pwsh scripts/install-local.ps1                      # 安装进默认 web profile
 #   pwsh scripts/install-local.ps1 -ProfileName web     # 显式指定 profile
 #
-# 步骤：npm pack → 独立临时目录解包 → 覆盖 profile 内插件目录 → 提示重启 dsh web。
+# 步骤：npm pack → 独立临时目录解包 → 覆盖 profile 内插件目录 → 提示重启 dsh web（并提示跑 scripts/verify-host-turn.mjs 做真实轮次验证）。
 [CmdletBinding()]
 param(
   [string]$ProfileName = 'web',
@@ -52,4 +52,7 @@ try {
   Write-Host "  2. 重新启动 dsh web"
   Write-Host "  3. 右侧栏 guide 页打开「omd HUD」验证：面板应显示当前会话工作区的状态"
   Write-Host "     （也可先 curl "http://127.0.0.1:3080/oh-my-dsh/hud.json?cwd=<项目路径>" 验证数据面）"
+  Write-Host ""
+  Write-Host "装得起 ≠ 跑得通——对已安装宿主跑一次真实轮次做启动验证（建一次性 webtest profile，自动清理）：" -ForegroundColor Yellow
+  Write-Host "  node scripts/verify-host-turn.mjs        # 无 v4 报错 / 新存档过宿主准入 / pending 全可解释"
 } finally { Pop-Location }

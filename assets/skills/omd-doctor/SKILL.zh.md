@@ -30,7 +30,7 @@ omd 原创技能——`/omd-doctor` 命令背后的诊断大脑（命令只是�
 | 角色卡 | **33** 个 `omd-agent-*`（名册见 `tests/assets/agents.test.js` 的 TIERS） | 技能目录中 `omd-agent-` 前缀条目 |
 | 命令 | **3**（`/omd-doctor`、`/omd`、`/omd-cancel`） | 命令列表 |
 | 插件内工具 | **10**（`omd_memory_set/get/list/delete`、`omd_delegate`、`omd_context_audit`、`omd_lookout`、`omd_interventions`、`omd_defend_report/scan`） | 工具列表 |
-| 内置工具 | **28** 个 `omd_` 前缀进程内状态面工具（state×5、notepad×6、prd×4、handoff×3、events×1、trace×4、hud×2、codeintel×3、codeintel-astgrep×0）——codeintel×3 = ast_grep_search/replace + lsp_query（0.9.0：LSP 收敛为单工具宿主 seam 适配器）；codeintel-astgrep.mjs 是拆出的 ast-grep 实现模块，工具注册仍在 codeintel.mjs | 工具列表前缀计数 |
+| 内置工具 | **28** 个 `omd_` 前缀进程内状态面工具（state×5、notepad×6、prd×4、handoff×3、events×1、trace×4、hud×2、codeintel×3、codeintel-astgrep×0）——codeintel×3 = ast_grep_search/replace + lsp_query（0.9.0：LSP 收敛为单工具宿主 seam 适配器；0.9.1：lsp_query 仅宿主提供 ctx.lsp 缝时注册——dsh 0.2.2-rc.5 未分发 dsh-lsp，此时注册 27 个，probe codeIntel.detail 如实说明）；codeintel-astgrep.mjs 是拆出的 ast-grep 实现模块，工具注册仍在 codeintel.mjs | 工具列表前缀计数 |
 
 任何缺口 → ❌ 并列出缺失名字（修复：检查 `assets/skills` / `assets/agents` 是否完整随包发布、加载器注册是否带 `source: 'oh-my-dsh'`；检查 cordis.patch.yml 挂载）。**记忆工具（omd_memory_*）缺失时**：检查 omd 的 `inject` 声明是否含 `storage`、当前 profile 是否 base-backed（dsh-base 挂载了 dsh-storage 三件套——非 base profile 缺 storage 属预期降级）——这是 omd 声明/profile 层问题，不是宿主缺陷。
 

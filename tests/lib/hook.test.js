@@ -13,7 +13,7 @@ import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import {
   stripNonActivating, detectKeyword, buildArmedState,
-  writeModeState, readBackViaStateRead, renderActivationNotice, registerKeywordHook, LOOKOUT_TARGETS,
+  writeModeState, readBackViaStateRead, renderActivationNotice, registerKeywordHook, LOOKOUT_TARGETS, HOOK_SOURCE,
 } from '../../lib/hook.js'
 
 async function tmpWorkdir() {
@@ -215,7 +215,7 @@ test('监听器：命中 → 模式状态落盘 + 下游注入 [MAGIC KEYWORD] �
     const injected = out.messages.at(-1)
     expect(injected.content[0].text).toContain('[MAGIC KEYWORD: cancel]')
     expect(injected.content[0].text).toContain(`expectUpdatedAt=${back._meta.updatedAt}`)
-    expect(injected.source).toEqual({ kind: 'oh-my-dsh:keyword-hook' }) // v4：对象形态（原断言编码了裸字符串缺陷）
+    expect(injected.source).toEqual({ kind: HOOK_SOURCE }) // v4：对象形态（原断言编码了裸字符串缺陷）；准入由宿主真模块判定（tests/compat/v4-admission.test.js）
     // 命中日志行（e2e 证据面）
     expect(infos.some(l => l.includes('[keyword-hook] hit trigger=\'cancelomd\''))).toBe(true)
   } finally { await rm(cwd, { recursive: true, force: true }) }
@@ -406,11 +406,13 @@ test('监听器：同会话同名模式已 active → 跳过重置与注入（B1
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
 
-// ---- 回归（dsh 0.1.7-rc.1 session format v4，docs/dsh-017-adapt-audit.md §3）----
-// 缺陷史：repo 曾以裸字符串 source（HOOK_SOURCE 常量本身）注入会话消息，v4 admission
-// （dsh-session-format-v3-to-v4/lib/index.js:126 的四分支校验）在 dispose/持久化阶段抛
-// SessionFormatError。修复=回流 { kind } 对象形态。本测试复刻四分支，钉死回归。
-test('回归 v4：注入消息 source 为 producer-owned 对象形态（四拒绝分支全过）', async () => {
+// ---- 回归（session format v4，docs/dsh-017-adapt-audit.md §3）----
+// 缺陷史：repo 曾以裸字符串 source（HOOK_SOURCE 常量本身）注入会话消息，v4 恢复期准入抛
+// SessionFormatError。修复=回流 { kind } 对象形态。
+// 2026-12 兼容加固：旧版测试把 v4 准入四分支手抄一份（还引用过期行号 :126）——宿主规则变了它不会红。
+// 真准入判定（restoreReleasedV4Artifact + assertV4RowAdmission 两道门）移交给
+// tests/compat/v4-admission.test.js 的宿主真模块 oracle；本测试只保留结构断言（单一来源 HOOK_SOURCE）。
+test('回归 v4：注入消息 source 恰为 { kind: HOOK_SOURCE } 对象形态（真准入见 tests/compat）', async () => {
   const cwd = await tmpWorkdir()
   const { ctx, captured } = fakeCtx()
   await registerKeywordHook(ctx, { createUserMessage: fakeCreateUserMessage, config: { stateDir: '.omd' }, stateTable: TABLE })
@@ -421,13 +423,8 @@ test('回归 v4：注入消息 source 为 producer-owned 对象形态（四拒�
       async () => downstream,
     )
     const injected = out.messages[out.messages.length - 1]
-    const source = injected && injected.source
-    // v4 admission 复刻：①source 是对象 ②kind 是 string ③kind 非空 ④kind 非 retired 的 'plugin'
-    expect(source, '分支①：source 必须是对象（裸字符串在 0.1.7 持久化即炸）').toBeTypeOf('object')
-    expect(typeof source.kind, '分支②：kind 必须是 string').toBe('string')
-    expect(source.kind.length, '分支③：kind 必须非空').toBeGreaterThan(0)
-    expect(source.kind, '分支④：kind 不得为 retired 的 plugin').not.toBe('plugin')
-    expect(source).toEqual({ kind: 'oh-my-dsh:keyword-hook' })
+    expect(injected.source).toEqual({ kind: HOOK_SOURCE })
+    expect(HOOK_SOURCE).toBe('plugin:oh-my-dsh:keyword-hook') // 宿主第三方生产者约定 plugin:<name>
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
 

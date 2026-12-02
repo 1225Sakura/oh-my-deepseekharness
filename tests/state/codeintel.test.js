@@ -215,7 +215,7 @@ test('lsp_query：宿主未挂载 seam → lspAvailable=false 且显式可行动
     const absent = makeCodeIntelTools({ codeIntel: {} })
     expect(absent.lspAvailable).toBe(false)
     await expect(absent.lspQuery({ cwd, operation: 'definition', file: 'src/a.js', line: 1, character: 1 }))
-      .rejects.toThrow(/宿主 LSP 能力缝不可用.*dsh-lsp/)
+      .rejects.toThrow(/宿主 LSP 能力缝.*不可用.*0\.2\.2-rc\.5 未随宿主分发 @deepseek-ai\/dsh-lsp/)
     const disabled = makeCodeIntelTools({ codeIntel: { lsp: false }, lsp: fakeLsp(() => ({ kind: 'locations', locations: [], resolvedWorkspaceUri: '' })) })
     expect(disabled.lspAvailable).toBe(false)
     await expect(disabled.lspQuery({ cwd, operation: 'definition', file: 'src/a.js', line: 1, character: 1 }))

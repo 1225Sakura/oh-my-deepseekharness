@@ -62,14 +62,17 @@ test('shapeToParameters：sessionId 剔除、cwd 降级可选、required 收缩�
   expect(jsonKeys).toContain('state')
 })
 
-test('registerStateTools 注册 28 个 omd_ 前缀工具且 execute 自动派生会话锚（写进域表）', async () => {
+test('registerStateTools 注册 27 个 omd_ 前缀工具（lsp 缝缺席：omd_lsp_query 门控不注册，28 项定义清单不变）且 execute 自动派生会话锚（写进域表）', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'omd-native-'))
   try {
     const { ctx, registered, table } = mockCtx()
-    const { count, tools, status } = await registerStateTools(ctx, identityDefineTool, { config: { stateDir: '.omd' } })
-    expect(count).toBe(28)
+    const { count, tools, status, skipped, lspAvailable } = await registerStateTools(ctx, identityDefineTool, { config: { stateDir: '.omd' } })
+    expect(count).toBe(27)
     expect(status).toBe('ok')
-    expect(registered.length).toBe(28)
+    expect(registered.length).toBe(27)
+    expect(lspAvailable).toBe(false)
+    expect(skipped).toEqual(['omd_lsp_query']) // 能力探测显式降级：dsh 0.2.2-rc.5 无 ctx.lsp 缝
+    expect(tools).not.toContain('omd_lsp_query')
     expect(tools).toContain('omd_state_write')
     expect(registered.every(t => t.name.startsWith('omd_'))).toBe(true)
 
@@ -132,13 +135,28 @@ test('zod 校验：缺失必填参数被拒（含路径级违规信息）', asyn
   }
 })
 
-test('storage 缺席 → state/hud 依赖面 skipped、其余注册、status=skipped', async () => {
+test('storage 缺席 → state/hud 依赖面 skipped、其余注册、status=skipped（lsp 缝同样缺席：20 = 21 - lsp_query）', async () => {
   const registered = []
   const ctx = { tools: { register: d => registered.push(d) } } // 无 storage
   const r = await registerStateTools(ctx, identityDefineTool, { config: {} })
   expect(r.status).toBe('skipped')
-  expect(r.count).toBe(21)
+  expect(r.count).toBe(20)
   expect(r.table).toBeNull()
   expect(registered.every(t => t.name !== 'omd_state_write' && t.name !== 'omd_hud_render')).toBe(true)
   expect(r.detail).toContain('storageDomain 域未接入')
+})
+
+test('宿主 ctx.lsp 缝在场 → omd_lsp_query 注册（28 个，skipped 为空）；codeIntel.lsp=false 配置禁用同样门控', async () => {
+  const registered = []
+  const lsp = { query: async () => ({ kind: 'hover', hover: null }) }
+  const FULL = { get() {}, async put() {}, async delete() {}, keys: () => [] }
+  const ctx = { tools: { register: d => registered.push(d) }, lsp, storage: { domain: { open: async () => ({ table: () => FULL, async close() {} }) } } }
+  const r = await registerStateTools(ctx, identityDefineTool, { config: { codeIntel: { lsp: true } } })
+  expect(r.lspAvailable).toBe(true)
+  expect(r.skipped).toEqual([])
+  expect(r.count).toBe(28)
+  expect(r.tools).toContain('omd_lsp_query')
+  const disabled = await registerStateTools(ctx, identityDefineTool, { config: { codeIntel: { lsp: false } } })
+  expect(disabled.skipped).toEqual(['omd_lsp_query'])
+  expect(disabled.count).toBe(27)
 })

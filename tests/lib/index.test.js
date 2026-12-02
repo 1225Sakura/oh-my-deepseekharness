@@ -53,7 +53,7 @@ test('apply 全量注册：1 section + 1 context + skill + 3 命令 + 4 记忆�
   expect(reg.contexts).toHaveLength(1)
   expect(reg.skills).toHaveLength(1)   // A2 契约：角色卡退出模型目录，仅技能注册（fixture 规模；真实 assets 是 49 技能+33 角色卡不注册）
   expect(reg.commands).toHaveLength(3)
-  expect(reg.tools).toHaveLength(37)   // 0.9.0：28 状态面 + 5 新能力 + 4 记忆面
+  expect(reg.tools).toHaveLength(36)   // 0.9.0：28 状态面 + 5 新能力 + 4 记忆面；0.9.1：无 ctx.lsp 缝 → omd_lsp_query 门控不注册（-1）
   // §7-2 核验：dsh-system-prompt 的 section/context 均强制有限 order；text 必须同步求值
   expect(Number.isFinite(reg.sections[0].order)).toBe(true)
   expect(Number.isFinite(reg.contexts[0].order)).toBe(true)
@@ -77,7 +77,7 @@ test('storage ok → probeReport.storage=ok 且 4 个记忆工具真实注册（
   expect(probeReport.stateTools.status).toBe('ok')
   expect(reg.tools.filter(t => t.name.startsWith('omd_memory_')).map(t => t.name).sort())
     .toEqual(['omd_memory_delete', 'omd_memory_get', 'omd_memory_list', 'omd_memory_set'])
-  expect(reg.tools.filter(t => !t.name.startsWith('omd_memory_'))).toHaveLength(33)
+  expect(reg.tools.filter(t => !t.name.startsWith('omd_memory_'))).toHaveLength(32) // 33 - lsp_query（mock ctx 无 lsp 缝）
   // hooksBridge unavailable 不进降级公告（二期前置项）
   expect(reg.contexts[0].text()).not.toContain('hooksBridge')
 })
@@ -97,13 +97,27 @@ test('0.9.0 四新能力独立注册：probe 四项 ok（defend 带 mode=monitor
   const names = reg.tools.map(t => t.name)
   for (const n of ['omd_context_audit', 'omd_lookout', 'omd_interventions', 'omd_defend_report', 'omd_defend_scan'])
     expect(names, n).toContain(n)
-  // 状态面里 LSP 收敛为单工具；旧进程管理工具不再出现
-  expect(names).toContain('omd_lsp_query')
+  // 状态面里 LSP 收敛为单工具；旧进程管理工具不再出现。0.9.1：mock ctx 无 ctx.lsp 缝 → omd_lsp_query 不注册（能力探测显式降级）
+  expect(names).not.toContain('omd_lsp_query')
+  expect(probeReport.codeIntel.detail).toContain('omd_lsp_query 未注册')
+  expect(probeReport.codeIntel.detail).toContain('0.2.2-rc.5 未随宿主分发 dsh-lsp')
   for (const gone of ['omd_lsp_start', 'omd_lsp_stop', 'omd_lsp_status', 'omd_lsp_document_symbols', 'omd_lsp_diagnostics'])
     expect(names, gone).not.toContain(gone)
   // 降级公告不含四新能力（全 ok 不公告）
   const ctxText = reg.contexts[0].text()
   for (const k of ['contextAudit', 'lookout', 'interventions', 'defend']) expect(ctxText).not.toContain(k)
+})
+
+test('0.9.1 宿主 ctx.lsp 缝在场 → omd_lsp_query 注册（37 工具）、probe codeIntel 无降级 detail', async () => {
+  const { ctx, reg } = mockCtx()
+  ctx.lsp = { query: async () => ({ kind: 'hover', hover: null }) }
+  const assetsRoot = await mkdtemp(join(tmpdir(), 'omd-'))
+  await mkdir(join(assetsRoot, 'skills', 'x'), { recursive: true })
+  await writeFile(join(assetsRoot, 'skills', 'x', 'SKILL.zh.md'), '---\nname: x\ndescription: d\n---\nbody\n')
+  const { probeReport } = await setup(ctx, Config.parse({}), { assetsRoot, defineTool: (x) => x })
+  expect(reg.tools.map(t => t.name)).toContain('omd_lsp_query')
+  expect(reg.tools).toHaveLength(37)
+  expect(probeReport.codeIntel.detail ?? '').not.toContain('未注册')
 })
 
 test('0.9.0 四新能力任一失败独立降级：probe 记 failure、其余与插件本体不受影响', async () => {

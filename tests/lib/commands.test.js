@@ -73,7 +73,7 @@ test('S2 omd-doctor 异常路径：failure 项触发 followup 请助手介入', 
   expect(followup).toHaveBeenCalledTimes(1) // 异常才 followup
 })
 
-test('omd-cancel 注入取消指令（get_goal 前置 + goal pause + state_clear 指引）', async () => {
+test('omd-cancel 注入取消指令（goal 已在命令层暂停 + get_goal 核对 + state_clear 指引）', async () => {
   const { ctx, registered } = makeCtx()
   await registerCommands(ctx, fakeCreateUserMessage)
   const followup = vi.fn()
@@ -81,8 +81,9 @@ test('omd-cancel 注入取消指令（get_goal 前置 + goal pause + state_clear
     .handler({ rawInput: '', agent: { followup } })
   expect(r.kind).toBe('success')
   const payload = JSON.stringify(followup.mock.calls[0][0])
-  expect(payload).toMatch(/state_clear|update_goal/)
-  expect(payload).toContain('get_goal')   // update_goal 必须带 goal_id/revision，先 get_goal
+  expect(payload).toContain('state_clear')
+  expect(payload).toContain('get_goal')
+  expect(payload).not.toMatch(/update_goal\(/) // 追问轮非人类轮次：goal 暂停由命令层直接执行（tests/compat/commands-followup.test.js）
 })
 
 test('默认路径动态 import @deepseek-ai/dsh-llm（devDep 已装，可解析）', async () => {
