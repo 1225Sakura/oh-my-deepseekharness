@@ -6,7 +6,7 @@
 //       ③ node_modules 若是链接（junction/symlink）先 rmdir 只删链接，绝不穿透到源 node_modules；
 //       ④ 路径比较按 resolve 后、win32 下大小写无关。
 import { existsSync, lstatSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 /** 调用方必须「不清理、直接退出」的致命错误（守卫命中）。 */
@@ -19,11 +19,25 @@ export function samePath(a, b) {
   return process.platform === 'win32' ? ra.toLowerCase() === rb.toLowerCase() : ra === rb;
 }
 
-/** 守卫：一次性 profile 绝不能与源 profile 同名或解析到同一目录。抛 FatalError——调用方不得清理。 */
+/** 单段安全名：首字符字母数字，其后仅字母数字 . _ -（显式拒绝 `.`、`..`、`a/b`、`a\\..`——朴素的 [^/\\]+ 会放过它们）。 */
+export const SAFE_PROFILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+/** testDir 是否是 sourceDir 的祖先（含相等）；win32 下大小写无关。 */
+export function isAncestorOrSelf(ancestorDir, dir) {
+  if (typeof ancestorDir !== 'string' || typeof dir !== 'string' || ancestorDir.length === 0 || dir.length === 0) return false;
+  const norm = p => { const r = resolve(p); return process.platform === 'win32' ? r.toLowerCase() : r; };
+  const a = norm(ancestorDir), d = norm(dir);
+  return d === a || d.startsWith(a.endsWith(sep) ? a : a + sep);
+}
+
+/** 守卫：一次性 profile 必须是单段安全名，且绝不能与源 profile 同名或解析到同一目录。抛 FatalError——调用方不得清理。 */
 export function assertDistinctProfiles({ sourceName, testName, sourceDir, testDir }) {
-  const sameName = String(sourceName).trim().toLowerCase() === String(testName).trim().toLowerCase();
+  const name = String(testName);
+  if (!SAFE_PROFILE_NAME.test(name))
+    throw new FatalError('--test-profile 必须是单段安全名（字母数字开头，仅含字母数字 . _ -）：' + JSON.stringify(name));
+  const sameName = String(sourceName).trim().toLowerCase() === name.trim().toLowerCase();
   if (sameName || samePath(sourceDir, testDir))
-    throw new FatalError('--test-profile 不能与源 profile 相同（会删掉在跑的 profile）：' + testName);
+    throw new FatalError('--test-profile 不能与源 profile 相同（会删掉在跑的 profile）：' + name);
 }
 
 function isLink(p) { try { return lstatSync(p).isSymbolicLink() } catch { return false } }
@@ -42,7 +56,9 @@ export function killTree(pid) {
  * @returns {{ skipped: string | null }} skipped 非空表示拒绝执行及原因。
  */
 export function cleanupThrowaway({ sourceDir, testDir, workDir, pid }) {
-  if (samePath(sourceDir, testDir)) return { skipped: 'test-dir == source-dir（拒绝清理）' };
+  // 双保险：源目录缺席即拒绝；testDir 是源目录的祖先（含相等、含 ~/.dsh 这类穿越结果）即拒绝
+  if (typeof sourceDir !== 'string' || sourceDir.length === 0) return { skipped: 'source-dir 缺席（拒绝清理）' };
+  if (isAncestorOrSelf(testDir, sourceDir)) return { skipped: 'test-dir 是 source-dir 的祖先或同一目录（拒绝清理）' };
   killTree(pid);
   const nm = typeof testDir === 'string' ? join(testDir, 'node_modules') : null;
   if (nm && existsSync(nm) && isLink(nm)) {

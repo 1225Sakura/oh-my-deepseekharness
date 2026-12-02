@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:
 import { join, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
-import { FatalError, samePath, assertDistinctProfiles, cleanupThrowaway } from '../../scripts/lib/throwaway-profile.mjs'
+import { FatalError, samePath, assertDistinctProfiles, cleanupThrowaway, isAncestorOrSelf } from '../../scripts/lib/throwaway-profile.mjs'
 
 describe('assertDistinctProfiles：一次性 profile 不得与源 profile 同名或同目录', () => {
   test('同名 / 大小写变体 / 同目录不同写法 → FatalError；不同 → 通过', () => {
@@ -22,6 +22,30 @@ describe('assertDistinctProfiles：一次性 profile 不得与源 profile 同名
     if (process.platform === 'win32') bad.push({ sourceName: 'web', testName: 'webtest', sourceDir: src, testDir: src.toUpperCase() })
     for (const b of bad) expect(() => assertDistinctProfiles(b), JSON.stringify(b)).toThrow(FatalError)
     expect(() => assertDistinctProfiles({ sourceName: 'web', testName: 'webtest2', sourceDir: src, testDir: other })).not.toThrow()
+  })
+  test('穿越名一律拒绝：.. / . / a/b / a\\.. / 空串 / 前导点（复审 2026-12-03 HIGH：--test-profile .. 曾可抹掉整个 ~/.dsh）', () => {
+    const src = resolve(tmpdir(), 'omd-tp-src')
+    for (const name of ['..', '.', 'a/b', 'a\\..', '', '.web', '../web', 'web/', '/web', 'c:\\x'])
+      expect(() => assertDistinctProfiles({ sourceName: 'web', testName: name, sourceDir: src, testDir: join(tmpdir(), 'omd-tp-x') }), JSON.stringify(name)).toThrow(FatalError)
+    expect(() => assertDistinctProfiles({ sourceName: 'web', testName: 'webtest2', sourceDir: src, testDir: join(tmpdir(), 'omd-tp-x') })).not.toThrow()
+    expect(() => assertDistinctProfiles({ sourceName: 'web', testName: 'web.test-2_x', sourceDir: src, testDir: join(tmpdir(), 'omd-tp-x') })).not.toThrow()
+  })
+  test('cleanupThrowaway：sourceDir 缺席 → 拒绝；testDir 是 sourceDir 祖先（如 ~/.dsh）→ 拒绝且不动任何文件', () => {
+    const home = mkdtempSync(join(tmpdir(), 'omd-tp-home-'))
+    const src = join(home, '.dsh', 'profiles', 'web')
+    mkdirSync(src, { recursive: true })
+    writeFileSync(join(home, '.dsh', 'credentials.yaml'), 'SECRET: keep')
+    writeFileSync(join(src, 'package.json'), '{}')
+    expect(cleanupThrowaway({ sourceDir: undefined, testDir: src, workDir: null }).skipped).toMatch(/source-dir 缺席/)
+    expect(existsSync(join(src, 'package.json'))).toBe(true)
+    for (const evil of [home, join(home, '.dsh'), join(home, '.dsh', 'profiles')]) {
+      expect(isAncestorOrSelf(evil, src), evil).toBe(true)
+      expect(cleanupThrowaway({ sourceDir: src, testDir: evil, workDir: null }).skipped, evil).toMatch(/祖先/)
+    }
+    expect(existsSync(join(home, '.dsh', 'credentials.yaml')), '凭据必须完好').toBe(true)
+    expect(existsSync(join(src, 'package.json'))).toBe(true)
+    expect(isAncestorOrSelf(join(home, '.dsh', 'profiles', 'other'), src)).toBe(false)
+    rmSync(home, { recursive: true, force: true })
   })
   test('samePath：resolve 后比较；非字符串/空串 → false', () => {
     expect(samePath('a/../b', 'b')).toBe(true)

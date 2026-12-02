@@ -47,7 +47,7 @@ let failures = 0, child = null, work = null;
 const mask = s => String(s).replace(/token=[^\s"'&]+/g, 'token=***');
 function check(name, ok, detail) { if (ok) console.log('PASS  ' + name + (detail ? ' — ' + detail : '')); else { failures++; console.log('FAIL  ' + name + (detail ? ' — ' + detail : '')); } }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const cleanupArgs = () => ({ sourceDir: WEB, testDir: TEST, workDir: work, pid: child?.pid })
+const cleanupArgs = () => ({ sourceDir: WEB, testDir: TEST, workDir: work, pid: child && child.exitCode === null ? child.pid : undefined }) // 已退出的 PID 不 taskkill（PID 复用窗口）
 function die(msg) { fatal(msg, cleanupArgs()) } // 致命退出先清一次性 profile（killTree + 先 rmdir junction 再删目录）
 process.on('uncaughtException', (e) => { console.error('FATAL uncaught:', e); cleanupThrowaway(cleanupArgs()); process.exit(2) })
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { cleanupThrowaway(cleanupArgs()); process.exit(130) })
@@ -177,8 +177,9 @@ else {
   console.log('INFO  storages/oh_my_dsh.json 含本会话键: ' + st.includes(sessionId) + '（cancel 协议 state_clear 后应为 false）');
 }
 
-// ---- 8. 收尾：杀指定 PID 树，先删 junction 再删目录（--keep 只杀进程、保留目录）----
-if (KEEP) killTree(child?.pid)
+// ---- 8. 收尾：杀指定 PID 树，先删 junction 再删目录（--keep 只杀进程并删 junction、保留目录——与 verify-host-turn 同语义）----
+if (KEEP && existsSync(join(TEST, 'node_modules'))) spawnSync('cmd', ['/c', 'rmdir', join(TEST, 'node_modules')], { encoding: 'utf8' })
+if (KEEP) killTree(child && child.exitCode === null ? child.pid : undefined)
 else cleanupThrowaway(cleanupArgs())
 await sleep(1000);
 check('一次性实例已停（PID ' + (child?.pid ?? '-') + '）', (() => { try { process.kill(child.pid, 0); return false; } catch { return true; } })());
