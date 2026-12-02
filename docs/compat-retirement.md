@@ -41,10 +41,21 @@
 | Config `codeIntel.lspServers` 注册表 | 宿主 `@deepseek-ai/dsh-lsp-stdio` 行的 `config`（command/args/扩展名映射） | omd 不再自管服务器生命周期；配置位置从 omd 行迁到宿主 lsp-stdio 行 |
 | `vscode-jsonrpc` / `vscode-languageserver-protocol` / `vscode-uri` 可选依赖 | 无（删除） | ~300 行自研进程管理 + 3 依赖一并退役；`npm install` 不再拉 vscode-* |
 | `@deepseek-ai/dsh-mcp-client` peer | 无 | omd 代码零引用（MCP 时代遗留）；peer 清单 8→7 |
-| dsh 0.1.2 / 0.1.5 / 0.1.7 兼容线 | `>=0.2.0-rc.1 <0.3.0-0` | 四线并集收窄为 0.2.x 单线；devDeps 钉实装 0.2.2-rc.5 |
+| dsh 0.1.2 / 0.1.5 / 0.1.7 兼容线 | `>=0.2.2-rc.1 <0.3.0-0`（0.9.1 再抬自 `>=0.2.0-rc.1`） | 四线并集收窄为 0.2.x 单线；0.9.1 抬到真实可用线 0.2.2（subagent-names）；devDeps 钉实装 0.2.2-rc.5；`tests/package-peer-range.test.js` 对本机宿主真实版本断言 |
 | team 技能里的 `spawn_teammate` | `subagent` / `subagent_fork`（可命名）或 `omd_delegate({ role, name })` | `spawn_teammate` 是幻觉名（宿主从未有此工具）；宿主 0.2.2 subagent-names 后 `send_message({ agent })` 按名寻址 |
 | team/cancel 对 `interrupt_agent` 的默认依赖 | shutdown `send_message` + `list_agents` 确认 | 宿主 0.2.2-rc.1 内置预置默认关闭 `interrupt_agent`；仅在工具面存在时才用 |
 | `package.json` `files` 内 `null` 条目 / keywords `graph-dag` `mcp` | 无 | 误入与过期元数据清理 |
+
+## E. 0.9.1 兼容加固退役面（对 dsh 0.2.2-rc.5，详见 `docs/host-compat.md`）
+
+| 退役项 | 继任者 | 差异说明 |
+|---|---|---|
+| 斜杠命令追问 `source: { kind: 'user' }` | `plugin:oh-my-dsh:command-followup`（`lib/sources.js` COMMAND_SOURCE） | 宿主把 `kind:'user'` 视为宿主鉴证的人类输入（`dsh-tool-goal` requireDirectHuman）；插件以 'user' 注入=伪造人类授权。追问轮不再是人类轮次 |
+| `/omd-cancel` 追问里的「先 get_goal 再 update_goal(pause)」 | 命令层 `pauseGoalDirectly`（软探测 `ctx.get('goals')` → `goals.pause`） | 宿主 `/goal pause` 同款权威路径：invocation 本身就是人类直接动作；模型在追问轮调 pause 会被宿主拒绝 |
+| 注入 source kind `oh-my-dsh:keyword-hook` | `plugin:oh-my-dsh:keyword-hook` | 宿主第三方生产者约定 `plugin:<name>`；**旧形态只读识别**（`isOmdSource`），历史存档重扫惰性、不改写 |
+| 手抄 v4 准入四分支的回归测试（引用过期行号） | `tests/compat/v4-admission.test.js` 宿主真模块 oracle（两道门） | 规则变了会红；负对照钉死退役形态与裸字符串 |
+| `omd_lsp_query` 无条件注册 + 「请安装 dsh-lsp」提示 | 缝缺席不注册 + probe 如实说明（dsh 0.2.2-rc.5 未分发 dsh-lsp） | 注册一个必然报错的工具只会污染 schema；定义仍在 28 项清单，注册 37/38 |
+| peer 全部 `optional:true` | 硬 inject 的 6 包 `optional:false`，仅 `dsh-llm`/`dsh-storage-domain` optional | `peerDependenciesMeta` 如实反映硬/软依赖；`dsh-subagent` 进 peer 清单 |
 
 ## defer 台账 schema
 
