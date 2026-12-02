@@ -102,6 +102,19 @@ describe('/omd-cancel：goal 暂停在命令层直接执行（宿主 /goal pause
     expect(payload).toContain('state_clear')
   })
 
+  test('附加参数透传：/omd-cancel --force 的 rawInput 原样进追问（技能写的 --force 此前被 handler 丢弃）；无参数则不追加', async () => {
+    const { ctx, registered } = makeCtx()
+    await registerCommands(ctx, fakeCreateUserMessage)
+    const withForce = vi.fn()
+    byName(registered, 'omd-cancel').handler({ rawInput: ' --force ', agent: { followup: withForce } })
+    const payload = JSON.stringify(withForce.mock.calls[0][0])
+    expect(payload).toContain('--force')
+    expect(payload).toContain('按 cancel 技能对该参数的语义执行')
+    const plain = vi.fn()
+    byName(registered, 'omd-cancel').handler({ rawInput: '', agent: { followup: plain } })
+    expect(JSON.stringify(plain.mock.calls[0][0])).not.toContain('附加了参数')
+  })
+
   test('goals 服务缺席（ctx.get 抛错或返回 undefined）→ 显式降级文案，追问仍发出', async () => {
     for (const get of [() => undefined, () => { throw new Error('cordis: service not found') }]) {
       const { ctx, registered } = makeCtx({ get })

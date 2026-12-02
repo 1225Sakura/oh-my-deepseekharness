@@ -26,6 +26,8 @@ when-to-use: 由 `cancelomd` / `stopomd` 关键词或 `/omd-cancel` 命令触发
 /omd-cancel --force    # 清除所有会话的模式状态（工作区整体重置）
 ```
 
+> `--force` 等附加参数由命令原样透传进取消追问；goal 的暂停在**命令层直接执行**（宿主 `/goal pause` 同款路径），追问轮只负责模型才能做的部分。
+
 ## 实现步骤
 
 ### 1. 解析参数
@@ -53,7 +55,7 @@ when-to-use: 由 `cancelomd` / `stopomd` 关键词或 `/omd-cancel` 命令触发
 
 #### autopilot 活跃
 
-1. `update_goal(action="pause")`——暂停 goal 循环；plans/specs 留盘供恢复（OMC resume 语义）。
+1. goal 暂停按**轮次**区分：本轮是人类轮次（`cancelomd` / `stopomd` 关键词触发）→ `get_goal` 取 goal_id/revision → `update_goal(action="pause")`；本轮是 `/omd-cancel` 的追问轮（非人类轮次）→ goal 已由命令层直接暂停（以命令回显「goal：…」为准），**不要调用任何 goal 写工具**（宿主 `requireDirectHuman` 会拒绝 create/pause/resume/edit），只用 `get_goal` 核对 phase=paused；若回显说 goals 服务不可用且 `get_goal` 仍 active，告知用户手动执行 `/goal pause`。plans/specs 留盘供恢复（OMC resume 语义）。
 2. `omd_state_clear({ mode: "autopilot" })`。
 3. 报告："Autopilot 已取消于阶段：{phase}。进度已保留——再次运行 autopilot 即从保留的 plans 继续。"
 
@@ -68,7 +70,7 @@ when-to-use: 由 `cancelomd` / `stopomd` 关键词或 `/omd-cancel` 命令触发
 
 #### autoresearch 活跃
 
-1. 若循环由 goal 承载：`get_goal` 取 goal_id/revision → `update_goal(action="pause")`。
+1. 若循环由 goal 承载：同 autopilot 的轮次区分——人类轮次 `get_goal` → `update_goal(action="pause")`；`/omd-cancel` 追问轮不调 goal 写工具（goal 已在命令层暂停）。
 2. `omd_state_clear({ mode: "autoresearch" })`。
 3. `.omd/autoresearch/` 与 `.omd/logs/autoresearch/` 的审计产物保留——之后可经 stale 检查恢复。
 

@@ -26,6 +26,8 @@ Auto-detects which mode is active and cancels it in dependency order:
 /omd-cancel --force    # clear every session's mode state (full workspace reset)
 ```
 
+> Extra arguments such as `--force` are passed through verbatim into the cancel follow-up. The goal pause itself runs **directly in the command handler** (the same path as the host's `/goal pause`); the follow-up turn only does what needs the model.
+
 ## Implementation steps
 
 ### 1. Parse arguments
@@ -53,7 +55,7 @@ Follow the team shutdown protocol (spec §3.4):
 
 #### autopilot active
 
-1. `update_goal(action="pause")` — pauses the goal loop; plans/specs stay on disk for resume (OMC resume semantics).
+1. Pausing the goal depends on the **turn kind**: in a human turn (triggered by the `cancelomd` / `stopomd` keywords) → `get_goal` for goal_id/revision → `update_goal(action="pause")`; in the `/omd-cancel` follow-up turn (not a human turn) → the goal was already paused by the command handler (the command echo `goal：…` is authoritative), so **do not call any goal write tool** (the host's `requireDirectHuman` rejects create/pause/resume/edit) — only `get_goal` to confirm phase=paused; if the echo says the goals service is unavailable and `get_goal` still shows active, tell the user to run `/goal pause`. Plans/specs stay on disk for resume (OMC resume semantics).
 2. `omd_state_clear({ mode: "autopilot" })`.
 3. Report: "Autopilot cancelled at phase: {phase}. Progress preserved for resume — re-running autopilot continues from the preserved plans."
 
@@ -68,7 +70,7 @@ Follow the team shutdown protocol (spec §3.4):
 
 #### autoresearch active
 
-1. If the loop is goal-backed: `get_goal` for goal_id/revision → `update_goal(action="pause")`.
+1. If the loop is goal-backed: same turn-kind split as autopilot — human turn `get_goal` → `update_goal(action="pause")`; `/omd-cancel` follow-up turn calls no goal write tool (the goal was paused by the command handler).
 2. `omd_state_clear({ mode: "autoresearch" })`.
 3. Audit artifacts under `.omd/autoresearch/` and `.omd/logs/autoresearch/` are preserved — resumable later after stale-check.
 
