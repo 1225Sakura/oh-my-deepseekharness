@@ -23,6 +23,7 @@ import { join, basename } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import zlib from 'node:zlib';
 import { randomUUID } from 'node:crypto';
+import { FatalError, assertDistinctProfiles, cleanupThrowaway, killTree, fatal } from './lib/throwaway-profile.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (name, dflt) => { const i = argv.indexOf('--' + name); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : dflt; };
@@ -42,24 +43,23 @@ const OUT_LOG = join(HOME, '.dsh', 'cache', 'omd-cancel-e2e-' + stamp + '.out.lo
 const ERR_LOG = join(HOME, '.dsh', 'cache', 'omd-cancel-e2e-' + stamp + '.err.log');
 const startedAt = Date.now();
 const V4_ERROR = 'format v4 message requires a producer-owned source kind';
-let failures = 0, child = null, work = null, cleaning = false;
+let failures = 0, child = null, work = null;
 const mask = s => String(s).replace(/token=[^\s"'&]+/g, 'token=***');
 function check(name, ok, detail) { if (ok) console.log('PASS  ' + name + (detail ? ' — ' + detail : '')); else { failures++; console.log('FAIL  ' + name + (detail ? ' — ' + detail : '')); } }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-function cleanup() {
-  if (cleaning) return; cleaning = true;
-  try { if (child && child.exitCode === null) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { encoding: 'utf8' }); } catch {}
-  try { if (existsSync(join(TEST, 'node_modules'))) spawnSync('cmd', ['/c', 'rmdir', join(TEST, 'node_modules')], { encoding: 'utf8' }); } catch {} // 先删 junction（铁律）
-  try { rmSync(TEST, { recursive: true, force: true }); } catch {}
-  try { if (work) rmSync(work, { recursive: true, force: true }); } catch {}
-}
-function die(msg) { console.error('FATAL ' + msg); cleanup(); process.exit(2); }
-if (TEST_PROFILE === SRC_PROFILE) die('--test-profile 不能与源 profile 相同（会删掉在跑的 profile）');
+const cleanupArgs = () => ({ sourceDir: WEB, testDir: TEST, workDir: work, pid: child?.pid })
+function die(msg) { fatal(msg, cleanupArgs()) } // 致命退出先清一次性 profile（killTree + 先 rmdir junction 再删目录）
+process.on('uncaughtException', (e) => { console.error('FATAL uncaught:', e); cleanupThrowaway(cleanupArgs()); process.exit(2) })
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { cleanupThrowaway(cleanupArgs()); process.exit(130) })
+// 守卫：一次性 profile 绝不能是源 profile——在任何文件系统改动之前；命中 → 不清理、硬退出。
+// （旧版此处走 die()→cleanup()，而 cleanup 对 TEST=源 profile 做 rmSync——独立评审 CRITICAL，已复现；现由 scripts/lib/throwaway-profile.mjs 双保险）
+try { assertDistinctProfiles({ sourceName: SRC_PROFILE, testName: TEST_PROFILE, sourceDir: WEB, testDir: TEST }) }
+catch (e) { if (e instanceof FatalError) { console.error('FATAL ' + e.message); process.exit(2) } throw e }
 if (!existsSync(DSH_BIN)) die('宿主 bin 不存在：' + DSH_BIN + '（可用 DSH_HOST_ROOT 指定）');
 if (!existsSync(WEB)) die('源 profile 不存在：' + WEB);
 
 // ---- 1. 一次性 profile：patch 层 + node_modules junction（保留 web-app，要的是 web 服务）----
-cleanup(); cleaning = false; // 清残留（junction 先删）
+cleanupThrowaway({ sourceDir: WEB, testDir: TEST, workDir: null }) // 清残留（junction 先删链接）
 mkdirSync(TEST, { recursive: true });
 for (const f of ['cordis.patch.yml', 'cordis.yml', 'pnpm-workspace.yaml', 'compatibility.json']) if (existsSync(join(WEB, f))) writeFileSync(join(TEST, f), readFileSync(join(WEB, f)));
 const pkg = JSON.parse(readFileSync(join(WEB, 'package.json'), 'utf8'));
@@ -177,8 +177,9 @@ else {
   console.log('INFO  storages/oh_my_dsh.json 含本会话键: ' + st.includes(sessionId) + '（cancel 协议 state_clear 后应为 false）');
 }
 
-// ---- 8. 收尾：杀指定 PID 树，先删 junction 再删目录 ----
-cleanup();
+// ---- 8. 收尾：杀指定 PID 树，先删 junction 再删目录（--keep 只杀进程、保留目录）----
+if (KEEP) killTree(child?.pid)
+else cleanupThrowaway(cleanupArgs())
 await sleep(1000);
 check('一次性实例已停（PID ' + (child?.pid ?? '-') + '）', (() => { try { process.kill(child.pid, 0); return false; } catch { return true; } })());
 check('源 profile 真实 node_modules 完好（ommd link + file-mount）'.replace('ommd', 'omd'), existsSync(join(WEB, 'node_modules', '@sakura12', 'oh-my-deepseekharness', 'package.json')) && existsSync(join(WEB, 'node_modules', 'dsh-file-mount', 'lib', 'index.js')));

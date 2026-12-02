@@ -1,6 +1,6 @@
 # oh-my-dsh (omd)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 464 passed](https://img.shields.io/badge/tests-464%20passed-brightgreen)](./tests)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 471 passed](https://img.shields.io/badge/tests-471%20passed-brightgreen)](./tests)
 
 **DeepSeek Harness 的多智能体编排层** —— OMC / OMX 编排理念的 dsh 宿主适配实现。
 Multi-agent orchestration layer for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), adapted from:
@@ -144,8 +144,8 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 1. **peer/engines 下限抬到真实可用线**：`engines.dsh` 与全部 `@deepseek-ai/dsh-*` peer 从 `>=0.2.0-rc.1` 改为 `>=0.2.2-rc.1 <0.3.0-0`（team 协议/`omd_delegate({name})` 依赖 0.2.2 的 subagent-names）；`dsh-subagent` 进 peer 清单；`peerDependenciesMeta` 如实——硬 inject 的 6 包 `optional:false`，只有 `dsh-llm`/`dsh-storage-domain` 保持 optional。
 2. **omd 注入消息的 source kind 统一为宿主第三方约定**：`plugin:oh-my-dsh:keyword-hook`（关键词注入）与 `plugin:oh-my-dsh:command-followup`（斜杠命令追问），单一来源 `lib/sources.js`。斜杠命令追问不再伪造 `kind:'user'`（宿主把 `'user'` 视为人类授权——`create_goal`/`update_goal(pause|resume|edit)` 要求本轮有人类 `user/message`）。**历史存档里的 `oh-my-dsh:keyword-hook` 仍被识别**（只读、惰性）。`/omd-cancel` 的 goal 暂停改由命令层直接执行（宿主 `/goal pause` 同款路径），追问文案不再指示模型调 goal 写工具。
 3. **`omd_lsp_query` 按能力探测门控注册**：dsh 0.2.2-rc.5 未随宿主分发 `dsh-lsp`，`ctx.lsp` 缝不存在时该工具不注册（38 内置 → 注册 37），probe `codeIntel.detail` 如实说明。
-5. **`omd_delegate` 派发形状修复**：宿主 `startActivation` 的 spec 是扁平对象（`SubagentActivationSpec extends Omit<SubagentStartRequest,…>`：`prompt/parent/agentOptions/maxDepth` 顶层）。0.9.0 把它们嵌进 `request:{}`——宿主首行读 `spec.parent.id` 直接 TypeError，`omd_delegate` 自 0.9.0 起在真宿主上不可用（单测 stub 曾同样写错而绿灯）。已修为扁平 spec，stub 复刻宿主首行检查，`tests/compat/host-seams.test.js` 对已安装宿主钉死契约。
-4. **测试改为宿主真模块 oracle**：`tests/compat/` 用宿主树里的 `dsh-session-format-v3-to-v4`（两道准入门）与 `dsh-llm`（真 `createUserMessage`）判定，不再手抄规则；peer 范围对本机已安装宿主真实版本断言；seam 存在性与客户端 `dsh.client.inject` 契约测试。仓内新增真实轮次验证入口 `scripts/verify-host-turn.mjs`。详见 `docs/host-compat.md`。
+4. **`omd_delegate` 派发形状修复**：宿主 `startActivation` 的 spec 是扁平对象（`SubagentActivationSpec extends Omit<SubagentStartRequest,…>`：`prompt/parent/agentOptions/maxDepth` 顶层）。0.9.0 把它们嵌进 `request:{}`——宿主首行读 `spec.parent.id` 直接 TypeError，`omd_delegate` 自 0.9.0 起在真宿主上不可用（单测 stub 曾同样写错而绿灯）。已修为扁平 spec，stub 复刻宿主首行检查，`tests/compat/host-seams.test.js` 对已安装宿主钉死契约。
+5. **测试改为宿主真模块 oracle**：`tests/compat/` 用宿主树里的 `dsh-session-format-v3-to-v4`（两道准入门）与 `dsh-llm`（真 `createUserMessage`）判定，不再手抄规则；peer 范围对本机已安装宿主真实版本断言；seam 存在性与客户端 `dsh.client.inject` 契约测试。仓内新增真实轮次验证入口 `scripts/verify-host-turn.mjs`。详见 `docs/host-compat.md`。
 
 ### 迁移说明 / Migration（0.8.1 → 0.9.0）
 
@@ -208,7 +208,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 ## 开发 / Development
 
 ```bash
-npm test            # vitest 全量（52 files / 464 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
+npm test            # vitest 全量（53 files / 471 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
 npm run test:watch
 ```
 

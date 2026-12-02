@@ -17,8 +17,8 @@
 // 等于没有测试）；确无宿主的环境可显式 OMD_HOST_ORACLE=skip。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { execFileSync } from 'node:child_process'
+import { pathToFileURL, fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
 
 export const ORACLE_SKIP_REQUESTED = process.env.OMD_HOST_ORACLE === 'skip'
 
@@ -35,9 +35,16 @@ export function locateHostRoot() {
   if (process.platform === 'win32' && process.env.APPDATA)
     candidates.push(join(process.env.APPDATA, 'npm', 'node_modules', '@deepseek-ai', 'dsh'))
   try {
-    candidates.push(join(execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['root', '-g'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), '@deepseek-ai', 'dsh'))
-  } catch { /* npm 不可用：落到下一个候选 */ }
-  candidates.push(new URL('../../node_modules/@deepseek-ai/dsh', import.meta.url).pathname.replace(/^\/(?=[A-Za-z]:)/, ''))
+    // win32 下直接 spawn npm.cmd 会 EINVAL（Node 对 .cmd 无 shell 的 spawn 自 CVE-2024-27980 起拒绝）；
+    // 不用 shell:true（Node 24 DEP0190 告警），改经 cmd.exe /d /s /c 执行一条固定命令串（无外部输入拼接）。
+    // 失败不静默：写到 stderr（独立评审 2026-12-03：本机因 %APPDATA%\npm 候选先命中，掩盖了这条候选从未生效）。
+    const r = process.platform === 'win32'
+      ? spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', 'npm root -g'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+      : spawnSync('npm', ['root', '-g'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    if (r.status === 0 && r.stdout.trim()) candidates.push(join(r.stdout.trim(), '@deepseek-ai', 'dsh'))
+    else process.stderr.write('WARNING [host-oracle] npm root -g 不可用（status=' + r.status + ' ' + (r.error?.code ?? '') + '）——跳过该候选\n')
+  } catch (e) { process.stderr.write('WARNING [host-oracle] npm root -g 异常：' + (e?.message ?? e) + '——跳过该候选\n') }
+  candidates.push(fileURLToPath(new URL('../../node_modules/@deepseek-ai/dsh', import.meta.url))) // URL.pathname 会百分号编码
   for (const dir of candidates) if (dir && isHostRoot(dir)) return dir
   throw new Error(`[host-oracle] 找不到已安装的 dsh 宿主（候选：${candidates.filter(Boolean).join(' | ')}）——兼容性测试需要真宿主模块；可用 DSH_HOST_ROOT 指定 @deepseek-ai/dsh 目录，或 OMD_HOST_ORACLE=skip 显式跳过`)
 }

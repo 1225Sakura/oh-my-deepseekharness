@@ -13,7 +13,8 @@
 import { test, expect, describe } from 'vitest'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { loadV4Oracle, seamsRoot, hostVersion } from '../helpers/host-oracle.mjs'
+import { fileURLToPath } from 'node:url'
+import { loadV4Oracle, seamsRoot, hostVersion, loadHostModule } from '../helpers/host-oracle.mjs'
 import { inject } from '../../lib/index.js'
 import { registerStateTools } from '../../lib/state-tools.js'
 
@@ -59,7 +60,7 @@ describe.skipIf(oracle.skip)(`宿主 seam 存在性契约（已安装宿主 ${or
 
   test('退役 seam 零引用（settingsScope/settingsService/webRuntime/tools-discovery）', () => {
     const RETIRED = /settingsScope|settingsService|webRuntime|tools-discovery/
-    const libDir = new URL('../../lib/', import.meta.url).pathname.replace(/^\/(?=[A-Za-z]:)/, '')
+    const libDir = fileURLToPath(new URL('../../lib/', import.meta.url)) // URL.pathname 会百分号编码——仓路径含空格/非 ASCII 时直接 ENOENT
     const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)])
     for (const f of walk(libDir)) {
       expect(readFileSync(f, 'utf8'), `${f} 引用了退役 seam`).not.toMatch(RETIRED)
@@ -106,6 +107,17 @@ describe.skipIf(oracle.skip)(`宿主 seam 存在性契约（已安装宿主 ${or
     expect(fn, '宿主运行时读顶层 spec.maxDepth').toMatch(/assertSubagentMaxDepth\(spec\.maxDepth\)/);
     expect(fn).not.toMatch(/spec\.request\b/);
   });
+
+  test('dsh-subagent 运行时原型：omd_delegate 用到的方法都在、幻觉方法（list）不在，lib 不引用原型外方法', async () => {
+    const mod = await loadHostModule(oracle.root, 'dsh-subagent')
+    const rt = mod.SubagentRuntime ?? mod.default
+    const proto = Object.getOwnPropertyNames(rt.prototype)
+    for (const used of ['startActivation', 'getProvider', 'resolveMaxDepth']) expect(proto, 'omd_delegate 依赖 ' + used).toContain(used)
+    expect(proto, 'list() 从未是宿主 API（0.9.x 的降级文案曾调用它）').not.toContain('list')
+    expect(proto, 'legacy start() 在 0.2.2 线不存在').not.toContain('start')
+    const delegateSrc = readFileSync(fileURLToPath(new URL('../../lib/delegate.js', import.meta.url)), 'utf8')
+    expect(delegateSrc).not.toMatch(/subagents\.list\(/)
+  })
 
   test('宿主实况绊线：dsh 0.2.2-rc.5 未随宿主分发 dsh-lsp / dsh-lsp-stdio（分发后本测试变红 → 更新降级文案与 README）', () => {
     expect(existsSync(join(seams, 'dsh-lsp'))).toBe(false)

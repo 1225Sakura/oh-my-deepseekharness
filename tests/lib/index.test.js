@@ -120,6 +120,18 @@ test('0.9.1 宿主 ctx.lsp 缝在场 → omd_lsp_query 注册（37 工具）、p
   expect(probeReport.codeIntel.detail ?? '').not.toContain('未注册')
 })
 
+test('codeIntel.lsp=false 且宿主有缝 → probe 如实报「配置禁用」（不冒充「宿主未提供缝」）；lsp_query 不注册', async () => {
+  const { ctx, reg } = mockCtx()
+  ctx.lsp = { query: async () => ({ kind: 'hover', hover: null }) }
+  const assetsRoot = await mkdtemp(join(tmpdir(), 'omd-'))
+  await mkdir(join(assetsRoot, 'skills', 'x'), { recursive: true })
+  await writeFile(join(assetsRoot, 'skills', 'x', 'SKILL.zh.md'), '---\nname: x\ndescription: d\n---\nbody\n')
+  const { probeReport } = await setup(ctx, Config.parse({ codeIntel: { lsp: false } }), { assetsRoot, defineTool: (x) => x })
+  expect(reg.tools.map(t => t.name)).not.toContain('omd_lsp_query')
+  expect(probeReport.codeIntel.detail).toContain('配置禁用')
+  expect(probeReport.codeIntel.detail).not.toContain('宿主未提供')
+})
+
 test('0.9.0 四新能力任一失败独立降级：probe 记 failure、其余与插件本体不受影响', async () => {
   const { ctx, reg } = mockCtx()
   // 令 contextAudit 失败：schemas 抛错在 execute 期才发生，注册期失败面是 ctx.tools.register 抛——只对 omd_context_audit 抛

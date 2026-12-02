@@ -31,7 +31,6 @@ function makeFakes({ validRoutes = VALID_ROUTES, childText = 'OK-DELEGATE' } = {
   }
   const subagents = {
     getProvider: name => name === DELEGATE_PROVIDER ? { name } : undefined,
-    list: () => [DELEGATE_PROVIDER],
     async start(name, request) {
       calls.start.push({ name, request })
       return {

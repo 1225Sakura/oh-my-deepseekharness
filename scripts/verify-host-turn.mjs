@@ -18,6 +18,7 @@ import { join, basename } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
+import { FatalError, assertDistinctProfiles, cleanupThrowaway, fatal } from './lib/throwaway-profile.mjs'
 
 // ---- 参数 ----
 const argv = process.argv.slice(2)
@@ -44,7 +45,15 @@ function check(name, ok, detail) {
   if (ok) console.log('PASS  ' + name + (detail ? ' — ' + detail : ''));
   else { failures++; console.log('FAIL  ' + name + (detail ? ' — ' + detail : '')); }
 }
-function die(msg) { console.error('FATAL ' + msg); process.exit(2); }
+let work = null // 临时工作区（建后赋值；清理统一走 scripts/lib/throwaway-profile.mjs）
+const cleanupArgs = () => ({ sourceDir: WEB, testDir: TEST, workDir: work })
+function die(msg) { fatal(msg, cleanupArgs()) } // 任何致命退出都先清一次性 profile（先 rmdir junction 再删目录）
+process.on('uncaughtException', (e) => { console.error('FATAL uncaught:', e); cleanupThrowaway(cleanupArgs()); process.exit(2) })
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { cleanupThrowaway(cleanupArgs()); process.exit(130) })
+
+// 守卫：一次性 profile 绝不能是源 profile——必须在任何文件系统改动之前；命中 → 不清理、硬退出（独立评审 CRITICAL）
+try { assertDistinctProfiles({ sourceName: SRC_PROFILE, testName: TEST_PROFILE, sourceDir: WEB, testDir: TEST }) }
+catch (e) { if (e instanceof FatalError) { console.error('FATAL ' + e.message); process.exit(2) } throw e }
 
 if (!existsSync(DSH_BIN)) die('宿主 bin 不存在：' + DSH_BIN + '（可用 DSH_HOST_ROOT 指定 @deepseek-ai/dsh 目录）');
 if (!existsSync(WEB)) die('源 profile 不存在：' + WEB);
@@ -53,11 +62,7 @@ const omdSpec = (pkg.dependencies || {})['@sakura12/oh-my-deepseekharness'];
 check('源 profile ' + SRC_PROFILE + ' 以 link: 装着 omd（跑的是工作树代码）', typeof omdSpec === 'string' && /^link:/i.test(omdSpec), String(omdSpec));
 
 // ---- 1. 一次性 profile ----
-if (existsSync(TEST)) {
-  // 残留清理：node_modules 可能是 junction——先 rmdir 再删目录（铁律）
-  spawnSync('cmd', ['/c', 'rmdir', join(TEST, 'node_modules')], { encoding: 'utf8' });
-  rmSync(TEST, { recursive: true, force: true });
-}
+if (existsSync(TEST)) cleanupThrowaway({ sourceDir: WEB, testDir: TEST, workDir: null }) // 残留清理（junction 先删链接）
 mkdirSync(TEST, { recursive: true });
 for (const file of ['cordis.patch.yml', 'cordis.yml', 'pnpm-workspace.yaml', 'compatibility.json']) {
   if (existsSync(join(WEB, file))) writeFileSync(join(TEST, file), readFileSync(join(WEB, file)));
@@ -82,7 +87,7 @@ if (!env.SAKURA_API_KEY) {
 // ---- 3. 一次性工作区 + 真实轮次 ----
 // 任务同时触发两类 producer 注入：omd keyword-hook（'code review' → 行内指引块，不写模式状态）
 // 与 file-mount（read 工具结果 → 挂载上下文消息，kind plugin:file-mount）。
-const work = mkdtempSync(join(HOME, 'AppData', 'Local', 'Temp', 'omd-verify-host-'));
+work = mkdtempSync(join(HOME, 'AppData', 'Local', 'Temp', 'omd-verify-host-'));
 const target = join(work, 'SAMPLE.md');
 writeFileSync(target, '# sample\n\n这是 omd 宿主启动验证的临时样本文件。\n第二行。\n第三行。\n');
 const TASK = '帮我做个 code review：请用 read 工具读取 ' + target + ' 的第 1 到 5 行，然后用一行中文总结这个文件讲了什么。只做这一件事。';
@@ -147,12 +152,10 @@ if (!archive) {
   console.log('INFO  存档：' + archive.p);
 }
 
-// ---- 5. 收尾：先删 junction（rmdir），再删目录 ----
-const keepNodeModules = existsSync(join(TEST, 'node_modules'));
-if (keepNodeModules) spawnSync('cmd', ['/c', 'rmdir', join(TEST, 'node_modules')], { encoding: 'utf8' });
-if (!KEEP) rmSync(TEST, { recursive: true, force: true });
+// ---- 5. 收尾：先删 junction（rmdir），再删目录（统一走 cleanupThrowaway；--keep 只删 junction 保留目录）----
+if (KEEP) { if (existsSync(join(TEST, 'node_modules'))) spawnSync('cmd', ['/c', 'rmdir', join(TEST, 'node_modules')], { encoding: 'utf8' }); rmSync(work, { recursive: true, force: true }) }
+else cleanupThrowaway(cleanupArgs());
 check('web profile 的真实 node_modules 完好（junction 只删链接）', existsSync(join(WEB, 'node_modules', '@sakura12', 'oh-my-deepseekharness', 'package.json')) && existsSync(join(WEB, 'node_modules', 'dsh-file-mount', 'lib', 'index.js')));
-rmSync(work, { recursive: true, force: true });
 if (!KEEP) check('一次性 profile 已清理', !existsSync(TEST));
 
 console.log(failures === 0 ? 'ALL CHECKS PASSED' : failures + ' CHECK(S) FAILED');

@@ -1,63 +1,47 @@
 // tests/lib/delegate-contract.test.js
-// 真实形状契约（ralplan-dsh-021-compat D4，Critic R2④）：对真实安装的 @deepseek-ai/dsh-subagent
-// 的 SubagentRuntime.prototype 形状做 line-aware 断言——检测安装线 → 断言该线期望形状 →
-// 意外形状硬失败（禁 skip 落成断言逻辑，非口头约束）。stub 假绿的解药：宿主若再改派发 API
-// 形状（如删 startActivation），本文件在对应线别即红，不等实机门才发现。
-// 形状出处：0.2.1 线=宿主 dsh-subagent@0.2.1-rc.5（lib/types/index.d.ts:105-317 服务面、
-// lib/types/types.d.ts:25-38 startActivation 契约、provider.start 仅存于 types.d.ts:326）；
-// 旧线（0.1.2/0.1.5/0.1.7/0.2.0）=npm/unpkg 元数据核验均有 start(name,request) 且无 startActivation。
-import { test, expect } from 'vitest'
-import { createRequire } from 'node:module'
+// 真实形状契约（ralplan-dsh-021-compat D4）：对**已安装宿主树**里那份 @deepseek-ai/dsh-subagent 的
+// SubagentRuntime.prototype 做 line-aware 断言——stub 假绿的解药。
+// 2026-12-03 评审修正：旧版 import('@deepseek-ai/dsh-subagent') 在仓内因依赖不全而抛错，被 catch 吞成「不可解析——显式 skip」，
+// 于是本文件从未真正跑过；且期望集 hasList:true 固化了幻觉（宿主原型无 list）。现改经 host-oracle 加载宿主树那份，
+// 宿主缺席默认红（OMD_HOST_ORACLE=skip 可跳），期望按 0.2.2 实装原型写。
+import { test, expect, describe } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { loadV4Oracle, loadHostModule } from '../helpers/host-oracle.mjs'
 import { detectStartApi } from '../../lib/delegate.js'
 
-const require = createRequire(import.meta.url)
+const oracle = await loadV4Oracle()
 
-async function loadRuntimeSurface() {
-  try {
-    const mod = await import('@deepseek-ai/dsh-subagent')
+describe.skipIf(oracle.skip)('契约：已安装宿主 dsh-subagent 的运行时形状 ↔ detectStartApi 判定（line-aware，意外形状硬失败）', () => {
+  test('宿主树真模块加载 + 原型形状 + 版本线判定', async () => {
+    const mod = await loadHostModule(oracle.root, 'dsh-subagent')
     const rt = mod.SubagentRuntime ?? mod.default
-    if (!rt?.prototype) throw new Error('SubagentRuntime 导出缺席')
-    return {
-      version: require('@deepseek-ai/dsh-subagent/package.json').version,
-      proto: Object.getOwnPropertyNames(rt.prototype),
+    expect(rt?.prototype, 'SubagentRuntime 导出缺席').toBeTruthy()
+    const version = JSON.parse(readFileSync(join(oracle.seams, 'dsh-subagent', 'package.json'), 'utf8')).version
+    const proto = Object.getOwnPropertyNames(rt.prototype)
+    const shape = {
+      hasStart: proto.includes('start'),
+      hasStartActivation: proto.includes('startActivation'),
+      hasGetProvider: proto.includes('getProvider'),
+      hasResolveMaxDepth: proto.includes('resolveMaxDepth'),
+      hasList: proto.includes('list'),
     }
-  } catch (e) {
-    return null
-  }
-}
-
-test('契约：detectStartApi 判定与真实宿主包形状一致（line-aware，意外形状硬失败）', async () => {
-  const surface = await loadRuntimeSurface()
-  if (!surface) {
-    // skip 不静默：显式 warn 留痕；0.2.1 切线后包必可解析（切线命令显式点名本包——
-    // ralplan-dsh-021-compat 步骤 3），彼时本 return 即缺席证据，由步骤 3 门禁兜底
-    console.warn('[delegate-contract] @deepseek-ai/dsh-subagent 不可解析——显式 skip（切线后必须可解析）')
-    return
-  }
-  const shape = {
-    hasStart: surface.proto.includes('start'),
-    hasStartActivation: surface.proto.includes('startActivation'),
-    hasGetProvider: surface.proto.includes('getProvider'),
-    hasList: surface.proto.includes('list'),
-  }
-  const mod = await import('@deepseek-ai/dsh-subagent')
-  const proto = (mod.SubagentRuntime ?? mod.default).prototype
-
-  if (surface.version.startsWith('0.2.1')) {
-    expect(shape, `0.2.1 线期望 activation 形状，实测原型=[${surface.proto.join(',')}]`)
-      .toEqual({ hasStart: false, hasStartActivation: true, hasGetProvider: true, hasList: true })
-    expect(detectStartApi(proto)).toBe('activation')
-  } else if (/^0\.(1\.|2\.0)/.test(surface.version)) {
-    expect(shape, `旧线（${surface.version}）期望 legacy 形状，实测原型=[${surface.proto.join(',')}]`)
-      .toEqual({ hasStart: true, hasStartActivation: false, hasGetProvider: true, hasList: true })
-    expect(detectStartApi(proto)).toBe('legacy')
-  } else {
-    throw new Error(`未建档的 dsh-subagent 线别 ${surface.version}——契约测试不猜形状，先更新本断言集（原型=[${surface.proto.join(',')}])`)
-  }
+    const detail = 'dsh-subagent ' + version + ' 原型=[' + proto.join(',') + ']'
+    if (/^0\.2\.[1-9]/.test(version)) {
+      // dsh >=0.2.1 线（含 0.2.2-rc.5 实装）：activation 形状；list() 从未存在
+      expect(shape, detail).toEqual({ hasStart: false, hasStartActivation: true, hasGetProvider: true, hasResolveMaxDepth: true, hasList: false })
+      expect(detectStartApi(rt.prototype)).toBe('activation')
+    } else if (/^0\.(1\.|2\.0)/.test(version)) {
+      // 旧线：仓内无实测环境，只钉可判定的两点——legacy 判定与 list() 不存在
+      expect(detectStartApi(rt.prototype), '旧线 ' + version + ' 应判 legacy').toBe('legacy')
+      expect(shape.hasList, 'list() 从未是宿主 API').toBe(false)
+    } else {
+      throw new Error('未建档的 dsh-subagent 线别 ' + version + '——契约测试不猜形状，先更新本断言集（' + detail + '）')
+    }
+  })
 })
 
 // ---- detectStartApi 纯单元（形状判别三态 + 新错误串钉死 (c) 支可判别性）----
-
 test('detectStartApi：startActivation 优先于 start（双在场=新线）', () => {
   expect(detectStartApi({ startActivation() {}, start() {} })).toBe('activation')
   expect(detectStartApi({ startActivation() {} })).toBe('activation')

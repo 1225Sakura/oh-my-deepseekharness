@@ -30,7 +30,6 @@ function decisionOf(over = {}) {
 async function setupDelegate({ config, recordRouteEvent: recordImpl, warns = [] } = {}) {
   const subagents = {
     getProvider: name => name === DELEGATE_PROVIDER ? { name } : undefined,
-    list: () => [DELEGATE_PROVIDER],
     async start() {
       return {
         id: 'child-1',

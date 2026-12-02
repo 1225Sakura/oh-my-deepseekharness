@@ -22,7 +22,6 @@ function makeActivationFakes({ childText = 'OK-DELEGATE', stopReason = 'complete
   }
   const subagents = {
     getProvider: name => name === DELEGATE_PROVIDER ? { name } : undefined,
-    list: () => [DELEGATE_PROVIDER],
     ...(withResolveMaxDepth ? { resolveMaxDepth: v => (v === undefined ? 1 : v) } : {}),
     async startActivation(spec) {
       calls.activation.push(spec)
