@@ -39,7 +39,8 @@
     "assets",
     "cordis.patch.yml",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "!lib/memory.broken*.js"
   ],
   "dsh": {
     "bundle": {

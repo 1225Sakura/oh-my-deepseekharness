@@ -82,6 +82,7 @@ red = [];
 
 // ---- 3. 真实轮次（临时放宽 engines.dsh 为 *，finally 还原并核对）----
 let e2eRed = 0;
+let interrupted = false // --e2e 途中被 Ctrl+C：未跑完，退出码 130，不得被当成全绿
 // engines 临时放宽的还原：**同步**函数（writeFileSync），三条路径共用——finally、SIGINT/SIGTERM 处理器、'exit' 兜底。
 // 独立评审 2026-12-09 MEDIUM：Windows 控制台 Ctrl+C 同时打到父进程与 spawnSync 子脚本，父进程默认处置直接终止，
 // finally 不执行——package.json 会留在 "dsh": "*"，engines 闸门对所有用户失效。信号下必须由处理器显式还原。
@@ -110,9 +111,11 @@ if (E2E) {
       const fails = r.out.split('\n').filter(l => /^FAIL/.test(l));
       e2eRed += fails.length;
       for (const l of fails) red.push(s + ': ' + l);
-      // 致命（2）或被中断（Ctrl+C：子脚本处理器 130；Windows 控制台退出码 0xC000013A = 3221226058）即停——
-      // spawnSync 跑在私有 loop 上，父进程的信号处理器要到同步模块体结束才运行，不 break 会接着起下一个脚本
-      if (r.code === 2 || r.code === 130 || r.code === 3221226058) { if (r.code !== 2) console.log('== 子脚本被中断（exit ' + r.code + '）：停止后续脚本'); break }
+      // 被中断（Ctrl+C：子脚本处理器 130；Windows 控制台退出码 0xC000013A = 3221226058）或致命（2）即停——
+      // spawnSync 跑在私有 loop 上，父进程的信号处理器要到同步模块体结束才运行，不 break 会接着起下一个脚本。
+      // 两种情况都计红：脚本没跑完就不是「全绿」（独立评审 2026-12-09 LOW：中断后曾以退出码 0 收尾）。
+      if (r.code === 130 || r.code === 3221226058) { interrupted = true; e2eRed++; red.push(s + ': 被中断（exit ' + r.code + '）——未跑完'); console.log('== 子脚本被中断（exit ' + r.code + '）：停止后续脚本'); break }
+      if (r.code === 2) { e2eRed++; red.push(s + ': 致命退出（exit 2，见上方 FATAL）'); break }
     }
   } finally {
     restoreEngines()
@@ -124,6 +127,6 @@ if (E2E) {
 // ---- 4. 结论 ----
 if (readFileSync(PKG, 'utf8') !== PKG_AT_START) { console.error('FATAL package.json 在预飞行后与开始前不一致（engines 还原失败）——请用 git diff package.json 核对'); process.exit(2); }
 console.log('== package.json 与预飞行开始前逐字节一致');
-console.log('\n== 预飞行结论 @' + VERSION + ': oracle 红 ' + oracleRed + '，真实轮次红 ' + e2eRed + (e2eRed ? '' : '（--e2e 未开时为 0）'));
+console.log('\n== 预飞行结论 @' + VERSION + ': oracle 红 ' + oracleRed + '，真实轮次红 ' + e2eRed + (interrupted ? '——真实轮次被中断，未跑完，不可据此纳入 engines' : e2eRed ? '' : '（--e2e 未开时为 0）'));
 for (const l of red) console.log('RED  ' + l);
-process.exit(oracleRed + e2eRed === 0 ? 0 : 1);
+process.exit(interrupted ? 130 : oracleRed + e2eRed === 0 ? 0 : 1);

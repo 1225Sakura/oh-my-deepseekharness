@@ -3,7 +3,7 @@
 // C1 前置：档位值可解析时（U10 起默认 "inherit" 继承主会话；显式覆写 id 须部署可解析）派发前校验，不可用 id 显式报错不静默继承
 // C2 档位/model 参数经 spawn 路径派发（差分：可用 id 成功非空 / 无效 id 显式失败；宿主 e2e 落 evidence/S8）
 // C3 表上限钳制联动 c3（派发档位 ≤ 表定上限；档位经 Config.tiers 映射）
-import { test, expect } from 'vitest'
+import { test, expect, vi } from 'vitest'
 import { join } from 'node:path'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir, homedir } from 'node:os'
@@ -220,21 +220,24 @@ test('c3 fallback 审计：表外角色派发 → run-state.json 记 fallback:tr
 })
 
 test('M1 回归（相对 stateDir 形态）：默认部署审计落 <cwd>/.omd/state/ 权威路径，无 .omd/.omd 幻影嵌套', async () => {
-  const config = Config.parse({}) // 默认相对 stateDir '.omd'——生产默认形态（第 2 轮评审 F-1：绝对夹具曾掩盖 cwd 错位）
-  const eventsFile = join(process.cwd(), '.omd', 'state', 'events.jsonl')
-  // F-6（U8 S1，Critic r3 MINOR-5）：events.jsonl 快照-恢复式清理——测试前存在则读内容测后写回，
-  // 不存在则测后删除；不得整文件 rm 销毁 dev 活数据。injectEvents:false → 本用例走真实落盘。
-  const eventsBefore = await readFile(eventsFile, 'utf8').catch(() => null)
+  // 独立评审 2026-12-09 LOW：本用例按设计用相对 stateDir 的生产形态，但曾直接落在仓库真实 cwd 的 .omd/ 下并靠
+  // 「快照-恢复」清理——三套并发 vitest 的同一用例重叠时会互相追加/覆盖 events.jsonl 与 run-state.json（间歇红）。
+  // 现在把 process.cwd() 指到每次唯一的临时目录：仍是「相对 stateDir 解析到 cwd/.omd」这条语义（第 2 轮评审
+  // F-1 要钉的 cwd 错位回归不变），只是换了个干净的 cwd，也不再需要碰开发者的活数据。
+  const dir = await mkdtemp(join(tmpdir(), 'omd-m1-'))
+  const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(dir)
   try {
-    const { def } = await setupTool({ config, injectEvents: false })
+    const config = Config.parse({}) // 默认相对 stateDir '.omd'——生产默认形态
+    const eventsFile = join(dir, '.omd', 'state', 'events.jsonl')
+    const { def } = await setupTool({ config, injectEvents: false }) // injectEvents:false → 本用例走真实落盘
     const out = await def.execute({ description: 'x', prompt: 'x', role: 'omd-agent-nosuch', tier: 'low' }, { agent: makeFakes().parent })
     expect(out.fallback).toBe(true)
-    const authority = join(process.cwd(), '.omd', 'state', 'run-state.json')
+    const authority = join(dir, '.omd', 'state', 'run-state.json')
     const state = JSON.parse(await readFile(authority, 'utf8'))
     expect(state.fallback).toBe(true)
     expect(state.lastFallback.role).toBe('omd-agent-nosuch')
-    // U8 S1：真实落盘面——events.jsonl 恰追加 route+fallback 两行（同一 dispatchId）
-    const newLines = (await readFile(eventsFile, 'utf8')).slice(eventsBefore?.length ?? 0).trim().split('\n')
+    // U8 S1：真实落盘面——events.jsonl 恰有 route+fallback 两行（同一 dispatchId）
+    const newLines = (await readFile(eventsFile, 'utf8')).trim().split('\n')
     expect(newLines).toHaveLength(2)
     const [routeEv, fallbackEv] = newLines.map(l => JSON.parse(l))
     expect(routeEv.kind).toBe('route')
@@ -243,18 +246,13 @@ test('M1 回归（相对 stateDir 形态）：默认部署审计落 <cwd>/.omd/s
     expect(fallbackEv.dispatchId).toBe(out.dispatchId)
     expect(fallbackEv.role).toBe('omd-agent-nosuch')
     // 幻影嵌套路径不得存在（cwd/stateDir 错位回归钉）
-    await expect(readFile(join(process.cwd(), '.omd', '.omd', 'state', 'run-state.json'), 'utf8')).rejects.toThrow()
-    await expect(readFile(join(process.cwd(), '.omd', '.omd', 'state', 'events.jsonl'), 'utf8')).rejects.toThrow()
-    // 清理：仅移除本测试写入的文件
-    const { rm: rmAsync } = await import('node:fs/promises')
-    await rmAsync(authority, { force: true })
+    await expect(readFile(join(dir, '.omd', '.omd', 'state', 'run-state.json'), 'utf8')).rejects.toThrow()
+    await expect(readFile(join(dir, '.omd', '.omd', 'state', 'events.jsonl'), 'utf8')).rejects.toThrow()
   } finally {
-    // events.jsonl 快照-恢复（失败路径也恢复，不把测试污染留给 dev 活数据）
-    if (eventsBefore === null) await rm(eventsFile, { force: true })
-    else await writeFile(eventsFile, eventsBefore, 'utf8')
+    cwdSpy.mockRestore()
+    await rm(dir, { recursive: true, force: true })
   }
 })
-
 test('子代理非 completed → 显式失败（含 diagnostic）', async () => {
   const fakes = makeFakes()
   fakes.subagents.startActivation = async () => ({
