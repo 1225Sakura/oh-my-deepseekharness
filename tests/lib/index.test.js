@@ -40,7 +40,7 @@ test('插件导出符合 cordis 约定', () => {
   expect(typeof Config.parse).toBe('function')
 })
 
-test('apply 全量注册：1 section + 1 context + skill + 3 命令 + 4 记忆工具 + 33 工具', async () => {
+test('apply 全量注册：1 section + 1 context + skill + 3 命令 + 4 记忆工具 + 27 工具（默认：trace×4/events_read 配置关闭）', async () => {
   const { ctx, reg } = mockCtx()
   const assetsRoot = await mkdtemp(join(tmpdir(), 'omd-'))
   await mkdir(join(assetsRoot, 'skills', 'x'), { recursive: true })
@@ -53,7 +53,7 @@ test('apply 全量注册：1 section + 1 context + skill + 3 命令 + 4 记忆�
   expect(reg.contexts).toHaveLength(1)
   expect(reg.skills).toHaveLength(1)   // A2 契约：角色卡退出模型目录，仅技能注册（fixture 规模；真实 assets 是 49 技能+33 角色卡不注册）
   expect(reg.commands).toHaveLength(3)
-  expect(reg.tools).toHaveLength(36)   // 0.9.0：28 状态面 + 5 新能力 + 4 记忆面；0.9.1：无 ctx.lsp 缝 → omd_lsp_query 门控不注册（-1）
+  expect(reg.tools).toHaveLength(31)   // 38 定义：无 ctx.lsp 缝 → omd_lsp_query 门控不注册（-1）；tools.trace/events 默认关 → trace×4 + events_read 不注册（-5）
   // §7-2 核验：dsh-system-prompt 的 section/context 均强制有限 order；text 必须同步求值
   expect(Number.isFinite(reg.sections[0].order)).toBe(true)
   expect(Number.isFinite(reg.contexts[0].order)).toBe(true)
@@ -65,7 +65,7 @@ test('apply 全量注册：1 section + 1 context + skill + 3 命令 + 4 记忆�
 
 // M1.1 核心回归：storage 探测 ok 时记忆工具真实注册（修复前 inject 缺 storage →
 // cordis 访问抛错 → 误判 unavailable → 记忆工具永远不注册）
-test('storage ok → probeReport.storage=ok 且 4 个记忆工具真实注册（33 工具同场）', async () => {
+test('storage ok → probeReport.storage=ok 且 4 个记忆工具真实注册（31 工具同场）', async () => {
   const { ctx, reg } = mockCtx()
   const assetsRoot = await mkdtemp(join(tmpdir(), 'omd-'))
   await mkdir(join(assetsRoot, 'skills', 'x'), { recursive: true })
@@ -77,7 +77,7 @@ test('storage ok → probeReport.storage=ok 且 4 个记忆工具真实注册（
   expect(probeReport.stateTools.status).toBe('ok')
   expect(reg.tools.filter(t => t.name.startsWith('omd_memory_')).map(t => t.name).sort())
     .toEqual(['omd_memory_delete', 'omd_memory_get', 'omd_memory_list', 'omd_memory_set'])
-  expect(reg.tools.filter(t => !t.name.startsWith('omd_memory_'))).toHaveLength(32) // 33 - lsp_query（mock ctx 无 lsp 缝）
+  expect(reg.tools.filter(t => !t.name.startsWith('omd_memory_'))).toHaveLength(27) // 32 - lsp_query - 5 默认关（mock ctx 无 lsp 缝）
   // hooksBridge unavailable 不进降级公告（二期前置项）
   expect(reg.contexts[0].text()).not.toContain('hooksBridge')
 })
@@ -108,7 +108,7 @@ test('0.9.0 四新能力独立注册：probe 四项 ok（defend 带 mode=monitor
   for (const k of ['contextAudit', 'lookout', 'interventions', 'defend']) expect(ctxText).not.toContain(k)
 })
 
-test('0.9.1 宿主 ctx.lsp 缝在场 → omd_lsp_query 注册（37 工具）、probe codeIntel 无降级 detail', async () => {
+test('0.9.1 宿主 ctx.lsp 缝在场 → omd_lsp_query 注册（32 工具）、probe codeIntel 无降级 detail', async () => {
   const { ctx, reg } = mockCtx()
   ctx.lsp = { query: async () => ({ kind: 'hover', hover: null }) }
   const assetsRoot = await mkdtemp(join(tmpdir(), 'omd-'))
@@ -116,7 +116,7 @@ test('0.9.1 宿主 ctx.lsp 缝在场 → omd_lsp_query 注册（37 工具）、p
   await writeFile(join(assetsRoot, 'skills', 'x', 'SKILL.zh.md'), '---\nname: x\ndescription: d\n---\nbody\n')
   const { probeReport } = await setup(ctx, Config.parse({}), { assetsRoot, defineTool: (x) => x })
   expect(reg.tools.map(t => t.name)).toContain('omd_lsp_query')
-  expect(reg.tools).toHaveLength(37)
+  expect(reg.tools).toHaveLength(32)
   expect(probeReport.codeIntel.detail ?? '').not.toContain('未注册')
 })
 

@@ -48,6 +48,8 @@ Config 写在 **profile 目录的 `cordis.patch.yml`**（Windows 如 `C:\Users\<
 | `tiers.medium` | `inherit` | 中档，同上 |
 | `tiers.high` | `inherit` | 高档，同上 |
 | `roleOverrides` | `{}` | 角色级覆盖（优先于 tiers），如 `{ "omd-agent-code-reviewer": "provider/model" }` |
+| `tools.trace` | `false` | `omd_trace_begin/event/summary/list` 开关（默认关，省每请求 schema 预算；trace 技能未开启时改走 notepad/文档） |
+| `tools.events` | `false` | `omd_events_read` 开关（默认关；关闭时直接读 `.omd/state/events.jsonl`） |
 | `routing.defaultTier` | `medium` | 表外角色 fallback 落档（run-state.json 记 fallback 审计） |
 | `stateDir` | `.omd` | 项目状态目录名（改名注意：协议/技能文档多处按 `.omd/` 举例，改名后文档示例同步失效，非必要不建议改） |
 | `team.staleAfterMs` | `300000` | 队员无心跳 stale 阈值 |

@@ -141,6 +141,8 @@ Useful evidence sources include:
 - `git log` / `git_diff` for change-correlated behavior
 - `.omd/` mode state and handoff files when orchestration behavior is in question
 
+> **Prerequisite: the trace tool surface is off by default** (enable with Config `tools.trace=true` — zero usage in six months of dogfooding, so it no longer spends per-request schema budget). When it is off, land evidence through `omd_notepad_write_working` / `.omd/` documents instead: one line per hypothesis and evidence (`h1 ✓/✗ evidence summary`), closing with an end summary.
+
 > **Since v0.4 omd HAS a trace data surface** (matching OMC's `trace_timeline`/`omd_trace_summary`): the lead opens a trace with `omd_trace_begin({ cwd, title, hypotheses })`, lands each lane's key evidence as `omd_trace_event` (kind=evidence/counterevidence), records hypothesis up/downgrades from the rebuttal round as `omd_trace_event` (kind=status), and closes with `omd_trace_event` (kind=end); `omd_trace_summary` produces the aggregate. The backing store is `.omd/trace/<id>.jsonl` (append-only, crash-resumable).
 
 ## Data-surface tools (v0.4+)

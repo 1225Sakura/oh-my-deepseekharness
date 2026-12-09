@@ -141,6 +141,8 @@ lane 3 的跨实体差异需要先做过前提审计再升级：枚举实体维�
 - `git log` / `git_diff` 做改动关联
 - 编排行为存疑时查 `.omd/` 模式状态与 handoff 文件
 
+> **前置：trace 工具面默认关闭**（Config `tools.trace=true` 开启——dogfooding 六个月零使用，为省每请求 schema 预算）。未开启时本技能的证据落盘改走 `omd_notepad_write_working` / `.omd/` 文档：每条假设与证据各一行（`h1 ✓/✗ 证据摘要`），结案写 end 小结。
+
 > **v0.4 起 omd 有 trace 数据面**（对标 OMC `trace_timeline`/`omd_trace_summary`）：lead 开工时 `omd_trace_begin({ cwd, title, hypotheses })` 建追踪；worker 返回后把每条 lane 的关键证据落成 `omd_trace_event`（kind=evidence/counterevidence）；反驳轮后的假设升降级落 `omd_trace_event`（kind=status）；收尾 `omd_trace_event`（kind=end）结案，`omd_trace_summary` 出聚合摘要。承载面是 `.omd/trace/<id>.jsonl`（append-only，崩溃可恢复）。
 
 ## 数据面工具（v0.4+）

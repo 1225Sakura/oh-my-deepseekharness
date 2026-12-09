@@ -46,6 +46,8 @@ All keys with defaults:
 | `tiers.medium` | `inherit` | Medium tier, same |
 | `tiers.high` | `inherit` | High tier, same |
 | `roleOverrides` | `{}` | Per-role override (beats tiers), e.g. `{ "omd-agent-code-reviewer": "provider/model" }` |
+| `tools.trace` | `false` | Enables `omd_trace_begin/event/summary/list` (off by default to save per-request schema budget; the trace skill falls back to notepad/documents) |
+| `tools.events` | `false` | Enables `omd_events_read` (off by default; read `.omd/state/events.jsonl` directly instead) |
 | `routing.defaultTier` | `medium` | Fallback tier for off-table roles (audited as fallback in run-state.json) |
 | `stateDir` | `.omd` | Project state directory name (renaming caveat: protocol/skill docs use `.omd/` in examples throughout; rename only if you must) |
 | `team.staleAfterMs` | `300000` | Worker no-heartbeat stale threshold |

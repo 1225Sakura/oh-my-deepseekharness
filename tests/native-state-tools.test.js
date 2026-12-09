@@ -62,16 +62,17 @@ test('shapeToParameters：sessionId 剔除、cwd 降级可选、required 收缩�
   expect(jsonKeys).toContain('state')
 })
 
-test('registerStateTools 注册 27 个 omd_ 前缀工具（lsp 缝缺席：omd_lsp_query 门控不注册，28 项定义清单不变）且 execute 自动派生会话锚（写进域表）', async () => {
+test('registerStateTools 注册 22 个 omd_ 前缀工具（lsp 缝缺席门控 + trace×4/events_read 默认关，28 项定义清单不变）且 execute 自动派生会话锚（写进域表）', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'omd-native-'))
   try {
     const { ctx, registered, table } = mockCtx()
     const { count, tools, status, skipped, lspAvailable } = await registerStateTools(ctx, identityDefineTool, { config: { stateDir: '.omd' } })
-    expect(count).toBe(27)
+    expect(count).toBe(22) // 28 定义 − lsp_query（无缝）− trace×4 − events_read（默认关）
     expect(status).toBe('ok')
-    expect(registered.length).toBe(27)
+    expect(registered.length).toBe(22)
     expect(lspAvailable).toBe(false)
-    expect(skipped).toEqual(['omd_lsp_query']) // 能力探测显式降级：dsh 0.2.2-rc.5 无 ctx.lsp 缝
+    expect(skipped).toHaveLength(6) // 能力探测（lsp）+ 配置门控（trace×4/events_read 默认关）；顺序随规格注册序
+    expect(skipped).toEqual(expect.arrayContaining(['omd_lsp_query', 'omd_trace_begin', 'omd_trace_event', 'omd_trace_summary', 'omd_trace_list', 'omd_events_read']))
     expect(tools).not.toContain('omd_lsp_query')
     expect(tools).toContain('omd_state_write')
     expect(registered.every(t => t.name.startsWith('omd_'))).toBe(true)
@@ -140,23 +141,23 @@ test('storage 缺席 → state/hud 依赖面 skipped、其余注册、status=ski
   const ctx = { tools: { register: d => registered.push(d) } } // 无 storage
   const r = await registerStateTools(ctx, identityDefineTool, { config: {} })
   expect(r.status).toBe('skipped')
-  expect(r.count).toBe(20)
+  expect(r.count).toBe(15)
   expect(r.table).toBeNull()
   expect(registered.every(t => t.name !== 'omd_state_write' && t.name !== 'omd_hud_render')).toBe(true)
   expect(r.detail).toContain('storageDomain 域未接入')
 })
 
-test('宿主 ctx.lsp 缝在场 → omd_lsp_query 注册（28 个，skipped 为空）；codeIntel.lsp=false 配置禁用同样门控', async () => {
+test('宿主 ctx.lsp 缝在场 → omd_lsp_query 注册（23 个：lsp 回来、5 个默认关仍在）；codeIntel.lsp=false 配置禁用同样门控', async () => {
   const registered = []
   const lsp = { query: async () => ({ kind: 'hover', hover: null }) }
   const FULL = { get() {}, async put() {}, async delete() {}, keys: () => [] }
   const ctx = { tools: { register: d => registered.push(d) }, lsp, storage: { domain: { open: async () => ({ table: () => FULL, async close() {} }) } } }
   const r = await registerStateTools(ctx, identityDefineTool, { config: { codeIntel: { lsp: true } } })
   expect(r.lspAvailable).toBe(true)
-  expect(r.skipped).toEqual([])
-  expect(r.count).toBe(28)
+  expect(r.skipped).toEqual(['omd_trace_begin', 'omd_trace_event', 'omd_trace_summary', 'omd_trace_list', 'omd_events_read']) // lsp 在场，配置门控仍在
+  expect(r.count).toBe(23)
   expect(r.tools).toContain('omd_lsp_query')
   const disabled = await registerStateTools(ctx, identityDefineTool, { config: { codeIntel: { lsp: false } } })
-  expect(disabled.skipped).toEqual(['omd_lsp_query'])
-  expect(disabled.count).toBe(27)
+  expect(disabled.skipped).toEqual(expect.arrayContaining(['omd_lsp_query', 'omd_trace_begin', 'omd_trace_event', 'omd_trace_summary', 'omd_trace_list', 'omd_events_read']))
+  expect(disabled.count).toBe(22)
 })
