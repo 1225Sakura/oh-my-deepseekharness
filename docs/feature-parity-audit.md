@@ -1,13 +1,59 @@
 # omd 双源功能点对齐审查报告（v0.4.4 重基线）
 
 > 重基线日期：2026-10（omd v0.4.4，U7 执行循环 S2 全量重评）
-> 对比基线：`reference/oh-my-claudecode`（OMC **v5.7.0**，HEAD `8262f9f`）、`reference/oh-my-codex`（OMX **v0.21.9**，HEAD `02ef37e`）——本地快照，git tag 级锚定（本会话实测复核）
+> 对比基线：`reference/oh-my-claudecode`（OMC **v5.8.10**，HEAD `a1ae209`；v0.4.4 节时点 v5.7.0）、`reference/oh-my-codex`（OMX **v0.22.53**，HEAD `f00658b`；v0.4.4 节时点 v0.21.9）——本地快照，git tag 级锚定（2026-12-09 实测复核）
 > 形态速查：上游形态卡 `docs/upstream-form-omc.md` / `docs/upstream-form-omx.md`；reference/ 快照升级时本文与形态卡**同轮更新**，并必跑 `npm test -- upstream-forms`（两层门：仓内一致性恒跑 + reference 漂移检测缺席 skip）拦数字漂移
 > 口径：行 = 用户/agent 可见能力；两源共有能力合并一行标双来源；源库内部实现细节不单独成行
 > 状态图例：✅ 已完成（有接线/测试证据）｜⚠️ 降级完成（库能力或文档级，接线未做）｜❌ 未做（未见决定记录）｜🚫 决定不做 / 不适用
-> 历史存档原则：v0.4.0 复审（基线 OMC v5.4.0 / OMX 0.21.5）与 v0.4.1 复验节原样保留于本文后半，旧证据不删不作废；存档节内数字只反映其时点，**本节为当前权威段**。U7-S1 勘误表（`.omd/state/u7-drift.md`）为重基线输入。
+> 历史存档原则：v0.4.0 复审（基线 OMC v5.4.0 / OMX 0.21.5）与 v0.4.1 复验节原样保留于本文后半，旧证据不删不作废；存档节内数字只反映其时点，**当前权威段为最上方的最新重基线节**。U7-S1 勘误表（`.omd/state/u7-drift.md`）为重基线输入。
+
+# v0.9.1 重基线（2026-12）
+
+## 方法与全局证据
+
+- 快照锚（`git describe --tags` 实证，2026-12-09 复核）：OMC = tag **v5.8.10**（HEAD `a1ae209c2`）；OMX = tag **v0.22.53**（HEAD `f00658bf`）。快照自 v5.7.0 / v0.21.9 升级，形态卡 `docs/upstream-form-omc.md` / `docs/upstream-form-omx.md` 同轮更新。
+- 上游权威数字复核（`node scripts/audit-upstream-forms.mjs`，与形态卡逐字段一致）：OMC skills **85**（v5.7.0→v5.8.10 **+37、零删除**；agents/commands 名册零增删）｜hooks **30 条注册**（15 matcher / 11 事件类型，v5.7.0 时为 14 matcher；hooks.json +189/−61 行）｜agents **19**｜commands **21**；OMX root skills **29**（0.21.9→0.22.53 零增删；844 个提交全在 Rust 运行时/桥接面）。
+- omd 侧实测（2026-12-09，master `56301f2`）：`assets/skills/` **49 目录**（双语）｜`assets/agents/` **66 文件**（33 角色×双语）｜工具 **38 定义**（状态面 28 + 直注 10；无 `ctx.lsp` 缝的宿主注册 37）｜斜杠命令 2｜tests **53 文件 / 479 tests 全绿**；宿主兼容线 `>=0.2.2-rc.1 <0.3.0-0`（0.2.2-rc.5 实装全绿；0.2.3-alpha.4 经 `scripts/preflight-host.mjs` 预飞行全绿后纳入，零产品代码改动）。
+- 口径声明：①本节为**当前权威段**，v0.4.4 及更早重基线节原样保留为历史存档（其数字只反映各自时点）；②上游新增能力的裁决沿用「先证明再纳入」——能映射到宿主缝的才移植，其余台账化；③计数以 `tests/docs/upstream-forms.test.js` 两层门为准。
+
+## 总览计数（45 点 + 上游新增评估行）
+
+| 状态 | v0.4.4 | **v0.9.1** | 变迁 |
+|---|---|---|---|
+| ✅ 已完成 | 35 | **35** | 零变迁（#10 HUD effort 由 defer 转 port·进行中，落地后记 ✅） |
+| 🚫 决定不做 / 不适用 | 10 | **10** | R-1～R-8 全部维持 |
+| **45 点基数小计** | 45 | **45** | 行口径不变 |
+| 上游新增评估行（U7-S1 纳入 11 项） | 11 | **11** | 零变迁（defer 项见 IC-14～17 立项评估） |
+| 上游新增评估行（v5.8.10 / v0.22.53 纳入 13 项） | — | **13** | port 3 + 等价物 3 + R 维持 3 + 台账化 4 |
+| **评估全集** | 56 | **69** | — |
+
+## 上游新增能力评估（OMC v5.7.0→v5.8.10 / OMX v0.21.9→v0.22.53，逐条裁决）
+
+| # | 上游能力（PR） | 裁决 | 依据与处置 |
+|---|---|---|---|
+| N1 | calibrated five-level effort for model-routing（#4940） | **port** | 宿主有 thinking-effort 缝（`agentOptions.reasoningEffort`）；omd `tiers.*` 只到模型不到档位 → `tierEffort` 配置 + `omd_delegate` 按 tier 下发 + HUD 显示（本版落地） |
+| N2 | HUD: count tool, agent and skill calls over the whole transcript（#5185） | **port** | omd HUD 只显示模式状态；`lib/intervene.js` 已在进程内监听 `tools/result`/子代理事件 → 计数经 hud-route 下发（本版落地） |
+| N3 | team: run team workers on an alternative provider via a profile（#5081） | **port（配方）** | omd `tiers.<tier>` / `roleOverrides` 已能按角色/档位指定 provider+model（`omd_delegate` 的 `model`/`provider` 一等硬路由）；补文档配方「队员走备用 provider」 |
+| N4 | opt-in session guards（#5077）、five-hour limit guard + PreToolUse hold hook（#5119/#5190） | 🚫 R-2 维持 | dsh 无 PreToolUse/SessionStart hook 面；替代面 = `omd_lookout`（飞行前扫描）+ `omd_interventions`（重复错误/错误风暴信号）+ goal `max_goal_rounds`；复评触发 = 宿主提供工具前拦截缝 |
+| N5 | Jev compaction: token cascade / move-to-file stages（#5080/#5189/#5165） | ⚠️ 等价物 | 会话压缩在宿主 `dsh-compaction`；omd 以 `omd_context_audit`（建议性）承担「上下文变贵」的可见性；不移植压缩器 |
+| N6 | opt-in routing hints for large mechanical work（#4936） | ⚠️ 部分 | omd `suggestTier` 四特征枚举已覆盖复杂度面；「大体量机械活」无宿主信号，台账化 |
+| N7 | agents: keep desktop app tool schemas out of bundled subagents（#5182） | ⚠️ 等价物 | omd leaf-guard：`tools.restrict` 在子代理作用域隐藏编排控制面（已在位） |
+| N8 | team: pane tree kill / escalation / task list / ultragoal plan（#5074） | 🚫 维持 | tmux pane 无承载面（既有裁决）；task list = 宿主 `todo_write`；ultragoal plan = dsh goal |
+| N9 | permission-handler reads project settings.json（#5163） | 🚫 不适用 | 权限预设由宿主 `permissionPresets`/`sandboxPolicy` 承担 |
+| N10 | skills: reframe（#5179，学会用户所在领域的专家词汇） | 台账化 defer·P2 | 与 wiki/remember/deepinit 分工待析，并入 IC-14～17 的「立项评估」批 |
+| N11 | hooks: opt-in shell command checks for Bash/PowerShell（#4925/#5161） | 🚫 R-2 维持 | 无 PreToolUse 缝；`omd_defend_scan` 仅覆盖注入/密钥形态，命令拦截归宿主权限面 |
+| N12 | OMC +37 skills（architect / arena / babysit / benchmark-checklist / blast-radius / bro / correct / create·maintain-(formal-)verification-skill×4 / figure-it-out / fix-ci / fix-merge-conflicts / get-pr-comments / hillclimb / how / in-your-own-words / interrogate / ketchup(-video) / models / personal-mode / principles / recall / reflect / reframe / sdd / sharpen / show-me-your-work / stacked-delivery / statechart / teach / technical-writing / typescript-best-practices / what-did-i-get-done / why） | 台账化（不自动移植） | 目录预算纪律（49 技能 / ≤7000 字符描述总量）；多数绑定 Claude Code hook/会话面；优先候选 3 个待立项评估：`technical-writing`（与 document-specialist/writer 分工）、`fix-ci`（与 debugger/build-fixer 分工）、`blast-radius`（与 explore/tracer 分工） |
+| N13 | OMX v0.22.53（844 commits） | 无动作 | root skills 零增删；增量在 Rust 运行时核/桥接（R-维持：omd 以 lib/* JS 运行时承载） |
+
+## 45 点逐行重评（v0.9.1）
+
+45 点状态零变迁（✅35 / 🚫10）。仅刷新两条证据：#10「HUD effort level」由 defer·P1「依赖宿主关闭」转为 **port·进行中**（宿主已有 thinking-effort 缝，N1）；#36 HUD 面板证据补「全程计数」（N2）。其余各行的 v0.4.4 实测证据仍为当前代码事实（0.9.0–0.9.1 的改动集中在宿主兼容面，未动 45 点对应能力）。
+
+---
 
 # v0.4.4 重基线（2026-10）
+
+> 历史存档：本节为 v0.4.4 时点的权威段，现由上方「v0.9.1 重基线（2026-12）」接替；数字只反映其时点。
 
 ## 方法与全局证据
 
@@ -384,4 +430,3 @@ R-1～R-8 全文在下方 v0.4.0 存档节（一个含义一个家，此处不�
 | keyword hook 扫描面误触发（子代理回报含触发词证据 → 误预写模式状态，实测两起） | **已修复**（e65e963）：消息级 source.kind==='user' 严格白名单+回归测试；终局活体冒烟 SCANFIX-V2-OK（同类场景预写 2→1，残存 1 次为人类任务自身设计内确定性命中） |
 | README/技能文档计数漂移（44→42、251→269、宿主版本行） | **已同步**（47b5050/15525ee/e65e963） |
 | A4 清单"team 12 测试"为旧数（实际 31） | 台账以实测为准，已更正 |
-

@@ -159,6 +159,8 @@ const MAP = {
   'ref:oh-my-claudecode/inventory': ['D8'],
   'ref:oh-my-claudecode/missions': ['D4'],
   'ref:oh-my-claudecode/native': ['D9'],
+  'ref:oh-my-claudecode/.gjc': ['D4', 'D9'], // v5.8.x 上游运行时会话态（runtime-state.json + lock）
+  'ref:oh-my-claudecode/tools': ['D4', 'D5'], // v5.8.x 上游工具面（five-hour-guard / memory-guard / diagnostics / maintenance）
   'ref:oh-my-claudecode/receipts': ['D4'],
   'ref:oh-my-claudecode/research': ['D16'],
   'ref:oh-my-claudecode/scripts': ['D15'],

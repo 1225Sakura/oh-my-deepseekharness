@@ -275,7 +275,7 @@
 
 ## §6 映射表（= 脚本 MAP 键集，逐字一致；L1e 互断对照面）
 
-> 本表行集与 `scripts/audit-dimension-closure.mjs` 的 MAP 键集**逐字一致**（共 144 键）；脚本为机器权威，本表为人读面。改动协议见 §5-6。
+> 本表行集与 `scripts/audit-dimension-closure.mjs` 的 MAP 键集**逐字一致**（共 146 键）；脚本为机器权威，本表为人读面。改动协议见 §5-6。
 
 | 映射键（前缀规则；以 `/` 结尾者为目录级前缀） | 维度 |
 |---|---|
@@ -401,6 +401,8 @@
 | `ref:oh-my-claudecode/inventory` | D8 |
 | `ref:oh-my-claudecode/missions` | D4 |
 | `ref:oh-my-claudecode/native` | D9 |
+| `ref:oh-my-claudecode/.gjc` | D4 / D9 |
+| `ref:oh-my-claudecode/tools` | D4 / D5 |
 | `ref:oh-my-claudecode/receipts` | D4 |
 | `ref:oh-my-claudecode/research` | D16 |
 | `ref:oh-my-claudecode/scripts` | D15 |
