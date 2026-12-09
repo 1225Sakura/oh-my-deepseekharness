@@ -149,7 +149,8 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 4. **`omd_delegate` 派发形状修复**：宿主 `startActivation` 的 spec 是扁平对象（`SubagentActivationSpec extends Omit<SubagentStartRequest,…>`：`prompt/parent/agentOptions/maxDepth` 顶层）。0.9.0 把它们嵌进 `request:{}`——宿主首行读 `spec.parent.id` 直接 TypeError，`omd_delegate` 自 0.9.0 起在真宿主上不可用（单测 stub 曾同样写错而绿灯）。已修为扁平 spec，stub 复刻宿主首行检查，`tests/compat/host-seams.test.js` 对已安装宿主钉死契约。
 5. **低使用工具族默认关闭**：`omd_trace_*`×4 与 `omd_events_read` 不再默认注册（dogfooding 六个月 trace 零使用；每个工具定义都进每次请求的 schema——这 5 个占状态面 schema 的 1,222 字符 / 23%，实测）。定义清单仍是 38，Config `"tools": { "trace": true, "events": true }` 开启即回；`/omd-doctor` 的 `stateTools` 行如实列出被关的工具与开关，trace/refit 技能给出关闭时的替代面。
 6. **`tierEffort`——档位→推理档位**（上游 OMC v5.8.10「five-level effort for model-routing」的 omd 承载）：Config `{ "tierEffort": { "low": "low", "high": "xhigh" } }` 让 `omd_delegate` 按最终档位经 `agentOptions.reasoningEffort` 下发给子代理，只配档位不配模型也可（in-process provider 合并到父选项之上）；路由事件/日志行/返回值带 `effort`，HUD full 预设显示映射与最近下发。
-7. **测试改为宿主真模块 oracle**：`tests/compat/` 用宿主树里的 `dsh-session-format-v3-to-v4`（两道准入门）与 `dsh-llm`（真 `createUserMessage`）判定，不再手抄规则；peer 范围对本机已安装宿主真实版本断言；seam 存在性与客户端 `dsh.client.inject` 契约测试。仓内新增真实轮次验证入口 `scripts/verify-host-turn.mjs`。详见 `docs/host-compat.md`。
+7. **`omd_delegate` 的 legacy `start(provider, request)` 回退退役**：engines 下限 ≥0.2.2-rc.1 已保证 `startActivation(spec)` 在场；现在只认它，缺席即抛形状不兼容错误（可判别于「宿主未挂载 subagent 缝」）。
+8. **测试改为宿主真模块 oracle**：`tests/compat/` 用宿主树里的 `dsh-session-format-v3-to-v4`（两道准入门）与 `dsh-llm`（真 `createUserMessage`）判定，不再手抄规则；peer 范围对本机已安装宿主真实版本断言；seam 存在性与客户端 `dsh.client.inject` 契约测试。仓内新增真实轮次验证入口 `scripts/verify-host-turn.mjs`。详见 `docs/host-compat.md`。
 
 ### 迁移说明 / Migration（0.8.1 → 0.9.0）
 

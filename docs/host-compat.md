@@ -16,7 +16,7 @@
 **下限为什么是 0.2.2-rc.1**（0.9.1 从 `0.2.0-rc.1` 抬上来）：
 
 1. team 协作协议与 `omd_delegate({ name })` 依赖宿主 **0.2.2 线的 subagent-names**（`startActivation({ name })` / `send_message({ agent })` / `list_agents` 按名）。低线上协议文案会让模型去用不存在的参数与寻址。
-2. `dsh-subagent` 的 spawn API 在 0.2.0→0.2.1 无 deprecation 断裂（`start(provider, request)` → `startActivation(spec)`，`lib/delegate.js` 仍保留 legacy 回退），证明 0.2.2 之前的 rc 线插件 API 未冻结。
+2. `dsh-subagent` 的 spawn API 在 0.2.0→0.2.1 无 deprecation 断裂（`start(provider, request)` → `startActivation(spec)`；`lib/delegate.js` 的 legacy 回退已于 2026-12-09 退役——engines 下限 ≥0.2.2-rc.1 保证 `startActivation` 在场），证明 0.2.2 之前的 rc 线插件 API 未冻结。
 3. 如实原则：仓内全部真模块测试只对 0.2.2-rc.5 跑过——只声称被 exercised 的线。`0.2.2-alpha.x` 是 alpha 线，`>=0.2.2-rc.1` 自然排除；`<0.3.0-0` 把 0.3.0 的 rc 线挡在外面。
 
 **1.1 0.2.3 线：先收窄、预飞行、再纳入（2026-12-09）**
@@ -172,7 +172,6 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 
 - **客户端 `slots` 服务名无法静态钉死**：`@deepseek-ai/dsh-client-ui-slots` 是前端 bundle 内联的压缩模块，服务名在产物里不以字面量出现；契约测试只能钉「模块键存在 + `sidebar.right.pane.tab` 槽位名在 sidebar-right 包里」。真正端到端只有 GUI 里看 HUD 面板。
 - 0.2.3-alpha 的 `dsh-session-auto-resume`（实验性续跑）与 HMR 新机制未做行为级验证——两者都不在默认组合；若日后进默认组合，需核 pre-step 对「已认领用户消息」的扫描与 goal 需人类轮次 resume 的语义（oracle 与三个真实轮次已全绿，见 §1.1）。
-- **`omd_delegate` 的 legacy `start(provider, request)` 回退路径**只被单测的假服务覆盖，没有对真实 0.2.0 宿主的 exercised 证据——既然 range 已抬到 0.2.2，这段回退可以择期删除。
 - **0.2.2-rc.1～rc.4 没有单独实测**：按线成员身份纳入 range；若某个 rc 缺 subagent-names 之类特性，只有 probe 矩阵会暴露。
 - **`scan-all-archives.mjs` / `fix-profile-junctions-*.ps1` 仍在 `~/.dsh/cache`**，不在仓内（本仓收了 `scripts/verify-host-turn.mjs` 与 `scripts/verify-cancel-e2e.mjs` 两个真实轮次入口）。junction 脚本 2026-12-02 起对齐 scoped 名 `@deepseek-ai/{cosmokit,schemastery}`（profile 内 20 处 import 全是 scoped、裸名 0 处）。
 - **历史存档里的旧 kind `oh-my-dsh:keyword-hook`** 只在 omd 自身的识别面兼容；宿主侧 v4 对任何非空非 `plugin` 的 kind 都准入，无需迁移。

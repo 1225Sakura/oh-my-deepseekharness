@@ -27,29 +27,21 @@ describe.skipIf(oracle.skip)('契约：已安装宿主 dsh-subagent 的运行时
       hasList: proto.includes('list'),
     }
     const detail = 'dsh-subagent ' + version + ' 原型=[' + proto.join(',') + ']'
-    if (/^0\.2\.[1-9]/.test(version)) {
-      // dsh >=0.2.1 线（含 0.2.2-rc.5 实装）：activation 形状；list() 从未存在
-      expect(shape, detail).toEqual({ hasStart: false, hasStartActivation: true, hasGetProvider: true, hasResolveMaxDepth: true, hasList: false })
-      expect(detectStartApi(rt.prototype)).toBe('activation')
-    } else if (/^0\.(1\.|2\.0)/.test(version)) {
-      // 旧线：仓内无实测环境，只钉可判定的两点——legacy 判定与 list() 不存在
-      expect(detectStartApi(rt.prototype), '旧线 ' + version + ' 应判 legacy').toBe('legacy')
-      expect(shape.hasList, 'list() 从未是宿主 API').toBe(false)
-    } else {
-      throw new Error('未建档的 dsh-subagent 线别 ' + version + '——契约测试不猜形状，先更新本断言集（' + detail + '）')
-    }
+    // engines 下限 ≥0.2.2-rc.1：唯一受支持的线 = activation 形状（legacy start 回退已退役）
+    expect(/^0\.2\.[2-9]|^0\.[3-9]/.test(version), '宿主线 ' + version + ' 低于 engines 下限').toBe(true)
+    expect(shape, 'dsh-subagent ' + version + ' 期望 activation 形状，实测原型=[' + proto.join(',') + ']')
+      .toEqual({ hasStart: false, hasStartActivation: true, hasGetProvider: true, hasResolveMaxDepth: true, hasList: false })
+    expect(detectStartApi(rt.prototype)).toBe('activation')
   })
 })
 
-// ---- detectStartApi 纯单元（形状判别三态 + 新错误串钉死 (c) 支可判别性）----
-test('detectStartApi：startActivation 优先于 start（双在场=新线）', () => {
+// ---- detectStartApi 纯单元（只认 startActivation；legacy start 不再被接受）----
+test('detectStartApi：有 startActivation → activation；只有 legacy start 或俱缺 → 抛形状不兼容串', () => {
   expect(detectStartApi({ startActivation() {}, start() {} })).toBe('activation')
-  expect(detectStartApi({ startActivation() {} })).toBe('activation')
-  expect(detectStartApi({ start() {} })).toBe('legacy')
+  expect(() => detectStartApi({ start() {} })).toThrow(/无兼容派发 API（startActivation 缺席/)
+  expect(() => detectStartApi({})).toThrow(/无兼容派发 API（startActivation 缺席/)
 })
 
-test('detectStartApi：俱缺抛形状不兼容串（替代旧 :115 误导串——与 unavailable 串可判别）', () => {
-  expect(() => detectStartApi({})).toThrow(/无兼容派发 API（startActivation\/start 均缺席/)
-  expect(() => detectStartApi(undefined)).toThrow(/无兼容派发 API/)
+test('detectStartApi：错误串与 unavailable 串可判别（不冒充「宿主未挂载 subagent 缝」）', () => {
   expect(() => detectStartApi({})).not.toThrow(/宿主未挂载 subagent 缝/)
 })

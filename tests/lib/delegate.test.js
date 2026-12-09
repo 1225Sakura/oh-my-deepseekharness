@@ -29,12 +29,14 @@ function makeFakes({ validRoutes = VALID_ROUTES, childText = 'OK-DELEGATE' } = {
       return config
     },
   }
+  // 2026-12-09：legacy start(provider, request) 回退已退役——桩只提供 startActivation(spec)，但记录形状保持
+  // { name, request: spec }，断言面（calls.start[i].request.agentOptions/parent）不随 API 退役改写。
   const subagents = {
     getProvider: name => name === DELEGATE_PROVIDER ? { name } : undefined,
-    async start(name, request) {
-      calls.start.push({ name, request })
+    async startActivation(spec) {
+      calls.start.push({ name: DELEGATE_PROVIDER, request: spec })
       return {
-        id: 'child-1',
+        childId: 'child-1',
         result: Promise.resolve({ output: [{ type: 'text', text: childText }], stopReason: 'completed' }),
         dispose: async () => { calls.disposed = (calls.disposed ?? 0) + 1 },
       }
@@ -194,7 +196,7 @@ test('provider 缺席 → 显式报错并列出已注册 provider（不猜测）
 test('ctx.subagents 缺席 → 注册即抛形状不兼容错误（index.js 降级记 probeReport）', async () => {
   const ctx = { tools: { register() {} }, logger: { info() {}, warn() {} } }
   await expect(registerDelegateTool(ctx, def => def, { config: Config.parse({}), roles: [] }))
-    .rejects.toThrow(/无兼容派发 API（startActivation\/start 均缺席/)
+    .rejects.toThrow(/无兼容派发 API（startActivation 缺席/)
 })
 
 test('c3 fallback 审计：表外角色派发 → run-state.json 记 fallback:true（临时目录，零触碰日常 .omd）', async () => {
@@ -255,7 +257,8 @@ test('M1 回归（相对 stateDir 形态）：默认部署审计落 <cwd>/.omd/s
 
 test('子代理非 completed → 显式失败（含 diagnostic）', async () => {
   const fakes = makeFakes()
-  fakes.subagents.start = async () => ({
+  fakes.subagents.startActivation = async () => ({
+    name: 'agent-1',
     id: 'child-2',
     result: Promise.resolve({ output: [], stopReason: 'error', diagnostic: 'boom' }),
     dispose: async () => {},
