@@ -45,6 +45,7 @@ All keys with defaults:
 | `tiers.low` | `inherit` | Model identifier for low-tier roles; `inherit` = follow the main session route |
 | `tiers.medium` | `inherit` | Medium tier, same |
 | `tiers.high` | `inherit` | High tier, same |
+| `tierEffort` | `{}` | Tier → reasoning-effort map, e.g. `{ "low": "low", "high": "xhigh" }` (host reasoningEffort ids; the provider's model effort table is authoritative); tiers left out inherit the session effort. `omd_delegate` passes the final tier's effort via `agentOptions.reasoningEffort`; explicit `model` dispatches are not affected |
 | `roleOverrides` | `{}` | Per-role override (beats tiers), e.g. `{ "omd-agent-code-reviewer": "provider/model" }` |
 | `tools.trace` | `false` | Enables `omd_trace_begin/event/summary/list` (off by default to save per-request schema budget; the trace skill falls back to notepad/documents) |
 | `tools.events` | `false` | Enables `omd_events_read` (off by default; read `.omd/state/events.jsonl` directly instead) |
@@ -63,6 +64,16 @@ All keys with defaults:
 | `deepInterview.ambiguityThreshold` | `0.2` | deep-interview ambiguity gate |
 | `deepInterview.maxRounds` | `20` | deep-interview hard round cap |
 | `deepInterview.softWarningRounds` | `10` | deep-interview soft warning round |
+
+**Overriding omd Config from the profile patch**: the entry `id` is **`oh-my-dsh`** (the insert id in omd's own bundle patch), not the package name — the package name is skipped silently (boot warning `patch: entry … not found`):
+
+```yaml
+- id: oh-my-dsh
+  name: '@sakura12/oh-my-deepseekharness'
+  config:
+    tierEffort:
+      low: high   # the provider's model effort table is authoritative (invalid ids fail with UNSUPPORTED_REASONING_EFFORT before the child's first request)
+```
 
 **Workers on an alternative provider** (omd's equivalent of upstream OMC's "team workers on an alternative provider"): point the executor tier at a cheaper model or another provider with `"tiers": { "low": "other-provider/cheap-model" }`, or switch only the reviewer with `"roleOverrides": { "omd-agent-code-reviewer": "provider/model" }`. Explicit `model`/`provider` arguments on `omd_delegate` beat both; the main session route is unaffected.
 

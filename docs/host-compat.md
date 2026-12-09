@@ -164,6 +164,10 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 
 `scripts/verify-delegate-e2e.mjs` 用同一套脚手架验证 `omd_delegate`：提示模型直接调用该工具（不经 `run_code`），校验无 `Cannot read properties of undefined` / `UNAUTHORIZED`、子代理返回 `DELEGATE-OK`、`[routing] dispatch=` 回传、`subagent/catalog` 事件出现。`run_code`（PTC）派发路径同样可用（2026-12-09 实测：tier low、命名 `smoke-2`、`DELEGATE-OK`）——`exec.agent` 经 PTC 仍是 exact live agent，不构成宿主约束。三个脚本共用 `scripts/lib/throwaway-profile.mjs` 的一次性 profile 纪律（守卫先于一切文件系统改动、拒绝同名/同目录/穿越名/祖先目录，清理先删链接）。
 
+`verify-delegate-e2e.mjs --effort <id>` 验证 `tierEffort`（只配档位、不配模型）：脚本只在**一次性 profile 的 patch 副本**里追加 omd 的 Config 覆盖（web profile 不碰）。2026-12-09 两条真宿主裁决：①合法 id（本部署 sakura 模型表为 `off/high/max`）→ 子会话描述符 `agentReasoningEffort` 生效、派发成功、日志行带 `effort=<id>`；②非法 id（`low`）→ 子代理首请求前即被宿主拒绝 `UNSUPPORTED_REASONING_EFFORT`（provider … model … does not support reasoning effort），零模型请求、不静默。
+
+**profile patch 覆盖 omd Config 的条目 id 是 `oh-my-dsh`**（omd 自身 `cordis.patch.yml` 的 insert 条目），**不是包名**——写成 `id: "@sakura12/oh-my-deepseekharness"` 会被宿主静默跳过（`applyPatches` 只在启动告警里说 `patch: entry <id> not found`），表现为“配了没生效”。正确写法：`- id: oh-my-dsh` + `name: '@sakura12/oh-my-deepseekharness'` + `config: {…}`。
+
 ## 8. 仍然遗留的兼容性债务
 
 - **客户端 `slots` 服务名无法静态钉死**：`@deepseek-ai/dsh-client-ui-slots` 是前端 bundle 内联的压缩模块，服务名在产物里不以字面量出现；契约测试只能钉「模块键存在 + `sidebar.right.pane.tab` 槽位名在 sidebar-right 包里」。真正端到端只有 GUI 里看 HUD 面板。

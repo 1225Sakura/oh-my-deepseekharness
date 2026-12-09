@@ -129,6 +129,15 @@ describe.skipIf(oracle.skip)(`宿主 seam 存在性契约（已安装宿主 ${or
     expect(delegateSrc).not.toMatch(/subagents\.list\(/)
   })
 
+  test('tierEffort 宿主契约：AgentOptions.reasoningEffort 可选且独立于 provider/model；in-process provider 声明 agentOptions 能力并合并到父选项之上', () => {
+    const rt = readFileSync(join(seams, 'dsh-agent', 'lib', 'types', 'runtime-types.d.ts'), 'utf8')
+    const block = rt.slice(rt.indexOf('export interface AgentOptions'), rt.indexOf('}', rt.indexOf('export interface AgentOptions')))
+    expect(block).toMatch(/reasoningEffort\?: ReasoningEffortId \| undefined;/) // 可选：omd 只传 { reasoningEffort } 合法
+    const spawn = readFileSync(join(seams, 'dsh-subagent-spawn-in-process', 'lib', 'index.js'), 'utf8')
+    expect(spawn).toContain('agentOptions: true') // 能力声明：omd_delegate 走 agentOptions 下发模型/档位
+    expect(spawn).toMatch(/merged over the parent/) // 合并语义：只配档位不配模型时 provider/model 继承父会话
+  })
+
   test('宿主实况绊线：dsh 0.2.2-rc.5 未随宿主分发 dsh-lsp / dsh-lsp-stdio（分发后本测试变红 → 更新降级文案与 README）', () => {
     expect(existsSync(join(seams, 'dsh-lsp'))).toBe(false)
     expect(existsSync(join(seams, 'dsh-lsp-stdio'))).toBe(false)

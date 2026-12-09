@@ -50,7 +50,7 @@ async function setupTool(fakeOpts = {}) {
   let captured
   const ctx = { tools: { register(def) { captured = def } }, logger: { info() {}, warn() {} } }
   await registerDelegateTool(ctx, def => def, {
-    config: Config.parse({}),
+    config: Config.parse(fakeOpts.configRaw ?? {}),
     roles: fakeOpts.roles ?? [{ name: 'omd-agent-explore', tier: 'low' }],
     subagents: fakes.subagents,
     llm: fakes.llm,
@@ -89,6 +89,18 @@ test('A1：spec 扁平精确形状（provider/label/prompt/parent 同一引用/a
   expect(spec.signal).toBeInstanceOf(AbortSignal)
   expect(spec, '0.9.0 的 request:{} 嵌套是对 extends Omit 的误读，宿主读 spec.parent.id 会炸').not.toHaveProperty('request')
   expect(Object.keys(spec).sort()).toEqual(['agentOptions', 'delivery', 'label', 'maxDepth', 'parent', 'prompt', 'provider', 'signal'])
+})
+
+test('tierEffort × 扁平 spec：只配档位 → spec.agentOptions = { reasoningEffort }（provider/model 继承父会话）；未配置 → 无 agentOptions 键', async () => {
+  const args = { description: '探针', prompt: '只输出 OK-DELEGATE', role: 'omd-agent-explore' }
+  const off = await setupTool({ roles: [{ name: 'omd-agent-explore', tier: 'low' }] })
+  await off.def.execute(args, { agent: off.parent })
+  expect(off.calls.activation[0]).not.toHaveProperty('agentOptions')
+  const on = await setupTool({ roles: [{ name: 'omd-agent-explore', tier: 'low' }], configRaw: { tierEffort: { low: 'low' } } })
+  const out = await on.def.execute(args, { agent: on.parent })
+  expect(on.calls.activation[0].agentOptions).toEqual({ reasoningEffort: 'low' })
+  expect(on.calls.activation[0]).not.toHaveProperty('effort') // effort 走 agentOptions，不是 spec 顶层
+  expect(out.effort).toBe('low')
 })
 
 test('A2：activation.result reject → 执行失败前缀 + dispose 恰一次', async () => {

@@ -11,9 +11,10 @@
 // omd_delegate 调用、子代理文本、[routing] dispatch= 路由日志 → 父存档每行过宿主 v4 行准入 → 杀指定 PID 树 →
 // 先 rmdir junction 再删目录（scripts/lib/throwaway-profile.mjs）。启动/RPC 契约见 verify-cancel-e2e.mjs 头注。
 //
-// 用法：node scripts/verify-delegate-e2e.mjs [--profile web] [--test-profile webtest3] [--keep] [--ready-timeout-ms 300000]
+// 用法：node scripts/verify-delegate-e2e.mjs [--profile web] [--test-profile webtest3] [--keep] [--effort <reasoningEffort id>] [--ready-timeout-ms 300000]
+//   --effort：在一次性 profile 的 patch 副本里给 omd 配 tierEffort.low=<id>（web profile 不碰），验证只配档位的派发被真 provider 接受
 // 退出码：0 全部 PASS；1 有 FAIL；2 启动致命（已清理）。日志 ~/.dsh/cache/omd-delegate-e2e-<时间戳>.{out,err}.log。
-import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync, statSync, mkdtempSync, openSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync, statSync, mkdtempSync, openSync, appendFileSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import zlib from 'node:zlib';
@@ -26,6 +27,7 @@ const HOME = process.env.USERPROFILE || process.env.HOME;
 const SRC_PROFILE = flag('profile', 'web');
 const TEST_PROFILE = flag('test-profile', 'webtest3');
 const KEEP = argv.includes('--keep');
+const EFFORT = flag('effort', ''); // --effort <id>：一次性 profile 里给 omd 配 tierEffort.low=<id>，验证只配档位的派发
 const READY_TIMEOUT_MS = Number(flag('ready-timeout-ms', '300000'));
 const WEB = join(HOME, '.dsh', 'profiles', SRC_PROFILE);
 const TEST = join(HOME, '.dsh', 'profiles', TEST_PROFILE);
@@ -57,6 +59,11 @@ if (!existsSync(WEB)) die('源 profile 不存在：' + WEB);
 cleanupThrowaway({ sourceDir: WEB, testDir: TEST, workDir: null }) // 清残留（junction 先删链接）
 mkdirSync(TEST, { recursive: true });
 for (const f of ['cordis.patch.yml', 'cordis.yml', 'pnpm-workspace.yaml', 'compatibility.json']) if (existsSync(join(WEB, f))) writeFileSync(join(TEST, f), readFileSync(join(WEB, f)));
+if (EFFORT) { // 只改一次性 profile 的 patch 副本（web profile 不碰）：id-targeted 覆盖 omd Config
+  if (!/^[A-Za-z0-9_-]{1,32}$/.test(EFFORT)) die('--effort 只接受 [A-Za-z0-9_-]{1,32}：' + JSON.stringify(EFFORT));
+  // 条目 id 以 omd 自己的 bundle patch 为准（cordis.patch.yml：id: oh-my-dsh）——用包名当 id 会被宿主静默跳过（patch: entry not found）
+  appendFileSync(join(TEST, 'cordis.patch.yml'), '\n- id: oh-my-dsh\n  name: \'@sakura12/oh-my-deepseekharness\'\n  config:\n    tierEffort:\n      low: ' + EFFORT + '\n', 'utf8');
+}
 const pkg = JSON.parse(readFileSync(join(WEB, 'package.json'), 'utf8'));
 const omdSpec = (pkg.dependencies || {})['@sakura12/oh-my-deepseekharness'];
 check('源 profile ' + SRC_PROFILE + ' 以 link: 装着 omd（跑的是工作树代码）', typeof omdSpec === 'string' && /^link:/i.test(omdSpec), String(omdSpec));
@@ -131,8 +138,10 @@ for (const until = Date.now() + READY_TIMEOUT_MS; Date.now() < until;) {
 const bad = BAD.test(page);
 check('omd_delegate 在真宿主上派发成功（无 TypeError / UNAUTHORIZED / 无兼容 API / 执行失败）', !bad, bad ? (page.match(/.{0,80}(Cannot read properties|子代理启动失败|exact live parent|无兼容派发 API|子代理执行失败|子代理异常结束).{0,120}/)?.[0] ?? '') : '');
 check('会话日志含 omd_delegate 工具调用', /omd_delegate/.test(page));
-check('子代理返回 DELEGATE-OK', /DELEGATE-OK/.test(page));
+// 必须是工具结果里的 text（提示词本身含字面量 DELEGATE-OK，裸子串匹配会把失败轮误判为通过）
+check('子代理返回 DELEGATE-OK（取自 omd_delegate 工具结果的 text，不是提示词回显）', page.includes(String.raw`\"ok\": true`) && page.includes(String.raw`\"text\": \"DELEGATE-OK\"`));
 check('路由日志行 [routing] dispatch= 回传（tier 钳制/fallback 审计同源）', /\[routing\] dispatch=/.test(page));
+if (EFFORT) check('tierEffort 生效：路由日志行带 effort=' + EFFORT + '（只配档位经 agentOptions.reasoningEffort 下发，真 in-process provider 接受）', page.includes('effort=' + EFFORT));
 check('子代理目录事件出现（subagent/catalog：宿主 dsh-subagent 真的建了子会话）', /subagent\/catalog/.test(page));
 console.log('INFO  子代理事件: ' + ((page.match(/"type":"subagent\/[a-z-]+"/g) || []).slice(0, 6).join(' ')));
 

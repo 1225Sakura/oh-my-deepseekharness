@@ -47,6 +47,7 @@ Config 写在 **profile 目录的 `cordis.patch.yml`**（Windows 如 `C:\Users\<
 | `tiers.low` | `inherit` | 低档角色模型标识；`inherit` = 继承主会话模型路由 |
 | `tiers.medium` | `inherit` | 中档，同上 |
 | `tiers.high` | `inherit` | 高档，同上 |
+| `tierEffort` | `{}` | 档位→推理档位映射，如 `{ "low": "low", "high": "xhigh" }`（宿主 reasoningEffort id，以 provider 的模型档位表为准）；省略的档位继承主会话档位。`omd_delegate` 按最终档位经 `agentOptions.reasoningEffort` 下发；显式 model 派发不套用 |
 | `roleOverrides` | `{}` | 角色级覆盖（优先于 tiers），如 `{ "omd-agent-code-reviewer": "provider/model" }` |
 | `tools.trace` | `false` | `omd_trace_begin/event/summary/list` 开关（默认关，省每请求 schema 预算；trace 技能未开启时改走 notepad/文档） |
 | `tools.events` | `false` | `omd_events_read` 开关（默认关；关闭时直接读 `.omd/state/events.jsonl`） |
@@ -65,6 +66,16 @@ Config 写在 **profile 目录的 `cordis.patch.yml`**（Windows 如 `C:\Users\<
 | `deepInterview.ambiguityThreshold` | `0.2` | deep-interview 歧义度门禁 |
 | `deepInterview.maxRounds` | `20` | deep-interview 硬上限轮数 |
 | `deepInterview.softWarningRounds` | `10` | deep-interview 软提醒轮数 |
+
+**在 profile patch 里覆盖 omd Config**：条目 `id` 是 **`oh-my-dsh`**（omd 自身 bundle patch 的 insert id），不是包名——写包名会被宿主静默跳过（启动告警 `patch: entry … not found`）：
+
+```yaml
+- id: oh-my-dsh
+  name: '@sakura12/oh-my-deepseekharness'
+  config:
+    tierEffort:
+      low: high   # 以 provider 的模型档位表为准（非法 id 子代理首请求前即报 UNSUPPORTED_REASONING_EFFORT）
+```
 
 **队员走备用 provider**（上游 OMC「team workers on an alternative provider」的等价配方）：把执行类角色整体切到更便宜的模型或另一家 provider——`"tiers": { "low": "other-provider/cheap-model" }`；只给评审员切——`"roleOverrides": { "omd-agent-code-reviewer": "provider/model" }`。`omd_delegate` 的显式 `model`/`provider` 参数优先于两者，主会话路由不受影响。
 

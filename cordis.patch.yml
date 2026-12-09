@@ -5,7 +5,9 @@
 # tool families in-process (38 omd_* tools register via ctx.tools.register — no child process).
 #
 # Install: `dsh plugin --profile <name> add @sakura12/oh-my-deepseekharness` (npm or a local path).
-# Requires dsh >=0.2.0-rc.1 <0.3.0 (0.9.0 dropped the 0.1.x lines).
+# Requires dsh >=0.2.2-rc.1 <0.3.0-0 (0.9.0 dropped the 0.1.x lines; 0.9.1 raised the floor to the 0.2.2 line
+# and admitted 0.2.3 only after scripts/preflight-host.mjs passed on 0.2.3-alpha.4).
+# Profile-level Config overrides target this entry by id (oh-my-dsh), not by package name.
 - insert:
     - id: oh-my-dsh
       name: '@sakura12/oh-my-deepseekharness'

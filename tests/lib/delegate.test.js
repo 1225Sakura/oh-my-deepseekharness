@@ -376,3 +376,28 @@ test('角色卡无 content 时回退角色名头且不引用 skill 工具（路�
   expect(wire).not.toContain('先经 skill 工具')
   expect(wire).not.toContain('<role_card>')
 })
+test('tierEffort：档位→推理档位经 agentOptions.reasoningEffort 下发（只配档位不配模型也可）；日志行/返回值/路由事件带 effort；显式 model 不套用', async () => {
+  const { def, calls, parent, events } = await setupTool({ config: Config.parse({ tierEffort: { low: 'low', high: ' xhigh ' } }) })
+  const out = await def.execute({ description: 'd', prompt: 'p', role: 'omd-agent-explore' }, { agent: parent })
+  expect(calls.start[0].request.agentOptions).toEqual({ reasoningEffort: 'low' }) // 不配模型：in-process provider 合并到父选项之上
+  expect(out.effort).toBe('low')
+  expect(out.logLine).toMatch(/final=low.* effort=low$/)
+  expect(events.find(e => e.kind === 'route').decision.effort).toBe('low')
+  // 不带 tier 的请求落会话默认档 medium（planner 表上限 high 不钳）→ medium 未配档位 → 不下发；显式 tier=high 才落 high 档位
+  await def.execute({ description: 'd', prompt: 'p', role: 'omd-agent-planner' }, { agent: parent })
+  expect(calls.start[1].request.agentOptions).toBeUndefined()
+  await def.execute({ description: 'd', prompt: 'p', role: 'omd-agent-planner', tier: 'high' }, { agent: parent })
+  expect(calls.start[2].request.agentOptions).toEqual({ reasoningEffort: 'xhigh' }) // 去空白
+  await def.execute({ description: 'd', prompt: 'p', model: 'glm-5.3-flash' }, { agent: parent })
+  expect(calls.start[3].request.agentOptions.reasoningEffort).toBeUndefined() // 显式 model：无档位，不套用
+  expect(calls.preflight.some(c => c.reasoningEffort !== undefined)).toBe(false) // 档位不进模型校验
+})
+
+test('tierEffort 与模型路由叠加：低档映射模型 + 档位 → agentOptions 同时带 provider/model/reasoningEffort；未配置则不挂 agentOptions', async () => {
+  const t2 = await setupTool({ config: Config.parse({ tiers: { low: 'glm/glm-5.3-flash' }, tierEffort: { low: 'medium' } }) })
+  await t2.def.execute({ description: 'd', prompt: 'p', role: 'omd-agent-explore' }, { agent: t2.parent })
+  expect(t2.calls.start[0].request.agentOptions).toEqual({ provider: 'glm', model: 'glm-5.3-flash', reasoningEffort: 'medium' })
+  const t3 = await setupTool()
+  await t3.def.execute({ description: 'd', prompt: 'p', role: 'omd-agent-explore' }, { agent: t3.parent })
+  expect(t3.calls.start[0].request.agentOptions).toBeUndefined()
+})

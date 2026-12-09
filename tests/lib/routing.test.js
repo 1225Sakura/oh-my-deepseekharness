@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { loadAssets } from '../../lib/skills.js'
+import { resolveEffort } from '../../lib/routing.js'
 import {
   TIER_ORDER, SIGNAL_FEATURES, TIER_BANDS,
   suggestTier, clampTier, buildRoutingTable, routeOnce, recordFallback,
@@ -230,4 +231,12 @@ test('C2 反向键存续：mirror CAS 以 recordFallback 后的 updatedAt 续写
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+test('tierEffort resolveEffort：档位映射去空白；未配置/空串/无档位 → undefined（继承主会话推理档位）', () => {
+  expect(resolveEffort({ tierEffort: { low: ' low ', high: 'xhigh' } }, 'low')).toBe('low')
+  expect(resolveEffort({ tierEffort: { low: 'low' } }, 'high')).toBeUndefined()
+  expect(resolveEffort({ tierEffort: { low: '   ' } }, 'low')).toBeUndefined()
+  expect(resolveEffort({}, 'low')).toBeUndefined()
+  expect(resolveEffort({ tierEffort: { low: 'low' } }, null)).toBeUndefined()
+  expect(resolveEffort(undefined, 'low')).toBeUndefined()
 })

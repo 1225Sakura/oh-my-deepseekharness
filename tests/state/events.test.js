@@ -2,7 +2,7 @@
 // W1-1（生态补全 P0 证明面）：events_read MCP 只读工具——lib/events.js readEvents/aggregateEvents 接线。
 // 写面用 recordRouteEvent 真实落盘（与生产同路径），不 mock 文件形状。
 import { test, expect } from 'vitest'
-import { mkdtemp, rm, appendFile, mkdir } from 'node:fs/promises'
+import { mkdtemp, rm, appendFile, mkdir, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { makeEventsTools, registerEventsTools } from '../../lib/state/tools/events.mjs'
@@ -76,4 +76,14 @@ test('注册：events_read 经 registerEventsTools 暴露（描述含只读/过�
   expect(reg.def.description).toContain('只读')
   expect(reg.def.description).toContain('tail')
   expect(reg.def.description).toContain('kind')
+})
+test('tierEffort 审计：路由事件带 effort 键（仅在下发时挂键；未下发不挂）', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'omd-events-effort-'))
+  try {
+    await recordRouteEvent({ cwd: dir, kind: 'route', decision: { dispatchId: 'e-1', role: 'r', tier: 'low', effort: 'low' } })
+    await recordRouteEvent({ cwd: dir, kind: 'route', decision: { dispatchId: 'e-2', role: 'r', tier: 'low' } })
+    const lines = (await readFile(eventsPath(dir), 'utf8')).split('\n').filter(Boolean).map(l => JSON.parse(l))
+    expect(lines[0].effort).toBe('low')
+    expect(lines[1]).not.toHaveProperty('effort')
+  } finally { await rm(dir, { recursive: true, force: true }) }
 })

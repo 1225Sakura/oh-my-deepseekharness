@@ -129,6 +129,25 @@ test('N2 全程计数（上游 #5185）：?session= 合法 → countsOf(sessionI
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
 
+test('tierEffort：hudSnapshot 携 Config.tierEffort → detail.effort.map；events 尾部带 effort 的最近一条 → detail.effort.last；两者皆无 → 不注入；顶层键集不变', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
+  try {
+    const cfg = { hudPreset: 'full', tierEffort: { low: 'low', high: 'xhigh' } }
+    const s1 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, config: cfg })
+    expect(s1.detail.effort).toEqual({ map: { low: 'low', high: 'xhigh' }, last: null })
+    expect(s1.card).not.toContain('tierEffort') // 卡面 8 行预算：档位只进 detail（面板 full 预设渲染）
+    expect(Object.keys(s1).sort()).toEqual(['at', 'card', 'cwd', 'detail', 'lastActivity', 'modeCatalog', 'ok', 'preset', 'summary', 'toolCalls'])
+    const { recordRouteEvent } = await import('../../lib/events.js')
+    await recordRouteEvent({ cwd, kind: 'route', decision: { dispatchId: 'd-1', role: 'r', tier: 'low', effort: 'low' } })
+    const s2 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, config: cfg })
+    expect(s2.detail.effort.last).toMatchObject({ effort: 'low', tier: 'low' })
+    const s3 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, config: { hudPreset: 'focused' } })
+    expect(s3.detail.effort.last).toMatchObject({ effort: 'low' }) // 未配置映射也能看到最近下发
+    const other = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
+    try { expect((await hudSnapshot({ cwd: other, stateDir: '.omd', stateTable: MOCK_TABLE, config: { hudPreset: 'focused' } })).detail.effort).toBeUndefined() } finally { await rm(other, { recursive: true, force: true }) }
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
 test('0.9.0 干预面：hudSnapshot 携 interventions → detail.interventions + 卡面行；handler 经 interventionsOf(cwd) 取数，抛错按空处理', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
   try {
