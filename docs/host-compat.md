@@ -124,6 +124,7 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 | `npm test` | 全量（含 `tests/compat/` 宿主 oracle） | 无 |
 | `node scripts/verify-host-turn.mjs` | 真实轮次 + 新存档准入（headless） | 新建并清理一次性 profile；`~/.dsh/sessions` 新增一个会话存档（只读校验，不删） |
 | `node scripts/verify-cancel-e2e.mjs` | `/omd-cancel` 对真宿主 goals 服务的直接暂停路径（见下） | 新建并清理一次性 **web** 实例（`--port 0`，不碰 3080）；新增一个会话存档；消耗数轮模型 |
+| `node scripts/verify-delegate-e2e.mjs` | `omd_delegate` 真派发：扁平 `startActivation` spec → 宿主 dsh-subagent 真起子代理并返回（2026-12-03 抓出 0.9.0 起 `omd_delegate` 完全不可用的那类检查） | 同上（默认 `--test-profile webtest3`）；消耗数轮模型 |
 | `node ~/.dsh/cache/scan-all-archives.mjs` | 全量存档扫描（只读） | 无 |
 | `pwsh scripts/install-local.ps1` | 打包装进 profile（**改服务端 JS 需重启 `dsh web`**——`patchReload: live` 只覆盖 cordis patch 层，不热重载 `lib/*.js`） | 覆盖 profile 内插件目录 |
 
@@ -139,6 +140,8 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 6. 收尾：精确 `taskkill /PID <一次性实例> /T /F`，先 `rmdir` junction 再删目录。
 
 2026-12-02 对 0.2.2-rc.5 实测：`Status: active | armed` → `已暂停` → `Status: paused | disarmed`，追问轮执行 `state_clear` 且未调 `update_goal`，`storages/oh_my_dsh.json` 不含该会话键。非 active 分支（`paused（无需暂停）`）也被真服务验到。
+
+`scripts/verify-delegate-e2e.mjs` 用同一套脚手架验证 `omd_delegate`：提示模型直接调用该工具（不经 `run_code`），校验无 `Cannot read properties of undefined` / `UNAUTHORIZED`、子代理返回 `DELEGATE-OK`、`[routing] dispatch=` 回传、`subagent/catalog` 事件出现。`run_code`（PTC）派发路径同样可用（2026-12-09 实测：tier low、命名 `smoke-2`、`DELEGATE-OK`）——`exec.agent` 经 PTC 仍是 exact live agent，不构成宿主约束。三个脚本共用 `scripts/lib/throwaway-profile.mjs` 的一次性 profile 纪律（守卫先于一切文件系统改动、拒绝同名/同目录/穿越名/祖先目录，清理先删链接）。
 
 ## 8. 仍然遗留的兼容性债务
 

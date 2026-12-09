@@ -214,7 +214,7 @@ npm run test:watch
 
 `lib/client.js`（HUD client half）是**手工维护的懒加载 CJS bundle**（无构建步骤），格式经 `tests/lib/client-bundle.test.js` 沙箱断言；dsh web 宿主需重启以装载/更新 client 插件。
 
-devDependencies 钉死在实装宿主版本（当前 `0.2.2-rc.5`），`npm install` 需 `--legacy-peer-deps`（dsh 包间 peer 精确互钉，npm 严格解析无法去重）。宿主兼容性（适配版本 / seam 清单 / 退役清单 / 升级检查清单）见 `docs/host-compat.md`；对已安装宿主跑一次真实轮次的验证入口：`node scripts/verify-host-turn.mjs`（headless 启动验证）与 `node scripts/verify-cancel-e2e.mjs`（`/omd-cancel` 对真宿主 goals 服务；起一次性 web 实例 `--port 0`，不碰在跑的 3080）——两者都建一次性 profile，收尾自动先删 junction 再删目录。
+devDependencies 钉死在实装宿主版本（当前 `0.2.2-rc.5`），`npm install` 需 `--legacy-peer-deps`（dsh 包间 peer 精确互钉，npm 严格解析无法去重）。宿主兼容性（适配版本 / seam 清单 / 退役清单 / 升级检查清单）见 `docs/host-compat.md`；对已安装宿主跑一次真实轮次的验证入口：`node scripts/verify-host-turn.mjs`（headless 启动验证）、`node scripts/verify-cancel-e2e.mjs`（`/omd-cancel` 对真宿主 goals 服务）与 `node scripts/verify-delegate-e2e.mjs`（`omd_delegate` 真派发）——后两者起一次性 web 实例 `--port 0`（不碰在跑的 3080）；三者都建一次性 profile，收尾自动先删 junction 再删目录（共用 `scripts/lib/throwaway-profile.mjs` 的守卫与清理）。
 
 上游快照约定：`reference/`（gitignored 本机快照）升级 OMC/OMX 版本后，必须同轮更新 `docs/upstream-form-*.md` 形态卡与 `docs/feature-parity-audit.md`，并跑 `npm test -- upstream-forms` 守门（两层门：仓内一致性恒跑；reference 缺席环境漂移层 skip 属预期）。
 

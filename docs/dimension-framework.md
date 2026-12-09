@@ -275,7 +275,7 @@
 
 ## §6 映射表（= 脚本 MAP 键集，逐字一致；L1e 互断对照面）
 
-> 本表行集与 `scripts/audit-dimension-closure.mjs` 的 MAP 键集**逐字一致**（共 142 键）；脚本为机器权威，本表为人读面。改动协议见 §5-6。
+> 本表行集与 `scripts/audit-dimension-closure.mjs` 的 MAP 键集**逐字一致**（共 143 键）；脚本为机器权威，本表为人读面。改动协议见 §5-6。
 
 | 映射键（前缀规则；以 `/` 结尾者为目录级前缀） | 维度 |
 |---|---|
@@ -375,6 +375,7 @@
 | `omd:scripts/install-local.ps1` | D16 |
 | `omd:scripts/verify-host-turn.mjs` | D16 |
 | `omd:scripts/verify-cancel-e2e.mjs` | D16 |
+| `omd:scripts/verify-delegate-e2e.mjs` | D16 |
 | `omd:scripts/lib/throwaway-profile.mjs` | D16 |
 | `omd:bin/graph-runner.mjs` | D14 |
 | `ref:oh-my-claudecode/.claude-plugin` | D8 |
