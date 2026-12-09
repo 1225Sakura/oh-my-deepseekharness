@@ -116,6 +116,42 @@ test('同 key 重入被拒绝（临界区内再取同一把锁会排到自己身
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
 
+test('错开到达的并发同胞不是重入：20 个写者各隔 3ms 到达（临界区进行中就有后来者）→ 全部 resolved、互斥仍成立（独立评审 2026-12-09 HIGH 回归的复现）', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'omd-lock-'))
+  try {
+    const lock = join(dir, 'siblings.lock')
+    let inside = 0, maxInside = 0, done = 0
+    const outcomes = await Promise.all(Array.from({ length: 20 }, (_, i) => new Promise(resolve =>
+      setTimeout(() => withCrossProcessFileLock(lock, async () => {
+        inside++; maxInside = Math.max(maxInside, inside)
+        await new Promise(r => setTimeout(r, 2))
+        done++; inside--
+      }).then(() => resolve('ok'), e => resolve('rejected:' + e.message)), i * 3))))
+    const rejected = outcomes.filter(o => o !== 'ok')
+    expect(rejected, '同胞写者不得被当成重入').toEqual([])
+    expect(done).toBe(20)
+    expect(maxInside).toBe(1)
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
+test('fn 派生任务的边界：持有者仍活跃时取同一把锁 → 显式拒绝（分不清会被 await 的嵌套与游离任务）；释放后持旧 token 的调用照常排队', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'omd-lock-'))
+  try {
+    const lock = join(dir, 'detached.lock')
+    let release
+    const gate = new Promise(r => { release = r })
+    let early = null
+    let detached = null
+    await withCrossProcessFileLock(lock, async () => {
+      early = withCrossProcessFileLock(lock, async () => 'x').then(v => v, e => 'rejected:' + e.message) // 活跃期内
+      detached = (async () => { await gate; return withCrossProcessFileLock(lock, async () => 'late').then(v => v, e => 'rejected:' + e.message) })() // 在 fn 内创建 → 继承旧 token
+      await new Promise(r => setTimeout(r, 2))
+    })
+    expect(await early).toMatch(/同 key 重入/)
+    release() // 持有者已释放：旧 token 不再是当前持有者 → 排队、不误拒
+    expect(await detached).toBe('late')
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
 test('runStatePath：非法 cwd 拒绝（assertSafeCwd 收口）', () => {
   expect(() => runStatePath('relative/path')).toThrow(/unsafe cwd/)
   expect(() => runStatePath('C:/ok/dir')).not.toThrow()

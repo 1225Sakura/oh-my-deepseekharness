@@ -64,7 +64,7 @@ if (EFFORT) { // 只改一次性 profile 的 patch 副本（web profile 不碰�
   // 宿主 applyPatches 对同 id 条目的 config 是**整键替换**（target[key] = value，无深合并）：源 profile 若已配置 omd，
   // 这里追加的第二条会在一次性 profile 里取代那整份 config（language/tiers/defend…）——只影响验证保真度，如实告警。
   const OMD_ENTRY = /^-\s*id:\s*["']?oh-my-dsh["']?\s*$/m
-  if (OMD_ENTRY.test(readFileSync(join(TEST, 'cordis.patch.yml'), 'utf8')))
+  if (existsSync(join(TEST, 'cordis.patch.yml')) && OMD_ENTRY.test(readFileSync(join(TEST, 'cordis.patch.yml'), 'utf8'))) // 源 profile 没有该文件时下方 appendFileSync 会新建
     console.log('WARNING  源 profile 的 patch 已有 oh-my-dsh 条目：宿主对同 id 的 config 整键替换，本次一次性 profile 里 omd 其余 Config 会被这一条 tierEffort 取代（验证保真度受影响）');
   appendFileSync(join(TEST, 'cordis.patch.yml'), '\n- id: oh-my-dsh\n  name: \'@sakura12/oh-my-deepseekharness\'\n  config:\n    tierEffort:\n      low: ' + EFFORT + '\n', 'utf8');
 }

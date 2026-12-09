@@ -110,7 +110,9 @@ if (E2E) {
       const fails = r.out.split('\n').filter(l => /^FAIL/.test(l));
       e2eRed += fails.length;
       for (const l of fails) red.push(s + ': ' + l);
-      if (r.code === 2) break; // 致命（脚本已自行清理）
+      // 致命（2）或被中断（Ctrl+C：子脚本处理器 130；Windows 控制台退出码 0xC000013A = 3221226058）即停——
+      // spawnSync 跑在私有 loop 上，父进程的信号处理器要到同步模块体结束才运行，不 break 会接着起下一个脚本
+      if (r.code === 2 || r.code === 130 || r.code === 3221226058) { if (r.code !== 2) console.log('== 子脚本被中断（exit ' + r.code + '）：停止后续脚本'); break }
     }
   } finally {
     restoreEngines()

@@ -13,3 +13,6 @@ node_modules/
 *.tgz
 # dsh-vision-router 工具产物（截图/crop 运行目录）
 .dsh-vision-router/
+
+# tests/lib/memory.test.js 的临时坏模块夹具（每轮唯一名；崩溃残留也不进暂存区）
+lib/memory.broken*.js

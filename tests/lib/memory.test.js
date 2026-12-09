@@ -3,13 +3,16 @@ import { test, expect, beforeAll, afterAll } from 'vitest'
 import { writeFileSync, unlinkSync, existsSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { registerMemoryTools, projectKey, memoryRecordSchema } from '../../lib/memory.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const repoRoot = join(__dirname, '..', '..')
 // lib/memory.broken.js：仅在 S2 host-defineTool 复现测试期间存在；
 // 测试结束后由 afterAll 删除——不留垃圾文件进 git 暂存区。
-const brokenPath = join(repoRoot, 'lib', 'memory.broken.js')
+// 文件名带每轮唯一后缀：固定路径下三套 vitest 并发时会互相删掉对方尚未 import 的夹具（2026-12-09 压测实测 ENOENT）。
+// 仍放在 lib/ 下——坏模块的相对 import 需要解析到同目录的真模块。
+const brokenPath = join(repoRoot, 'lib', `memory.broken.${process.pid}.${randomUUID().slice(0, 8)}.js`)
 
 // mock 对齐宿主真实 API（§7-7 核验）：ctx.storage.domain.open(spec) → Domain，
 // domain.table(name) → { get(key) 同步, put(key,value), delete(key) }。
