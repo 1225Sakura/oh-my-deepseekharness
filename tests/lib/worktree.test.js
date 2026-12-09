@@ -1,10 +1,10 @@
 // tests/lib/worktree.test.js
 // 二期③：team 领队运行时退役后，本文件只钉 run-state 原语层语义（lib/worktree.js 余部）。
-import { test, expect } from 'vitest'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { test, expect, vi } from 'vitest'
+import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { runStatePath, monotonicIsoNow, withCrossProcessFileLock, withRunStateLock, casWriteRunState } from '../../lib/worktree.js'
+import { runStatePath, monotonicIsoNow, withCrossProcessFileLock, withRunStateLock, casWriteRunState, TRANSIENT_LOCK_ERRORS } from '../../lib/worktree.js'
 import { atomicWriteJson } from '../../lib/state/lib/atomic.mjs'
 
 async function fixtureRepo() {
@@ -67,6 +67,42 @@ test('withCrossProcessFileLock：stale 锁（mtime > 60s）被接管', async () 
     const r = await withCrossProcessFileLock(lock, async () => 'took-over')
     expect(r).toBe('took-over')
   } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
+test('瞬时锁错误码：EEXIST/EPERM/EACCES/EBUSY 都进重试（Windows delete-pending / 杀软独占实测 EPERM）；ENOENT/EISDIR 不在其中', () => {
+  for (const c of ['EEXIST', 'EPERM', 'EACCES', 'EBUSY']) expect(TRANSIENT_LOCK_ERRORS.has(c), c).toBe(true)
+  for (const c of ['ENOENT', 'EISDIR', 'ENOTDIR', 'EPERMX', undefined]) expect(TRANSIENT_LOCK_ERRORS.has(c), String(c)).toBe(false)
+})
+
+test('withCrossProcessFileLock：非瞬时错误（ENOTDIR：lockPath 落在普通文件之下）立即抛原文，不进重试不吞', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'omd-lock-'))
+  try {
+    const asFile = join(dir, 'not-a-dir')
+    await writeFile(asFile, 'x')
+    const t0 = Date.now()
+    // Windows 对「在普通文件上 mkdir」返回 EEXIST（POSIX 为 ENOTDIR）——两者都非瞬时码：立即抛原文
+    await expect(withCrossProcessFileLock(join(asFile, 'x.lock'), async () => 'never')).rejects.toThrow(/ENOTDIR|EEXIST/)
+    expect(Date.now() - t0).toBeLessThan(1000) // 未进入 200×25ms 重试
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
+test('进程内排队：50 个同进程并发临界区成对不交错、计数精确，且同进程写者之间零 EEXIST 争用（25ms 轮询定时器一次都不创建）', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'omd-lock-'))
+  const timers = vi.spyOn(globalThis, 'setTimeout')
+  try {
+    const lock = join(dir, 'q.lock')
+    let inside = 0, maxInside = 0, count = 0
+    await Promise.all(Array.from({ length: 50 }, () => withCrossProcessFileLock(lock, async () => {
+      inside++; maxInside = Math.max(maxInside, inside)
+      await new Promise(r => setTimeout(r, 2))
+      count++; inside--
+    })))
+    expect(maxInside).toBe(1)
+    expect(count).toBe(50)
+    // 结构性断言（与机器负载无关）：排队链让第 N+1 任在第 N 任 rm 锁文件之后才 open('wx')，永不见 EEXIST，
+    // 因而 withCrossProcessFileLock 内部 25ms 轮询 sleep 从不被调度（2ms 的是本测试自己的临界区 sleep）
+    expect(timers.mock.calls.filter(c => c[1] === 25).length, '同进程争用不应触发 25ms 轮询').toBe(0)
+  } finally { timers.mockRestore(); await rm(dir, { recursive: true, force: true }) }
 })
 
 test('runStatePath：非法 cwd 拒绝（assertSafeCwd 收口）', () => {
