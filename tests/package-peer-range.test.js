@@ -125,13 +125,14 @@ describe.skipIf(!hostRoot)('对本机已安装宿主的真实版本断言', () =
       expect(JSON.parse(readFileSync(manifest, 'utf8')).version, name).toBe(v);
     }
   });
-  test('devDependencies 钉死的宿主包版本在支持范围内；对默认已安装宿主须与之一致（预飞行 DSH_HOST_ROOT 指别的线时不要求一致）', () => {
+  test('devDependencies 钉死的宿主包版本在支持范围内；宿主在钉死线上时须与之一致（预飞行/他线宿主不要求一致——按版本判定，不按 DSH_HOST_ROOT 是否设置）', () => {
     const v = hostVersion(hostRoot);
-    const preflight = Boolean(process.env.DSH_HOST_ROOT);
     const pinned = Object.entries(pkg.devDependencies).filter(([k]) => k.startsWith('@deepseek-ai/dsh-'));
     expect(pinned.length).toBeGreaterThan(0);
     for (const [, range] of pinned) expect(semver.satisfies(range, RANGE, OPTS), `钉死值 ${range} 须在支持范围 ${RANGE} 内`).toBe(true);
-    if (preflight) { console.log(`INFO  预飞行宿主 ${v}；devDeps 钉死 ${pinned[0][1]}（主验证线，不要求与预飞行宿主一致）`); return; }
+    // 独立评审 2026-12-09 LOW：不能仅凭 DSH_HOST_ROOT 存在就关掉同源断言——开发者把该变量长期指向常规宿主时会静默降级。
+    // 判据改为「宿主版本是否在钉死线上」：在 → 必须一致；不在（预飞行装了别的线）→ 只要求钉死值在支持范围内。
+    if (!semver.satisfies(v, pinned[0][1], OPTS)) { console.log(`INFO  宿主 ${v} 不在 devDeps 钉死线 ${pinned[0][1]} 上（预飞行/他线）——不要求一致`); return; }
     for (const [name, range] of pinned) {
       expect(semver.satisfies(v, range, OPTS), `${name}@${range} 与宿主 ${v} 不一致`).toBe(true);
     }

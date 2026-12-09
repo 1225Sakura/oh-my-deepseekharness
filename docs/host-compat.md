@@ -73,7 +73,7 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 
 | 服务键 | 宿主包 | 硬/软 | omd 用途 |
 |---|---|---|---|
-| `tools` | `@deepseek-ai/dsh-tools` | 硬 | `ctx.tools.register(defineTool(...))` 38 个 `omd_*` 工具定义（无 `ctx.lsp` 缝的宿主上注册 37）；leaf-guard `tools.restrict` |
+| `tools` | `@deepseek-ai/dsh-tools` | 硬 | `ctx.tools.register(defineTool(...))` 38 个 `omd_*` 工具定义（默认注册 33 个——有 `ctx.lsp` 缝；无缝宿主 32：`omd_trace_*`×4 与 `omd_events_read` 默认关再 −1）；leaf-guard `tools.restrict` |
 | `skills` | `@deepseek-ai/dsh-skill` | 硬 | 48 个技能目录注册 |
 | `systemPrompt` | `@deepseek-ai/dsh-system-prompt` | 硬 | 协议 section(order 100) + 运行时 context(order 130) |
 | `commands` | `@deepseek-ai/dsh-commands` | 硬 | `/omd` `/omd-doctor` `/omd-cancel` |
@@ -115,7 +115,7 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 宿主 0.2.2-rc.5 **未随宿主分发** `@deepseek-ai/dsh-lsp`（seam）与 `dsh-lsp-stdio`（stdio 提供方）——宿主树没有这两个包，`ctx.lsp` 缝不存在。0.9.1 起的处置：
 
 - `registerStateTools` 按能力探测门控：缝缺席时 **不注册** `omd_lsp_query`（注册一个必然报错的工具只会污染 schema、诱导模型空耗一轮）；`skipped: ['omd_lsp_query']` 回传，`probeReport.codeIntel.detail` 如实说明原因（不再指引安装一个本宿主线不存在的包）。
-- 定义仍留在 `collectSpecs` 的 28 项清单（文档计数契约不变）：**内置 38 个工具，在无 `ctx.lsp` 缝的宿主上注册 37 个**。
+- 定义仍留在 `collectSpecs` 的 28 项清单（文档计数契约不变）：**内置 38 个工具定义；默认注册 33 个（有 `ctx.lsp` 缝）/ 32 个（无缝宿主——dsh 0.2.2-rc.5 实况：`omd_trace_*`×4 与 `omd_events_read` 默认关，`omd_lsp_query` 按能力探测门控）**。
 - 缝在场（宿主后续版本分发 dsh-lsp）时自动注册；`codeintel.mjs` 的 4 操作适配器（definition/references/implementation/hover）不变。
 - `host-seams.test.js` 有一条**实况绊线**：断言宿主树没有 `dsh-lsp`——宿主分发后它变红，提醒更新降级文案与 README。
 
@@ -132,7 +132,7 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
    宿主缺席的环境默认红；`OMD_HOST_ORACLE=skip` 可显式跳过，`DSH_HOST_ROOT` 可指定宿主目录。
 4. **`node scripts/verify-host-turn.mjs`**：建一次性 `webtest` profile（web 的 patch 层 + node_modules junction，web-app→headless），用 vault 的 `SAKURA_API_KEY` 跑一次真实轮次，校验：无 `format v4 message requires a producer-owned source kind`、新存档每行过宿主行准入、含 `plugin:oh-my-dsh:keyword-hook` 注入、未写模式状态、pending 条目全部可解释、web profile 的 node_modules 完好。**收尾先 `cmd /c rmdir` 删 junction 再删目录**（脚本已内置）。
 5. **`node ~/.dsh/cache/scan-all-archives.mjs`**：全量存档扫（v3 走真迁移、v4 走真准入），必须仍 **0 失败**。
-6. **重启 `dsh web`**：旧实例占 3080 时新实例会 EADDRINUSE 致命退出——先 `taskkill` 旧 PID。**失败启动会吃掉 profile node_modules 里的 junction**：启动失败后查 `Get-Item node_modules\@deepseek-ai\{cosmokit,schemastery}).LinkType`（应为 Junction → 宿主树）并重跑 `~/.dsh/cache/fix-profile-junctions-2026-11-02.ps1`（2026-12-02 起对齐 scoped 名；每次 pnpm 插件操作后同理）。从控制台直接启动时 stdout 不落文件——在会话里调 `omd_context_audit` 看当前请求的 `tools.omdCount`（无 `ctx.lsp` 缝宿主上 = 37）即可从进程内证明 omd 已激活且 `omd_lsp_query` 未被广告。
+6. **重启 `dsh web`**：旧实例占 3080 时新实例会 EADDRINUSE 致命退出——先 `taskkill` 旧 PID。**失败启动会吃掉 profile node_modules 里的 junction**：启动失败后查 `Get-Item node_modules\@deepseek-ai\{cosmokit,schemastery}).LinkType`（应为 Junction → 宿主树）并重跑 `~/.dsh/cache/fix-profile-junctions-2026-11-02.ps1`（2026-12-02 起对齐 scoped 名；每次 pnpm 插件操作后同理）。从控制台直接启动时 stdout 不落文件——在会话里调 `omd_context_audit` 看当前请求的 `tools.omdCount`（默认：无缝宿主上 = 32，有 `ctx.lsp` 缝 = 33；`tools.trace`/`tools.events` 开启时各 +4/+1）即可从进程内证明 omd 已激活且 `omd_lsp_query` 未被广告。
 7. **看启动 stdout**：`N entries did not activate` 的每条 pending 都要能解释（web 组合下不应有 web-only 以外的 pending）。
 8. **看首页 HTML** `globalThis["__DSH_BOOT__"].entries[]`：每个插件的 `inject` 列表（宿主会剔除已删 seam）——omd 的客户端条目 inject 三个 id 都在。
 9. **`dsh plugin --profile web list`**：omd 以 `link:D:/omd` 装在 web profile；`/omd-doctor` 验装（能力矩阵里 `codeIntel` 行应说明 `omd_lsp_query 未注册`）。

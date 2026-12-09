@@ -1,6 +1,6 @@
 # oh-my-dsh (omd)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 495 passed](https://img.shields.io/badge/tests-495%20passed-brightgreen)](./tests)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 497 passed](https://img.shields.io/badge/tests-497%20passed-brightgreen)](./tests)
 
 **DeepSeek Harness 的多智能体编排层** —— OMC / OMX 编排理念的 dsh 宿主适配实现。
 Multi-agent orchestration layer for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), adapted from:
@@ -71,19 +71,19 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 | 执行模式 | **3** 种：autopilot（goal 循环）/ ralph（PRD 迭代）/ team（五阶段流水线 + 宿主 subagent 面），模式互斥 + 触发守卫防误触发 |
 | 角色 | **33** 个委派角色卡（`omd-agent-*`：OMC 19 + OMX 移植 14——api-reviewer / style-reviewer / performance-reviewer / quality-reviewer / quality-strategist / build-fixer / dependency-expert / information-architect / vision / product-analyst / product-manager / ux-researcher / researcher / explore-harness），各带档位（low 5 / medium 17 / high 11）与职责资产；不进模型目录，`omd_delegate` 派发时内联全文 |
 | Skills | **48** 个（中英双语资产）**分层目录**：core 13（autopilot / ralph / team / ralplan / deep-interview / cancel / plan / execute / review / verify / tdd / map / omd-doctor）目录带全文描述；extension 35 只带压缩摘要（≤96 字符，省 30% 目录 token；扩展键在 `metadata.omd-*`，frontmatter 合规 Agent Skills 开放标准），命中后经 `skill` 工具加载全文；不确定用哪个先用 `map` |
-| 内置工具 | **38** 个 `omd_` 前缀进程内工具定义（`ctx.tools.register` 直注册，无子进程；**默认注册 32 个**——`omd_trace_*`×4 与 `omd_events_read` 默认关闭，Config `tools.trace` / `tools.events` 开启；在无 `ctx.lsp` 缝的宿主上再 −1，`omd_lsp_query` 按能力探测门控）：状态面 28（`omd_state_*`×5 / `omd_notepad_*`×6 / `omd_prd_*`×4 / `omd_handoff_*`×3 / `omd_events_*`×1 / `omd_trace_*`×4 / `omd_hud_*`×2 / `omd_ast_grep_*`×2 / `omd_lsp_query`×1）+ 插件直注 10（`omd_memory_*`×4 / `omd_delegate` / `omd_context_audit` / `omd_lookout` / `omd_interventions` / `omd_defend_report`+`omd_defend_scan`）；`cwd`/`sessionId` 由 `exec.agent` 会话锚自动派生（cwd 可显式覆盖用于多仓/worktree） |
+| 内置工具 | **38** 个 `omd_` 前缀进程内工具定义（`ctx.tools.register` 直注册，无子进程；**默认注册 33 个（有 `ctx.lsp` 缝）/ 32 个（无缝——dsh 0.2.2-rc.5 实况）**——`omd_trace_*`×4 与 `omd_events_read` 默认关闭（Config `tools.trace` / `tools.events` 开启），`omd_lsp_query` 按能力探测门控）：状态面 28（`omd_state_*`×5 / `omd_notepad_*`×6 / `omd_prd_*`×4 / `omd_handoff_*`×3 / `omd_events_*`×1 / `omd_trace_*`×4 / `omd_hud_*`×2 / `omd_ast_grep_*`×2 / `omd_lsp_query`×1）+ 插件直注 10（`omd_memory_*`×4 / `omd_delegate` / `omd_context_audit` / `omd_lookout` / `omd_interventions` / `omd_defend_report`+`omd_defend_scan`）；`cwd`/`sessionId` 由 `exec.agent` 会话锚自动派生（cwd 可显式覆盖用于多仓/worktree） |
 | 上下文审计 | `omd_context_audit`：审计每次请求携带的固定负载——工具 schema 字符（含 omd_* 归因与最重 Top8）、协议段/运行时 context、技能目录分层统计、粗估 token，给出可执行精简建议（借鉴 dsh-context-doctor） |
 | 飞行前扫描 | `omd_lookout`：autopilot/ralph 关键词命中时自动随激活块注入；也可手动调。扫 brief（破坏性命令/密钥/范围模糊）、workspace（脏树/无测试/.env/大文件/.omd 未 ignore）、模式状态（互斥冲突/stale）。**纯建议，绝不阻断**（借鉴 OMC lookout） |
 | 干预面 | `omd_interventions` + HUD：监听宿主 `tools/result`/`agent/error`/`subagent/start|end`/`agent/status`，自动检测 repeated-error（同错误 ≥3 次）/ tool-error-storm（60s ≥5 错）/ stale-teammate（队员超 `team.staleAfterMs` 无 end）；HUD 卡与 `hud.json` 的 `detail.interventions` 同步显示；上下文压力经宿主 tokenMeter（借鉴 OMC Intervention + dsh-budget） |
 | 安全门 | `omd_defend_report` / `omd_defend_scan`：三缝（`agent/pre-step` + `tools/pre-execute` + `tools/post-execute`）检测间接 prompt 注入（忽略指令/伪造 system/角色重置/外传凭证/隐瞒用户）、敏感路径（.env/私钥/.ssh/.aws/凭证）、密钥形态、破坏性命令。**默认 `monitor`**（全部记录，绝不改决策）；`enforce` 下 block 级→deny/block、ask 级→ask；规则分级可按 code/前缀覆盖（借鉴 dsh-defend） |
 | Team 纪律 | 五阶段流水线（team-plan→prd→exec→verify→fix(≤3)→终态）+ 交接文档契约（`omd_handoff_*` 五段固定格式）；协作/生命周期由宿主原生 subagent 面承载，大改动用宿主 `worktrees` 服务隔离 |
-| HUD | 三层承载：web GUI 右侧边栏 `omd-hud` 面板（client half，`lib/client.js`，自适应轮询五要素卡：活跃 5s，空转退避至 ≤30s）/ 数据路由 `GET /oh-my-dsh/hud.json`（loopback 私有面聚合 `.omd/state/events.jsonl` 派发事件总线为 `toolCalls`、干预信号为 `detail.interventions`）/ 工具面 `omd_hud_render` `omd_hud_summary`（CLI 会话同款摘要） |
+| HUD | 三层承载：web GUI 右侧边栏 `omd-hud` 面板（client half，`lib/client.js`，自适应轮询五要素卡：活跃 5s，空转退避至 ≤30s）/ 数据路由 `GET /oh-my-dsh/hud.json`（loopback 私有面聚合 `.omd/state/events.jsonl` 派发事件总线为 `toolCalls`、干预信号为 `detail.interventions`）/ 工具面 `omd_hud_render` `omd_hud_summary`（CLI 会话同款摘要）；2026-12-09 起私有 `detail` 面新增全程计数 `counts`（工具/子代理/技能——进程内累计，宿主重启归零；面板座带 `sessionId` 时经 `?session=` 按会话取）与 `effort`（`tierEffort` 映射 + 最近一次下发的推理档位） |
 | 代码智能 | `omd_ast_grep_search` / `omd_ast_grep_replace`（结构化语法检索/重写，$VAR/$$$VARS 元变量，dryRun 默认不落盘）；`omd_lsp_query`（宿主 `ctx.lsp` 缝薄适配器，单工具 4 操作：definition/references/implementation/hover；1-based 游标，locations 相对 workspace 根；**仅宿主提供 `ctx.lsp` 缝时注册**——dsh 0.2.2-rc.5 未分发 dsh-lsp，此时该工具不在 schema 里） |
 | Hook | c2 keyword-hook（`agent/pre-step` 原生拦截点，唯一 hook 电线；命中 autopilot/ralph 顺带飞行前扫描；注入消息 source 为 producer-owned kind `plugin:oh-my-dsh:keyword-hook`，过宿主 session format v4 两道准入门——扫描面只认人类 `kind:'user'` 且排除 omd 自产）+ 机械 leaf-guard（`agent/created` → leaf 作用域 `tools.restrict` 隐藏编排工具）+ 安全门三缝监听 |
 | 跨会话记忆 | `omd_memory_set/get/list/delete`（宿主 storage domain 承载）+ notepad 三区（priority 永久 / working 7 天 / MANUAL 永不清理）+ autopilot/ralph 收尾沉淀检查点 |
 | 路由 | c3 自适应路由（4 特征 + 表上限钳制 + fallback 审计）+ `omd_delegate` 硬路由工具（tier/model 经 spawn 路径强制生效；`tierEffort` 可按档位下发推理档位；可选 `name` 透传宿主 subagent 命名，回传 `name` 供 `send_message` 按名续谈） |
 
-功能点对齐全景（OMC/OMX 45 功能点：✅34 / ⚠️1 / ❌0 / 🚫10 含决定记录）见 `docs/feature-parity-audit.md`。
+功能点对齐全景（OMC/OMX 45 功能点：✅35 / ⚠️0 / ❌0 / 🚫10 含决定记录）见 `docs/feature-parity-audit.md`。
 
 ---
 
@@ -145,7 +145,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 
 1. **peer/engines 范围如实 + 预飞行纪律**：`engines.dsh` 与全部 `@deepseek-ai/dsh-*` peer 从 `>=0.2.0-rc.1` 改为 `>=0.2.2-rc.1 <0.3.0-0`——下限抬到真实可用线 0.2.2（team 协议/`omd_delegate({name})` 依赖 0.2.2 的 subagent-names）；0.2.3 线**先收窄挡住、预飞行全绿后再纳入**（`scripts/preflight-host.mjs`：临时目录装新宿主线 → oracle 65/65 + 三个真实轮次脚本全绿，omd 零产品代码改动；实测要点与逐条处置见 `docs/host-compat.md` §1.1）；`dsh-subagent` 进 peer 清单；`peerDependenciesMeta` 如实——硬 inject 的 6 包 `optional:false`，只有 `dsh-llm`/`dsh-storage-domain` 保持 optional。
 2. **omd 注入消息的 source kind 统一为宿主第三方约定**：`plugin:oh-my-dsh:keyword-hook`（关键词注入）与 `plugin:oh-my-dsh:command-followup`（斜杠命令追问），单一来源 `lib/sources.js`。斜杠命令追问不再伪造 `kind:'user'`（宿主把 `'user'` 视为人类授权——`create_goal`/`update_goal(pause|resume|edit)` 要求本轮有人类 `user/message`）。**历史存档里的 `oh-my-dsh:keyword-hook` 仍被识别**（只读、惰性）。`/omd-cancel` 的 goal 暂停改由命令层直接执行（宿主 `/goal pause` 同款路径），追问文案不再指示模型调 goal 写工具。
-3. **`omd_lsp_query` 按能力探测门控注册**：dsh 0.2.2-rc.5 未随宿主分发 `dsh-lsp`，`ctx.lsp` 缝不存在时该工具不注册（38 内置 → 注册 37），probe `codeIntel.detail` 如实说明。
+3. **`omd_lsp_query` 按能力探测门控注册**：dsh 0.2.2-rc.5 未随宿主分发 `dsh-lsp`，`ctx.lsp` 缝不存在时该工具不注册（38 定义 → 开关全开时注册 37；`tools.trace`/`tools.events` 默认关再 −5 → 32），probe `codeIntel.detail` 如实说明。
 4. **`omd_delegate` 派发形状修复**：宿主 `startActivation` 的 spec 是扁平对象（`SubagentActivationSpec extends Omit<SubagentStartRequest,…>`：`prompt/parent/agentOptions/maxDepth` 顶层）。0.9.0 把它们嵌进 `request:{}`——宿主首行读 `spec.parent.id` 直接 TypeError，`omd_delegate` 自 0.9.0 起在真宿主上不可用（单测 stub 曾同样写错而绿灯）。已修为扁平 spec，stub 复刻宿主首行检查，`tests/compat/host-seams.test.js` 对已安装宿主钉死契约。
 5. **低使用工具族默认关闭**：`omd_trace_*`×4 与 `omd_events_read` 不再默认注册（dogfooding 六个月 trace 零使用；每个工具定义都进每次请求的 schema——这 5 个占状态面 schema 的 1,222 字符 / 23%，实测）。定义清单仍是 38，Config `"tools": { "trace": true, "events": true }` 开启即回；`/omd-doctor` 的 `stateTools` 行如实列出被关的工具与开关，trace/refit 技能给出关闭时的替代面。
 6. **`tierEffort`——档位→推理档位**（上游 OMC v5.8.10「five-level effort for model-routing」的 omd 承载）：Config `{ "tierEffort": { "low": "low", "high": "xhigh" } }` 让 `omd_delegate` 按最终档位经 `agentOptions.reasoningEffort` 下发给子代理，只配档位不配模型也可（in-process provider 合并到父选项之上）；路由事件/日志行/返回值带 `effort`，HUD full 预设显示映射与最近下发。
@@ -214,7 +214,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 ## 开发 / Development
 
 ```bash
-npm test            # vitest 全量（55 files / 495 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
+npm test            # vitest 全量（55 files / 497 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
 npm run test:watch
 ```
 

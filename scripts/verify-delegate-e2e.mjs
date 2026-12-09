@@ -41,7 +41,6 @@ const ERR_LOG = join(HOME, '.dsh', 'cache', 'omd-delegate-e2e-' + stamp + '.err.
 const startedAt = Date.now();
 const V4_ERROR = 'format v4 message requires a producer-owned source kind';
 let failures = 0, child = null, work = null;
-const mask = s => String(s).replace(/token=[^\s"'&]+/g, 'token=***');
 function check(name, ok, detail) { if (ok) console.log('PASS  ' + name + (detail ? ' — ' + detail : '')); else { failures++; console.log('FAIL  ' + name + (detail ? ' — ' + detail : '')); } }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const cleanupArgs = () => ({ sourceDir: WEB, testDir: TEST, workDir: work, pid: child && child.exitCode === null ? child.pid : undefined }) // 已退出的 PID 不 taskkill（PID 复用窗口）
@@ -62,6 +61,11 @@ for (const f of ['cordis.patch.yml', 'cordis.yml', 'pnpm-workspace.yaml', 'compa
 if (EFFORT) { // 只改一次性 profile 的 patch 副本（web profile 不碰）：id-targeted 覆盖 omd Config
   if (!/^[A-Za-z0-9_-]{1,32}$/.test(EFFORT)) die('--effort 只接受 [A-Za-z0-9_-]{1,32}：' + JSON.stringify(EFFORT));
   // 条目 id 以 omd 自己的 bundle patch 为准（cordis.patch.yml：id: oh-my-dsh）——用包名当 id 会被宿主静默跳过（patch: entry not found）
+  // 宿主 applyPatches 对同 id 条目的 config 是**整键替换**（target[key] = value，无深合并）：源 profile 若已配置 omd，
+  // 这里追加的第二条会在一次性 profile 里取代那整份 config（language/tiers/defend…）——只影响验证保真度，如实告警。
+  const OMD_ENTRY = /^-\s*id:\s*["']?oh-my-dsh["']?\s*$/m
+  if (OMD_ENTRY.test(readFileSync(join(TEST, 'cordis.patch.yml'), 'utf8')))
+    console.log('WARNING  源 profile 的 patch 已有 oh-my-dsh 条目：宿主对同 id 的 config 整键替换，本次一次性 profile 里 omd 其余 Config 会被这一条 tierEffort 取代（验证保真度受影响）');
   appendFileSync(join(TEST, 'cordis.patch.yml'), '\n- id: oh-my-dsh\n  name: \'@sakura12/oh-my-deepseekharness\'\n  config:\n    tierEffort:\n      low: ' + EFFORT + '\n', 'utf8');
 }
 const pkg = JSON.parse(readFileSync(join(WEB, 'package.json'), 'utf8'));

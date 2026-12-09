@@ -13,7 +13,7 @@
 
 - 快照锚（`git describe --tags` 实证，2026-12-09 复核）：OMC = tag **v5.8.10**（HEAD `a1ae209c2`）；OMX = tag **v0.22.53**（HEAD `f00658bf`）。快照自 v5.7.0 / v0.21.9 升级，形态卡 `docs/upstream-form-omc.md` / `docs/upstream-form-omx.md` 同轮更新。
 - 上游权威数字复核（`node scripts/audit-upstream-forms.mjs`，与形态卡逐字段一致）：OMC skills **85**（v5.7.0→v5.8.10 **+37、零删除**；agents/commands 名册零增删）｜hooks **30 条注册**（15 matcher / 11 事件类型，v5.7.0 时为 14 matcher；hooks.json +189/−61 行）｜agents **19**｜commands **21**；OMX root skills **29**（0.21.9→0.22.53 零增删；844 个提交全在 Rust 运行时/桥接面）。
-- omd 侧实测（2026-12-09，master `56301f2`）：`assets/skills/` **49 目录**（双语）｜`assets/agents/` **66 文件**（33 角色×双语）｜工具 **38 定义**（状态面 28 + 直注 10；默认注册 32——`omd_trace_*`×4 与 `omd_events_read` 配置默认关，无 `ctx.lsp` 缝的宿主 31）｜斜杠命令 2｜tests **53 文件 / 479 tests 全绿**；宿主兼容线 `>=0.2.2-rc.1 <0.3.0-0`（0.2.2-rc.5 实装全绿；0.2.3-alpha.4 经 `scripts/preflight-host.mjs` 预飞行全绿后纳入，零产品代码改动）。
+- omd 侧实测（2026-12-09，master `6b44a25` + 独立评审修复）：`assets/skills/` **49 目录**（双语）｜`assets/agents/` **66 文件**（33 角色×双语）｜工具 **38 定义**（状态面 28 + 直注 10；默认注册 33（有 `ctx.lsp` 缝）/ 32（无缝——`omd_trace_*`×4 与 `omd_events_read` 配置默认关））｜斜杠命令 3（`/omd` `/omd-doctor` `/omd-cancel`）｜tests **55 文件 / 497 tests 全绿**；宿主兼容线 `>=0.2.2-rc.1 <0.3.0-0`（0.2.2-rc.5 实装全绿；0.2.3-alpha.4 经 `scripts/preflight-host.mjs` 预飞行全绿后纳入，零产品代码改动）。
 - 口径声明：①本节为**当前权威段**，v0.4.4 及更早重基线节原样保留为历史存档（其数字只反映各自时点）；②上游新增能力的裁决沿用「先证明再纳入」——能映射到宿主缝的才移植，其余台账化；③计数以 `tests/docs/upstream-forms.test.js` 两层门为准。
 
 ## 总览计数（45 点 + 上游新增评估行）
@@ -33,7 +33,7 @@
 | # | 上游能力（PR） | 裁决 | 依据与处置 |
 |---|---|---|---|
 | N1 | calibrated five-level effort for model-routing（#4940） | **port** | 宿主有 thinking-effort 缝（`agentOptions.reasoningEffort`）；omd `tiers.*` 只到模型不到档位 → `tierEffort` 配置 + `omd_delegate` 按 tier 下发 + HUD 显示（本版落地） |
-| N2 | HUD: count tool, agent and skill calls over the whole transcript（#5185） | **port** | omd HUD 只显示模式状态；`lib/intervene.js` 已在进程内监听 `tools/result`/子代理事件 → 计数经 hud-route 下发（本版落地） |
+| N2 | HUD: count tool, agent and skill calls over the whole transcript（#5185） | **port** | omd HUD 只显示模式状态；`lib/intervene.js` 已在进程内监听 `tools/result`/子代理事件 → 计数经 hud-route 的 `detail.counts` 下发（本版落地）。**口径差异如实**：进程内累计、自会话进入台账起计，非存档回放——宿主重启归零，台账上限 64 会话 |
 | N3 | team: run team workers on an alternative provider via a profile（#5081） | **port（配方）** | omd `tiers.<tier>` / `roleOverrides` 已能按角色/档位指定 provider+model（`omd_delegate` 的 `model`/`provider` 一等硬路由）；补文档配方「队员走备用 provider」 |
 | N4 | opt-in session guards（#5077）、five-hour limit guard + PreToolUse hold hook（#5119/#5190） | 🚫 R-2 维持 | dsh 无 PreToolUse/SessionStart hook 面；替代面 = `omd_lookout`（飞行前扫描）+ `omd_interventions`（重复错误/错误风暴信号）+ goal `max_goal_rounds`；复评触发 = 宿主提供工具前拦截缝 |
 | N5 | Jev compaction: token cascade / move-to-file stages（#5080/#5189/#5165） | ⚠️ 等价物 | 会话压缩在宿主 `dsh-compaction`；omd 以 `omd_context_audit`（建议性）承担「上下文变贵」的可见性；不移植压缩器 |

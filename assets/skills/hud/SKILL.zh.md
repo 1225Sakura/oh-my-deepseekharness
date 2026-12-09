@@ -58,6 +58,13 @@ metadata:
 - **full preset 两区**：「队员」区（U6 起为**自适应 run 分组两级树**——workers.list 含 ≥2 个 distinct runId 时渲染组头行「run …<runId 末 8 字符> · N 名」（N=组内已渲染队员行数；截断腰斩 run 时由截断提示行兜底联读消歧）+ 队员行缩进（paddingLeft 12）；队员行内容仍为 workerId/role/status/心跳时长，truncated 时附截断提示行，一期纯时长显示、无 stale 阈值推导。单 run（list 全同 runId）保持 U8 平铺原状零组头；树上限=run 根→队员行两级，不虚构更深层级）与「工具调用」区（路由判定计数/tier 分布/fallback 行，fallback>0 时数值带 warn 色）——focused/minimal preset 不含两区，payload 缺键时跳过不炸。
 - **版本交叉免疫（U6）**：旧 client 收到含 runId 的新 payload → 忽略新键照 U8 平铺渲染，不炸；新 client + 旧 server（payload 缺 workers/toolCalls 键）→ 两区整体跳过不炸；runId 字段缺席时组头兜底「-」（server 侧 `registry.runId ?? run.name` 恒非空，lib/hud-route.js:52）。
 
+**counts / effort 数据面（2026-12-09，仅 hud.json 的 `detail` 面；MCP wire 不含）**：
+
+- `detail.counts={scope, toolCalls, toolErrors, subagents, skillLoads[, sessions]}`：全程计数（上游 OMC「count tool, agent and skill calls over the whole transcript」的 omd 承载）。**口径如实**：由 interventions 台账在**进程内**监听 `tools/result` / `subagent/start` 累计——自会话进入台账起计，**不是存档回放**：宿主重启归零、恢复的会话从恢复点起计；台账最多保留 64 个会话（超出逐出最老者）；`subagents` = 该会话派发过的子代理数（含已结束者）；`skillLoads` 只计工具名为 `skill` 的调用。
+- `scope` 三态：面板座带 `sessionId` 时请求 `?session=<id>`（字符集校验；非法/缺席即按工作区聚合）→ `session`（本会话）；台账没有该会话 → `cwd`（本工作区全部已知会话合计，附 `sessions`）；都没有 → `none`，此时**不注入** `counts`（卡与面板都不显示）。顶层键集白名单不变（计数只进 `detail`）。
+- `detail.effort={map, last}`：`map` = 生效 Config 的 `tierEffort`（档位→推理档位）；`last` = events.jsonl 尾部最近一条带 `effort` 的路由事件 `{effort, tier, at}`（只读面，尾部 64 KiB 窗口语义同上）。
+- **卡面**：`renderCard` 在 8 行预算内加一行 `计数: 工具 N（错 E）· 子代理 A · 技能 S`（工作区聚合带「本工作区 N 会话合计」后缀）；`omd_hud_render` 的 MCP 卡面不含 counts/effort。**面板**：full 预设出「本会话计数」与「推理档位（tierEffort）」两区，focused 出一行计数，minimal 只出卡。
+- **退避**：面板空转退避 key 取 `{summary, lastActivity, detail.tier/modes/prd/interventions}`——**不含卡面与计数**（否则每次工具调用都把轮询复位到 5s）。
 tier 色档（仅 client 面板；MCP 卡恒纯文本、禁 ANSI）：ok=状态正常（活跃且非 stale）；warn=警告（主模式 stale，或活跃模式 current_phase 为 fix 且 fixLoops≥2）；danger=危险（任意活跃模式 state 为 failed）。hud-route 私有侧另在 toolCalls.fallbackCount>0 且原档为 ok 时把下发的 detail.tier 提升为 warn（danger 不降级，lib/hud.js deriveTier 零改动）。色档经 data-tier 属性落 DOM，且必带文字标记（状态正常/警告/危险）——颜色不是唯一信息载体。
 
 名实分离注明：五要素数据契约（mode/round/story/agents/todo）与工具名 `omd_hud_render`/`omd_hud_summary` 保持不变；卡与面板的呈现已更名「编排状态」并改用中文标签——上卡的「阶段」（current_phase）替代「故事线」（current_story）属呈现层选择，数据面照旧透传 story；旧称「HUD 摘要卡」仅存于历史版本。

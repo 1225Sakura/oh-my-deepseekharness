@@ -1,9 +1,9 @@
 import { test, expect } from 'vitest'
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadAssets, registerAssets, compressDescription, tierStats, SUMMARY_MAX_CHARS } from '../../lib/skills.js'
+import { loadAssets, registerAssets, compressDescription, tierStats, SUMMARY_MAX_CHARS, parseFrontmatter } from '../../lib/skills.js'
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'omd-'))
@@ -126,6 +126,22 @@ async function tieredFixture() {
   await mk('ext-three', 'name: ext-three\ndescription: no tier field defaults to extension——and a long tail that pushes this description well past the summary budget limit for the catalog', 'EXT3')
   return root
 }
+
+test('metadata.omd-tier 为空串时回落旧顶层 tier（规范位空值不得遮蔽非空旧值）；metadata 空块与块后再接顶层键都能解析', async () => {
+  const root = await tieredFixture()
+  try {
+    await mkdir(join(root, 'skills', 'blank-tier'), { recursive: true })
+    await writeFile(join(root, 'skills', 'blank-tier', 'SKILL.md'), '---\nname: blank-tier\ndescription: d\nmetadata:\n  omd-tier:\n  omd-when-to-use: w\ntier: core\nsummary: s\n---\nB\n')
+    const { meta } = parseFrontmatter(await readFile(join(root, 'skills', 'blank-tier', 'SKILL.md'), 'utf8'), 'x')
+    expect(meta.metadata).toEqual({ 'omd-tier': '', 'omd-when-to-use': 'w' })
+    expect(meta.tier).toBe('core') // 块后再接顶层键：嵌套正确结束
+    const a = await loadAssets({ assetsRoot: root, language: 'en' })
+    const s = a.skills.find(x => x.name === 'blank-tier')
+    expect(s.tier).toBe('core')
+    expect(s.whenToUse).toBe('w')
+    expect(s.summary).toBe('s')
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
 
 test('loadAssets 读 tier/summary：core 保留全文，extension 生成压缩摘要；无 tier 字段默认 extension', async () => {
   const root = await tieredFixture()

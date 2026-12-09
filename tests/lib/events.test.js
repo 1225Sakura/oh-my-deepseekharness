@@ -32,7 +32,7 @@ async function setupDelegate({ config, recordRouteEvent: recordImpl, warns = [] 
     getProvider: name => name === DELEGATE_PROVIDER ? { name } : undefined,
     async startActivation() { // legacy start(provider, request) 回退已退役——桩只提供 startActivation(spec)
       return {
-        childId: 'child-1', name: 'agent-1', 
+        childId: 'child-1', name: 'agent-1',
         result: Promise.resolve({ output: [{ type: 'text', text: 'OK-DELEGATE' }], stopReason: 'completed' }),
         dispose: async () => {},
       }

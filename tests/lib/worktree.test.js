@@ -105,6 +105,17 @@ test('进程内排队：50 个同进程并发临界区成对不交错、计数�
   } finally { timers.mockRestore(); await rm(dir, { recursive: true, force: true }) }
 })
 
+test('同 key 重入被拒绝（临界区内再取同一把锁会排到自己身后 → 无超时死锁）：快速抛错而不是挂起，且外层释放后锁可复用', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'omd-lock-'))
+  try {
+    const lock = join(dir, 'reentrant.lock')
+    const t0 = Date.now()
+    await expect(withCrossProcessFileLock(lock, () => withCrossProcessFileLock(lock, async () => 'inner'))).rejects.toThrow(/同 key 重入/)
+    expect(Date.now() - t0).toBeLessThan(1000)
+    expect(await withCrossProcessFileLock(lock, async () => 'after')).toBe('after') // holders 已清理
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
 test('runStatePath：非法 cwd 拒绝（assertSafeCwd 收口）', () => {
   expect(() => runStatePath('relative/path')).toThrow(/unsafe cwd/)
   expect(() => runStatePath('C:/ok/dir')).not.toThrow()

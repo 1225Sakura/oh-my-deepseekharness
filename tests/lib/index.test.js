@@ -53,7 +53,8 @@ test('apply 全量注册：1 section + 1 context + skill + 3 命令 + 4 记忆�
   expect(reg.contexts).toHaveLength(1)
   expect(reg.skills).toHaveLength(1)   // A2 契约：角色卡退出模型目录，仅技能注册（fixture 规模；真实 assets 是 49 技能+33 角色卡不注册）
   expect(reg.commands).toHaveLength(3)
-  expect(reg.tools).toHaveLength(31)   // 38 定义：无 ctx.lsp 缝 → omd_lsp_query 门控不注册（-1）；tools.trace/events 默认关 → trace×4 + events_read 不注册（-5）
+  expect(reg.tools).toHaveLength(31)   // 38 定义 − lsp_query（mock 无 ctx.lsp 缝）− 5 默认关（trace×4/events_read）− omd_delegate（mock 无 subagents 缝）
+  // 真实宿主上有 subagents 缝 → 默认注册 32（无缝）/ 33（有 lsp 缝）；本文件的 31/32 比真值各少 1（独立评审 2026-12-09 MEDIUM）
   // §7-2 核验：dsh-system-prompt 的 section/context 均强制有限 order；text 必须同步求值
   expect(Number.isFinite(reg.sections[0].order)).toBe(true)
   expect(Number.isFinite(reg.contexts[0].order)).toBe(true)
@@ -116,7 +117,7 @@ test('0.9.1 宿主 ctx.lsp 缝在场 → omd_lsp_query 注册（32 工具）、p
   await writeFile(join(assetsRoot, 'skills', 'x', 'SKILL.zh.md'), '---\nname: x\ndescription: d\n---\nbody\n')
   const { probeReport } = await setup(ctx, Config.parse({}), { assetsRoot, defineTool: (x) => x })
   expect(reg.tools.map(t => t.name)).toContain('omd_lsp_query')
-  expect(reg.tools).toHaveLength(32)
+  expect(reg.tools).toHaveLength(32) // 真值 33：mock 无 subagents 缝，omd_delegate 未注册
   expect(probeReport.codeIntel.detail ?? '').not.toContain('未注册')
 })
 
