@@ -263,3 +263,17 @@ test('createPollingHud：缺 fetchSummary 显式报错；start/stop 控制 timer
   expect(snap.summary.mode).toBe('idle')
   expect(HUD_CONTRACT_VERSION).toBe(1)  // 内容契约版本锁定
 })
+test('N2 全程计数卡面行：active/idle 都出（预算内），工作区聚合带后缀，scope none 不出，行数 ≤8', () => {
+  const summary = { mode: 'ralph', round: 3, story: 'S1', agents: 1, todo: { working: 1, priority: 0, manual: 0 } }
+  const detail = { primary: 'ralph', modes: [{ mode: 'ralph', current_phase: 'exec', updatedAt: '2026-12-09T00:00:00.000Z', stale: false }] }
+  const c1 = renderCard(summary, { ...detail, counts: { scope: 'session', toolCalls: 12, toolErrors: 2, subagents: 3, skillLoads: 4 } })
+  expect(c1).toContain('计数: 工具 12（错 2）· 子代理 3 · 技能 4')
+  expect(c1.split('\n').length).toBeLessThanOrEqual(8)
+  const c2 = renderCard(summary, { ...detail, counts: { scope: 'cwd', sessions: 2, toolCalls: 5, toolErrors: 0, subagents: 0, skillLoads: 1 } })
+  expect(c2).toContain('计数: 工具 5（错 0）· 子代理 0 · 技能 1（本工作区 2 会话合计）')
+  const idle = { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 0, manual: 0 } }
+  const c3 = renderCard(idle, { counts: { scope: 'session', toolCalls: 1, toolErrors: 0, subagents: 0, skillLoads: 0 } })
+  expect(c3).toContain('当前没有运行中的 omd 模式。')
+  expect(c3).toContain('计数: 工具 1')
+  expect(renderCard(summary, { ...detail, counts: { scope: 'none', toolCalls: 0, toolErrors: 0, subagents: 0, skillLoads: 0 } })).not.toContain('计数:')
+})

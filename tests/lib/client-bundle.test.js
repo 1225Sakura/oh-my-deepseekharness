@@ -520,3 +520,27 @@ test('㉙ 0.9.1 full 预设多张次要模式卡之间 hairline 分隔；时间�
   expect(flat).not.toContain('2026-02-06T10:00:05.000Z') // 脚注不再是裸 ISO
   expect(flat).toMatch(/"\d{2}:\d{2}:\d{2}"/) // 本地 HH:MM:SS 作为独立文本节点
 })
+test('㉑ N2 全程计数（上游 #5185）：fetch 带 &session=（座注入 sessionId）；full 出「本会话计数」区，focused 出单行，minimal 不出；scope none 不出', async () => {
+  const { loaderCalls } = await loadBundle()
+  const code = await readFile(BUNDLE, 'utf8')
+  expect(code).toContain("'&session=' + encodeURIComponent(sessionId)")
+  expect(code).toContain('}, [cwd, sessionId]);')
+  const counts = { scope: 'session', toolCalls: 12, toolErrors: 2, subagents: 3, skillLoads: 4 }
+  const base = snapPayload()
+  const withCounts = (preset, c) => snapPayload({ preset, detail: { ...base.detail, counts: c } })
+  const full = seedPanel(loaderCalls, withCounts('full', counts))
+  expect(full.flat).toContain('本会话计数')
+  expect(full.flat).toContain('工具调用')
+  expect(full.flat).toContain('12 次（错 2）')
+  expect(full.flat).toContain('3 个 · 4 次')
+  const foc = seedPanel(loaderCalls, withCounts('focused', counts))
+  expect(foc.flat).toContain('本会话计数')
+  expect(foc.flat).toContain('工具 12（错 2）· 子代理 3 · 技能 4')
+  expect(foc.flat).not.toContain('子代理 / 技能加载')
+  const min = seedPanel(loaderCalls, withCounts('minimal', counts))
+  expect(min.flat).not.toContain('本会话计数')
+  const byCwd = seedPanel(loaderCalls, withCounts('full', { ...counts, scope: 'cwd', sessions: 2 }))
+  expect(byCwd.flat).toContain('本工作区计数（2 会话）')
+  const none = seedPanel(loaderCalls, withCounts('full', { scope: 'none', toolCalls: 0, toolErrors: 0, subagents: 0, skillLoads: 0 }))
+  expect(none.flat).not.toContain('计数')
+})

@@ -64,6 +64,8 @@ Config 写在 **profile 目录的 `cordis.patch.yml`**（Windows 如 `C:\Users\<
 | `deepInterview.maxRounds` | `20` | deep-interview 硬上限轮数 |
 | `deepInterview.softWarningRounds` | `10` | deep-interview 软提醒轮数 |
 
+**队员走备用 provider**（上游 OMC「team workers on an alternative provider」的等价配方）：把执行类角色整体切到更便宜的模型或另一家 provider——`"tiers": { "low": "other-provider/cheap-model" }`；只给评审员切——`"roleOverrides": { "omd-agent-code-reviewer": "provider/model" }`。`omd_delegate` 的显式 `model`/`provider` 参数优先于两者，主会话路由不受影响。
+
 注意：
 
 - 模型路由在 **`workflow` 与 `omd_delegate` 路径硬生效**（tier/model 经 spawn 路径强制，不可用 id 派发前显式报错）；`subagent` 继承主会话模型（软路由）。标识符写错在软路径是降级而非崩溃。`inherit` 表示跟随主会话模型。

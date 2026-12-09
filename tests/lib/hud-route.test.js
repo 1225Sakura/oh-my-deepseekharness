@@ -100,6 +100,35 @@ test('AC-6 空态/坏 registry：无 team 目录与 events → toolCalls 空聚�
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
 
+test('N2 全程计数（上游 #5185）：?session= 合法 → countsOf(sessionId, cwd) → detail.counts + 卡面行；非法/缺席 → sessionId=null 走工作区聚合；countsOf 抛错按空；顶层键集不变', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
+  try {
+    const counts = { scope: 'session', toolCalls: 3, toolErrors: 1, subagents: 1, skillLoads: 1 }
+    const s1 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, counts })
+    expect(s1.detail.counts).toEqual(counts)
+    expect(s1.card).toContain('计数: 工具 3（错 1）· 子代理 1 · 技能 1')
+    expect(Object.keys(s1).sort()).toEqual(['at', 'card', 'cwd', 'detail', 'lastActivity', 'modeCatalog', 'ok', 'preset', 'summary', 'toolCalls']) // counts 只进 detail
+    const sNone = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, counts: { scope: 'none', toolCalls: 0, toolErrors: 0, subagents: 0, skillLoads: 0 } })
+    expect(sNone.detail.counts).toBeUndefined() // 台账无数据 → 不注入（维持纯 idle 文案）
+    expect(sNone.card).not.toContain('计数:')
+    const calls = []
+    const h = makeHudHandler({ stateDir: '.omd', stateTable: MOCK_TABLE, countsOf: async (sid, c) => { calls.push([sid, c]); return counts } })
+    for (const q of ['session=session-abc_123', 'session=bad%20id%27%3B', '']) {
+      const res = mockRes()
+      await h({ method: 'GET', url: `/oh-my-dsh/hud.json?cwd=${encodeURIComponent(cwd)}${q ? '&' + q : ''}` }, res)
+      expect(res.status).toBe(200)
+      expect(JSON.parse(res.body).detail.counts).toEqual(counts)
+    }
+    expect(calls.map(c => c[0])).toEqual(['session-abc_123', null, null])
+    expect(calls.every(c => c[1] === cwd)).toBe(true)
+    const h2 = makeHudHandler({ stateDir: '.omd', stateTable: MOCK_TABLE, countsOf: async () => { throw new Error('ledger gone') } })
+    const res2 = mockRes()
+    await h2({ method: 'GET', url: `/oh-my-dsh/hud.json?cwd=${encodeURIComponent(cwd)}` }, res2)
+    expect(res2.status).toBe(200)
+    expect(JSON.parse(res2.body).detail.counts).toBeUndefined()
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
 test('0.9.0 干预面：hudSnapshot 携 interventions → detail.interventions + 卡面行；handler 经 interventionsOf(cwd) 取数，抛错按空处理', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
   try {

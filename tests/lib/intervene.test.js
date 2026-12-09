@@ -1,7 +1,7 @@
 // tests/lib/intervene.test.js
 // 0.9.0 干页面：台账记录 + 签名聚合 + 三条规则 + 快照/渲染 + 事件订阅（监听器不抛）+ 工具注册
 import { test, expect } from 'vitest'
-import { createLedger, errorSignature, detectInterventions, snapshot, renderInterventions, registerInterventions, REPEATED_ERROR_THRESHOLD } from '../../lib/intervene.js'
+import { countsFor, createLedger, errorSignature, detectInterventions, snapshot, renderInterventions, registerInterventions, REPEATED_ERROR_THRESHOLD } from '../../lib/intervene.js'
 
 test('errorSignature：数字/路径/引号归一，同源错误同桶；空→unknown', () => {
   const a = errorSignature(new Error('ENOENT: no such file, open \'C:\\x\\y\\a.ts\' line 42'))
@@ -122,4 +122,15 @@ test('registerInterventions：ctx.on 缺席/事件不认识时不崩，工具仍
   expect(r.ledger).toBeDefined()
   const r2 = registerInterventions({ tools: { register: d => reg.push(d) } }, d => d)
   expect(reg).toHaveLength(2)
+})
+test('N2 全程计数 countsFor（上游 OMC #5185）：会话优先 / 工作区聚合兜底 / none；skillLoads 只计工具名 skill；subagents=teammates', () => {
+  const l = createLedger()
+  l.recordToolResult('s1', { isError: false, cwd: 'C:/w', name: 'read' })
+  l.recordToolResult('s1', { isError: true, error: new Error('x'), cwd: 'C:/w', name: 'skill' })
+  l.recordToolResult('s1', { isError: false, cwd: 'C:/w', name: 'skill' })
+  l.recordToolResult('s2', { isError: false, cwd: 'C:/w', name: 'write' })
+  l.recordSubagentStart({ parentSessionId: 's1', name: 'smoke-1', id: 'child-1' })
+  expect(countsFor(l, 's1', 'C:/w')).toEqual({ scope: 'session', toolCalls: 3, toolErrors: 1, subagents: 1, skillLoads: 2 })
+  expect(countsFor(l, 'not-tracked', 'C:/w')).toEqual({ scope: 'cwd', sessions: 2, toolCalls: 4, toolErrors: 1, subagents: 1, skillLoads: 2 })
+  expect(countsFor(l, null, 'C:/elsewhere')).toEqual({ scope: 'none', toolCalls: 0, toolErrors: 0, subagents: 0, skillLoads: 0 })
 })

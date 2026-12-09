@@ -62,6 +62,8 @@ All keys with defaults:
 | `deepInterview.maxRounds` | `20` | deep-interview hard round cap |
 | `deepInterview.softWarningRounds` | `10` | deep-interview soft warning round |
 
+**Workers on an alternative provider** (omd's equivalent of upstream OMC's "team workers on an alternative provider"): point the executor tier at a cheaper model or another provider with `"tiers": { "low": "other-provider/cheap-model" }`, or switch only the reviewer with `"roleOverrides": { "omd-agent-code-reviewer": "provider/model" }`. Explicit `model`/`provider` arguments on `omd_delegate` beat both; the main session route is unaffected.
+
 Notes:
 
 - Model routing is **hard on the `workflow` and `omd_delegate` paths** (tier/model enforced through the spawn path; unresolvable ids error before dispatch); `subagent` inherits the main session model (soft routing). A bad identifier degrades rather than crashes on the soft path. `inherit` follows the main session model.
