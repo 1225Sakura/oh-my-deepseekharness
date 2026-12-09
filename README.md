@@ -1,6 +1,6 @@
 # oh-my-dsh (omd)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 493 passed](https://img.shields.io/badge/tests-493%20passed-brightgreen)](./tests)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 495 passed](https://img.shields.io/badge/tests-495%20passed-brightgreen)](./tests)
 
 **DeepSeek Harness 的多智能体编排层** —— OMC / OMX 编排理念的 dsh 宿主适配实现。
 Multi-agent orchestration layer for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), adapted from:
@@ -97,7 +97,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 | `tiers.low` | 模型标识，默认 `'inherit'` | 档位→模型映射；值可为 `provider/model` 或 **`'inherit'`**（继承主会话模型） |
 | `tiers.medium` | 同上，默认 `'inherit'` | 同上 |
 | `tiers.high` | 同上，默认 `'inherit'` | 同上 |
-| `roleOverrides` | `dict<string>`，默认 `{}` | 角色级覆盖，优先于 tiers，如 `{ "omd-agent-code-reviewer": "deepseek/deepseek-reasoner" }` |
+| `roleOverrides` | `dict<string>`，默认 `{}` | 角色级覆盖，优先于 tiers，如 `{ "omd-agent-code-reviewer": "deepseek/deepseek-v4-pro" }` |
 | `tierEffort` | `dict<string>`，默认 `{}` | 档位→推理档位映射，如 `{ "low": "low", "high": "xhigh" }`（宿主 reasoningEffort id，以 provider 的模型档位表为准）；省略的档位继承主会话档位。`omd_delegate` 按最终档位经 `agentOptions.reasoningEffort` 下发（与模型路由独立；显式 model 派发不套用） |
 | `tools.trace` / `tools.events` | `bool`，默认 `false` | 低使用工具族开关：`omd_trace_*`×4 / `omd_events_read`（关闭只是不注册，定义清单不变） |
 | `stateDir` | 字符串，默认 `'.omd'` | 项目状态目录名（改名注意：协议与技能文档多处按 `.omd/` 举例，改名后文档示例同步失效，非必要不建议改） |
@@ -121,9 +121,9 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
     language: zh
     tiers:
       low: inherit          # 继承主会话
-      high: deepseek-reasoner
+      high: deepseek-v4-pro   # 以 provider 的模型名录为准（DeepSeek API 现行 id：deepseek-flash / deepseek-v4-pro）
     roleOverrides:
-      omd-agent-verifier: deepseek/deepseek-reasoner
+      omd-agent-verifier: deepseek/deepseek-v4-pro
     autopilot:
       maxIterations: 15
     defend:
@@ -214,7 +214,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 ## 开发 / Development
 
 ```bash
-npm test            # vitest 全量（54 files / 493 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
+npm test            # vitest 全量（55 files / 495 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
 npm run test:watch
 ```
 
