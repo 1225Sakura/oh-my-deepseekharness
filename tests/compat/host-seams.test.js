@@ -161,9 +161,14 @@ describe.skipIf(oracle.skip)('客户端半边运行时依赖契约（dsh.client.
     expect(declared).toContain('@deepseek-ai/dsh-client-ui-sidebar-right')
     expect(sidebarRight).toContain('sidebarRightTabs')
     expect(sidebarRight).toContain('sidebar.right.pane.tab') // lib/client.js 注册的槽位（slots.inject / slots.register）
-    // slots：前端内联静态模块（非 npm 包）——只能钉模块键存在；槽位名契约由上一行覆盖
+    // slots：0.2.2 线是前端内联静态模块（非 npm 包），0.2.3 起成真包（自己的 lib/client.js 注册 id）——
+    // 形态无关地钉「可解析」：包注册 或 前端内联键，二者必有其一；槽位名契约由上一行覆盖（预飞行 2026-12-09 实测两线皆绿）
     expect(declared).toContain('@deepseek-ai/dsh-client-ui-slots')
-    expect(frontendJs.some(t => t.includes('"@deepseek-ai/dsh-client-ui-slots":'))).toBe(true)
+    const slotsPkg = join(seams, 'dsh-client-ui-slots', 'lib', 'client.js')
+    const asPackage = existsSync(slotsPkg) && readFileSync(slotsPkg, 'utf8').includes(`__ModuleLoader__.load({id:\`@deepseek-ai/dsh-client-ui-slots\``)
+    const asInline = frontendJs.some(t => t.includes('"@deepseek-ai/dsh-client-ui-slots":'))
+    expect(asPackage || asInline, 'slots 模块既非包注册也非前端内联——HUD 面板会静默 pending').toBe(true)
+    console.log('INFO  slots 形态: ' + (asPackage ? 'package' : 'inline-static-module'))
     expect(clientSrc).toContain("slots.inject('sidebar.right.pane.tab'")
   })
 })

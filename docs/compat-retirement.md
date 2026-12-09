@@ -41,7 +41,7 @@
 | Config `codeIntel.lspServers` 注册表 | 宿主 `@deepseek-ai/dsh-lsp-stdio` 行的 `config`（command/args/扩展名映射） | omd 不再自管服务器生命周期；配置位置从 omd 行迁到宿主 lsp-stdio 行 |
 | `vscode-jsonrpc` / `vscode-languageserver-protocol` / `vscode-uri` 可选依赖 | 无（删除） | ~300 行自研进程管理 + 3 依赖一并退役；`npm install` 不再拉 vscode-* |
 | `@deepseek-ai/dsh-mcp-client` peer | 无 | omd 代码零引用（MCP 时代遗留）；peer 清单 8→7 |
-| dsh 0.1.2 / 0.1.5 / 0.1.7 兼容线 | `>=0.2.2-rc.1 <0.2.3-0`（0.9.1 抬下限自 `>=0.2.0-rc.1`；2026-12-09 上限挡住未验证的 0.2.3 线） | 四线并集收窄为 0.2.x 单线；0.9.1 抬到真实可用线 0.2.2（subagent-names）；devDeps 钉实装 0.2.2-rc.5；`tests/package-peer-range.test.js` 对本机宿主真实版本断言 |
+| dsh 0.1.2 / 0.1.5 / 0.1.7 兼容线 | `>=0.2.2-rc.1 <0.3.0-0`（0.9.1 抬下限自 `>=0.2.0-rc.1`；0.2.3 线 2026-12-09 先收窄挡住、`scripts/preflight-host.mjs` 预飞行全绿后纳入） | 四线并集收窄为 0.2.x 单线；0.9.1 抬到真实可用线 0.2.2（subagent-names）；devDeps 钉实装 0.2.2-rc.5；`tests/package-peer-range.test.js` 对本机宿主真实版本断言 |
 | team 技能里的 `spawn_teammate` | `subagent` / `subagent_fork`（可命名）或 `omd_delegate({ role, name })` | `spawn_teammate` 是幻觉名（宿主从未有此工具）；宿主 0.2.2 subagent-names 后 `send_message({ agent })` 按名寻址 |
 | team/cancel 对 `interrupt_agent` 的默认依赖 | shutdown `send_message` + `list_agents` 确认 | 宿主 0.2.2-rc.1 内置预置默认关闭 `interrupt_agent`；仅在工具面存在时才用 |
 | `package.json` `files` 内 `null` 条目 / keywords `graph-dag` `mcp` | 无 | 误入与过期元数据清理 |

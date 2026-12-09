@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:
 import { join, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
-import { FatalError, samePath, assertDistinctProfiles, cleanupThrowaway, isAncestorOrSelf } from '../../scripts/lib/throwaway-profile.mjs'
+import { FatalError, samePath, assertDistinctProfiles, cleanupThrowaway, isAncestorOrSelf, resolveSeamsDir } from '../../scripts/lib/throwaway-profile.mjs'
 
 describe('assertDistinctProfiles：一次性 profile 不得与源 profile 同名或同目录', () => {
   test('同名 / 大小写变体 / 同目录不同写法 → FatalError；不同 → 通过', () => {
@@ -51,6 +51,27 @@ describe('assertDistinctProfiles：一次性 profile 不得与源 profile 同名
     expect(samePath('a/../b', 'b')).toBe(true)
     expect(samePath('', 'x')).toBe(false)
     expect(samePath(undefined, 'x')).toBe(false)
+  })
+})
+
+describe('resolveSeamsDir：宿主 seam 目录解析（嵌套=全局安装；平铺=npm --prefix 临时安装/预飞行）', () => {
+  const mk = (layout) => {
+    const d = mkdtempSync(join(tmpdir(), 'omd-seams-'))
+    const seams = layout === 'nested' ? join(d, 'dsh', 'node_modules', '@deepseek-ai') : join(d, 'node_modules', '@deepseek-ai')
+    mkdirSync(join(seams, 'dsh-session-format-v3-to-v4', 'lib'), { recursive: true })
+    writeFileSync(join(seams, 'dsh-session-format-v3-to-v4', 'lib', 'index.js'), 'export {}')
+    const hostRoot = layout === 'nested' ? join(d, 'dsh') : join(d, 'node_modules', '@deepseek-ai', 'dsh')
+    mkdirSync(hostRoot, { recursive: true })
+    writeFileSync(join(hostRoot, 'package.json'), '{}')
+    return { d, seams, hostRoot }
+  }
+  for (const layout of ['nested', 'flat']) test(layout + ' 布局可解析', () => {
+    const { d, seams, hostRoot } = mk(layout)
+    try { expect(resolveSeamsDir(hostRoot)).toBe(seams) } finally { rmSync(d, { recursive: true, force: true }) }
+  })
+  test('两种布局都没有 v4 准入模块 → FatalError（不静默回落）', () => {
+    const d = mkdtempSync(join(tmpdir(), 'omd-seams-'))
+    try { expect(() => resolveSeamsDir(d)).toThrow(FatalError) } finally { rmSync(d, { recursive: true, force: true }) }
   })
 })
 

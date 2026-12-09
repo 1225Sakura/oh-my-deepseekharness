@@ -12,6 +12,22 @@ import { spawnSync } from 'node:child_process';
 /** 调用方必须「不清理、直接退出」的致命错误（守卫命中）。 */
 export class FatalError extends Error {}
 
+const V4_MODULE = ['dsh-session-format-v3-to-v4', 'lib', 'index.js']
+/**
+ * 解析宿主 seam 目录（每个 seam 一个包）。两种安装布局都支持：
+ *   - 嵌套（npm 全局安装的 dsh）：<dsh 包目录>/node_modules/@deepseek-ai
+ *   - 平铺（npm --prefix 临时安装，预飞行用）：<prefix>/node_modules/@deepseek-ai
+ * @param hostRoot @deepseek-ai/dsh 包目录
+ * @returns seam 目录；两种布局都没有 v4 准入模块即 FatalError
+ */
+export function resolveSeamsDir(hostRoot) {
+  const nested = join(hostRoot, 'node_modules', '@deepseek-ai')
+  if (existsSync(join(nested, ...V4_MODULE))) return nested
+  const flat = join(hostRoot, '..', '..', '@deepseek-ai')
+  if (existsSync(join(flat, ...V4_MODULE))) return flat
+  throw new FatalError('宿主 seam 目录不可解析（嵌套与平铺布局下都没有 dsh-session-format-v3-to-v4）：' + hostRoot)
+}
+
 /** 解析后比较；win32 下大小写无关（NTFS 不区分大小写）。 */
 export function samePath(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length === 0 || b.length === 0) return false;

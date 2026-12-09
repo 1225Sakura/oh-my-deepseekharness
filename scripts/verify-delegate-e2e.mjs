@@ -18,7 +18,7 @@ import { join, basename } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import zlib from 'node:zlib';
 import { randomUUID } from 'node:crypto';
-import { FatalError, assertDistinctProfiles, cleanupThrowaway, killTree, fatal } from './lib/throwaway-profile.mjs';
+import { FatalError, assertDistinctProfiles, cleanupThrowaway, killTree, fatal, resolveSeamsDir } from './lib/throwaway-profile.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (name, dflt) => { const i = argv.indexOf('--' + name); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : dflt; };
@@ -30,7 +30,7 @@ const READY_TIMEOUT_MS = Number(flag('ready-timeout-ms', '300000'));
 const WEB = join(HOME, '.dsh', 'profiles', SRC_PROFILE);
 const TEST = join(HOME, '.dsh', 'profiles', TEST_PROFILE);
 const HOST_ROOT = process.env.DSH_HOST_ROOT || join(HOME, 'AppData', 'Roaming', 'npm', 'node_modules', '@deepseek-ai', 'dsh');
-const HOST = join(HOST_ROOT, 'node_modules', '@deepseek-ai');
+const HOST = resolveSeamsDir(HOST_ROOT); // 嵌套（全局安装）与平铺（npm --prefix 临时安装，预飞行）两种布局都可
 const DSH_BIN = join(HOST_ROOT, 'lib', 'bin.js');
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai';
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');

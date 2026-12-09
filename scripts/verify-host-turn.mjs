@@ -18,7 +18,7 @@ import { join, basename } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
-import { FatalError, assertDistinctProfiles, cleanupThrowaway, fatal } from './lib/throwaway-profile.mjs'
+import { FatalError, assertDistinctProfiles, cleanupThrowaway, fatal, resolveSeamsDir } from './lib/throwaway-profile.mjs'
 
 // ---- 参数 ----
 const argv = process.argv.slice(2)
@@ -33,7 +33,7 @@ const ALLOW_PENDING = new Set([...DEFAULT_PENDING, ...String(flag('allow-pending
 const WEB = join(HOME, '.dsh', 'profiles', SRC_PROFILE);
 const TEST = join(HOME, '.dsh', 'profiles', TEST_PROFILE);
 const HOST_ROOT = process.env.DSH_HOST_ROOT || join(HOME, 'AppData', 'Roaming', 'npm', 'node_modules', '@deepseek-ai', 'dsh');
-const HOST = join(HOST_ROOT, 'node_modules', '@deepseek-ai');
+const HOST = resolveSeamsDir(HOST_ROOT); // 嵌套（全局安装）与平铺（npm --prefix 临时安装，预飞行）两种布局都可
 const DSH_BIN = join(HOST_ROOT, 'lib', 'bin.js');
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');

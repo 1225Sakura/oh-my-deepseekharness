@@ -19,13 +19,17 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { resolveSeamsDir } from '../../scripts/lib/throwaway-profile.mjs'
 
 export const ORACLE_SKIP_REQUESTED = process.env.OMD_HOST_ORACLE === 'skip'
 
-/** @deepseek-ai/dsh 包目录是否同时带 seam 树与 v4 准入模块。 */
+/**
+ * @deepseek-ai/dsh 包目录（或含它的 npm --prefix 前缀——预飞行用临时安装时直接指前缀更顺手）是否带 seam 树与 v4 准入模块。
+ * seam 目录解析见 scripts/lib/throwaway-profile.mjs resolveSeamsDir（嵌套/平铺两种布局）。
+ */
 function isHostRoot(dir) {
-  return existsSync(join(dir, 'package.json'))
-    && existsSync(join(dir, 'node_modules', '@deepseek-ai', 'dsh-session-format-v3-to-v4', 'lib', 'index.js'))
+  if (!existsSync(join(dir, 'package.json'))) return false
+  try { resolveSeamsDir(dir); return true } catch { return false }
 }
 
 /** 定位已安装宿主根（@deepseek-ai/dsh 包目录）。 */
@@ -49,8 +53,8 @@ export function locateHostRoot() {
   throw new Error(`[host-oracle] 找不到已安装的 dsh 宿主（候选：${candidates.filter(Boolean).join(' | ')}）——兼容性测试需要真宿主模块；可用 DSH_HOST_ROOT 指定 @deepseek-ai/dsh 目录，或 OMD_HOST_ORACLE=skip 显式跳过`)
 }
 
-/** 宿主 seam 根（每个 seam 一个目录）。 */
-export const seamsRoot = hostRoot => join(hostRoot, 'node_modules', '@deepseek-ai')
+/** 宿主 seam 根（每个 seam 一个目录；嵌套/平铺布局皆可）。 */
+export const seamsRoot = hostRoot => resolveSeamsDir(hostRoot)
 /** 已安装宿主版本（@deepseek-ai/dsh package.json version）。 */
 export const hostVersion = hostRoot => JSON.parse(readFileSync(join(hostRoot, 'package.json'), 'utf8')).version
 

@@ -8,7 +8,7 @@
 
 | 项 | 值 | 依据 |
 |---|---|---|
-| `engines.dsh` | `>=0.2.2-rc.1 <0.2.3-0` | 宿主 `dsh-app-boot` 以 `semver.satisfies(v, range, { includePrerelease: true })` 判定；有 `engines.dsh` 时它独自决定，peer 范围被忽略。**上限 `<0.2.3-0`**（2026-12-09）：0.2.3-alpha 线未验证不放行（见 §1.1） |
+| `engines.dsh` | `>=0.2.2-rc.1 <0.3.0-0` | 宿主 `dsh-app-boot` 以 `semver.satisfies(v, range, { includePrerelease: true })` 判定；有 `engines.dsh` 时它独自决定，peer 范围被忽略。0.2.3 线于 2026-12-09 **先收窄到 `<0.2.3-0`、预飞行全绿后再放宽**（见 §1.1）；0.3.0 线未验证 |
 | 实测版本 | **0.2.2-rc.5**（全局 npm，devDeps 精确钉死） | `tests/package-peer-range.test.js` 对本机已安装宿主真实版本断言 |
 | Node | `>=22.19.0` | 宿主同款下限（`zlib.zstdDecompressSync` 等） |
 | 宿主 bundled | cosmokit 1.9.0 / schemastery 3.19.0 / cordis 4.1.0 | peer `@deepseek-ai/schemastery ^3.18.2`；仓内 devDeps `@deepseek-ai/cordis 4.1.0` |
@@ -19,8 +19,25 @@
 2. `dsh-subagent` 的 spawn API 在 0.2.0→0.2.1 无 deprecation 断裂（`start(provider, request)` → `startActivation(spec)`，`lib/delegate.js` 仍保留 legacy 回退），证明 0.2.2 之前的 rc 线插件 API 未冻结。
 3. 如实原则：仓内全部真模块测试只对 0.2.2-rc.5 跑过——只声称被 exercised 的线。`0.2.2-alpha.x` 是 alpha 线，`>=0.2.2-rc.1` 自然排除；`<0.3.0-0` 把 0.3.0 的 rc 线挡在外面。
 
-**1.1 为什么上限挡住 0.2.3（预适配前）**：dsh v0.2.3-alpha.4（2026-11-18 后连发）的发布说明里有一组直接打到 omd 的变更——dsh-session 拆分并弃用 `Session.create`；Cordis 服务访问错误的生成方式与 `ctx.emit()` 聚合语义（监听器同步错误聚合成 `AggregateError`）；HMR 改为「仅从已求值模块读取插件」；React 模块加载可替换注入实现；新增 `dsh-session-persistence-sqlite`（存档后端可能不再是 jsonl/zstd——三个验证脚本的存档校验假设它）、`dsh-session-auto-resume`（实验性续跑，与 keyword-hook 的 pre-step 扫描/goal 需 disarmed 的语义要核）；`dsh-client-ui-slots` 从前端内联模块变成真包、`dsh-lsp`/`dsh-lsp-stdio` 开始随宿主分发；推理档位扩到 `xhigh`、取消 Off。原范围 `<0.3.0-0` 会**放行** 0.2.3-alpha——与缺口 3 同类的「能过闸门但会坏」，所以先收窄到 `<0.2.3-0`，预飞行（临时目录装 alpha，`DSH_HOST_ROOT` 指过去跑 oracle + 三个真实轮次脚本）逐条适配后再放宽。
+**1.1 0.2.3 线：先收窄、预飞行、再纳入（2026-12-09）**
 
+dsh v0.2.3-alpha.4（2026-11-18 后连发）的发布说明里有一组直接打到 omd 的变更：dsh-session 拆分并弃用 `Session.create`；Cordis 服务访问错误的生成方式与 `ctx.emit()` 聚合语义（监听器同步错误聚合成 `AggregateError`）；HMR 改为「仅从已求值模块读取插件」；React 模块加载可替换注入实现；新增 `dsh-session-persistence-sqlite`、`dsh-session-auto-resume`（实验性续跑）；`dsh-client-ui-slots` 从前端内联模块变成真包；推理档位扩到 `xhigh`、取消 Off。原范围 `<0.3.0-0` 会**放行** 0.2.3-alpha——与缺口 3 同类的「能过闸门但会坏」，所以：
+
+1. **先收窄**到 `>=0.2.2-rc.1 <0.2.3-0`（未验证不放行）。实测这条闸门是真闸门：alpha 宿主对不满足 engines 的插件会整包跳过并在 stdout 明说——`dsh: skipping profile bundle "@sakura12/oh-my-deepseekharness": Error: Plugin … is incompatible with dsh 0.2.3-alpha.4: requirements {"engines.dsh":">=0.2.2-rc.1 <0.2.3-0"}`。
+2. **预飞行**（`node scripts/preflight-host.mjs --version 0.2.3-alpha.4 --e2e`）：临时目录装 alpha（不碰全局与 profile）→ oracle 套件 65/65 → 临时放宽 `engines.dsh` 后三个真实轮次脚本全部 ALL CHECKS PASSED → 还原。
+3. **再纳入**：范围放宽回 `<0.3.0-0`，`tests/package-peer-range.test.js` 断言 0.2.3-alpha.4 被纳入。
+
+预飞行实测结论（omd **零产品代码改动**）：
+
+| 变更点 | 实测 | omd 处置 |
+|---|---|---|
+| `dsh-client-ui-slots` 成包、React 注入可替换 | 前端 bundle 不再内联 slots；包自己的 `lib/client.js` 注册 id；`sidebar.right.pane.tab` 槽位名仍归 `dsh-client-ui-sidebar-right` | `dsh.client.inject` 与 `lib/client.js` 不变；契约测试改为形态无关（包注册 或 内联键，二者必有其一） |
+| `dsh-lsp` / `dsh-lsp-stdio` 发到 npm | alpha **默认树里仍然没有**（发布了但没随宿主打包） | lsp 门控与「实况绊线」保持正确，README 文案不变 |
+| `dsh-session-persistence-sqlite` | 默认存档仍是 `session.v4.jsonl(.zstd)`，sqlite 只是可选后端 | 三个验证脚本的存档校验逻辑不变 |
+| dsh-session 拆分 / Cordis emit 聚合 | omd 读的 `agent.session.header.{id,cwd,delegationDepth,origin}`、`session.requestHeader()` 在位；监听器自身不抛错 | 无改动；真实轮次（注入落盘、命令追问、子代理派发）全绿 |
+| `dsh-session-auto-resume`、HMR 机制 | 续跑插件不在默认组合；未做行为级验证 | 记入 §8 债务：纳入默认组合前需核 pre-step 扫描与 goal 需 disarmed 的语义 |
+
+顺带看到的生态面（非 omd）：`dsh-file-mount@0.5.2` 因 peer 钉在 `^0.1.5-rc.1` 被 alpha 跳过；`better-sidebar` import `./surface` 失败——升级到 0.2.3 前这些第三方插件要先升。
 **peerDependencies 如实标注**（`peerDependenciesMeta`）：
 
 | peer | optional | 为什么 |
@@ -106,24 +123,26 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 
 按序执行；任何一步红都不要带着侥幸上线。
 
-1. **抬钉**：`package.json` devDependencies 里 `@deepseek-ai/dsh-*` 精确 pin 改成新宿主版本（`npm install --legacy-peer-deps`）；若新宿主是 0.3 线，同时评估 `engines.dsh` / peer 范围。
-2. **`cd D:\omd && npm test`**：重点看 `tests/compat/*`（宿主真模块 oracle）——
+1. **预飞行新宿主线**（第 2 步抬钉、碰全局安装之前）：`node scripts/preflight-host.mjs --version <新版本> --e2e`——临时目录装该版本（不碰全局与 profile），oracle + 三个真实轮次给出红/绿清单；红了按清单适配，全绿才继续，并把版本线纳入 `engines.dsh`（先证明再纳入，见 §1.1）。宿主对 engines 不满足的插件会整包跳过，所以不预飞行就抬钉等于拿生产实例做实验。
+2. **抬钉**：`package.json` devDependencies 里 `@deepseek-ai/dsh-*` 精确 pin 改成新宿主版本（`npm install --legacy-peer-deps`）；若新宿主是 0.3 线，同时评估 `engines.dsh` / peer 范围。
+3. **`cd D:\omd && npm test`**：重点看 `tests/compat/*`（宿主真模块 oracle）——
    - `v4-admission`：宿主准入规则变了会红（退役形态/裸字符串的宿主原话也钉在里面）；
    - `host-seams`：seam 被删/改名（`super(ctx, key)` 不匹配）、`dsh.client.inject` 的 id 在前端 bundle 消失、`dsh-lsp` 开始分发——都会红；
    - `package-peer-range`：宿主真实版本越出 range 会红。
    宿主缺席的环境默认红；`OMD_HOST_ORACLE=skip` 可显式跳过，`DSH_HOST_ROOT` 可指定宿主目录。
-3. **`node scripts/verify-host-turn.mjs`**：建一次性 `webtest` profile（web 的 patch 层 + node_modules junction，web-app→headless），用 vault 的 `SAKURA_API_KEY` 跑一次真实轮次，校验：无 `format v4 message requires a producer-owned source kind`、新存档每行过宿主行准入、含 `plugin:oh-my-dsh:keyword-hook` 注入、未写模式状态、pending 条目全部可解释、web profile 的 node_modules 完好。**收尾先 `cmd /c rmdir` 删 junction 再删目录**（脚本已内置）。
-4. **`node ~/.dsh/cache/scan-all-archives.mjs`**：全量存档扫（v3 走真迁移、v4 走真准入），必须仍 **0 失败**。
-5. **重启 `dsh web`**：旧实例占 3080 时新实例会 EADDRINUSE 致命退出——先 `taskkill` 旧 PID。**失败启动会吃掉 profile node_modules 里的 junction**：启动失败后查 `Get-Item node_modules\@deepseek-ai\{cosmokit,schemastery}).LinkType`（应为 Junction → 宿主树）并重跑 `~/.dsh/cache/fix-profile-junctions-2026-11-02.ps1`（2026-12-02 起对齐 scoped 名；每次 pnpm 插件操作后同理）。从控制台直接启动时 stdout 不落文件——在会话里调 `omd_context_audit` 看当前请求的 `tools.omdCount`（无 `ctx.lsp` 缝宿主上 = 37）即可从进程内证明 omd 已激活且 `omd_lsp_query` 未被广告。
-6. **看启动 stdout**：`N entries did not activate` 的每条 pending 都要能解释（web 组合下不应有 web-only 以外的 pending）。
-7. **看首页 HTML** `globalThis["__DSH_BOOT__"].entries[]`：每个插件的 `inject` 列表（宿主会剔除已删 seam）——omd 的客户端条目 inject 三个 id 都在。
-8. **`dsh plugin --profile web list`**：omd 以 `link:D:/omd` 装在 web profile；`/omd-doctor` 验装（能力矩阵里 `codeIntel` 行应说明 `omd_lsp_query 未注册`）。
+4. **`node scripts/verify-host-turn.mjs`**：建一次性 `webtest` profile（web 的 patch 层 + node_modules junction，web-app→headless），用 vault 的 `SAKURA_API_KEY` 跑一次真实轮次，校验：无 `format v4 message requires a producer-owned source kind`、新存档每行过宿主行准入、含 `plugin:oh-my-dsh:keyword-hook` 注入、未写模式状态、pending 条目全部可解释、web profile 的 node_modules 完好。**收尾先 `cmd /c rmdir` 删 junction 再删目录**（脚本已内置）。
+5. **`node ~/.dsh/cache/scan-all-archives.mjs`**：全量存档扫（v3 走真迁移、v4 走真准入），必须仍 **0 失败**。
+6. **重启 `dsh web`**：旧实例占 3080 时新实例会 EADDRINUSE 致命退出——先 `taskkill` 旧 PID。**失败启动会吃掉 profile node_modules 里的 junction**：启动失败后查 `Get-Item node_modules\@deepseek-ai\{cosmokit,schemastery}).LinkType`（应为 Junction → 宿主树）并重跑 `~/.dsh/cache/fix-profile-junctions-2026-11-02.ps1`（2026-12-02 起对齐 scoped 名；每次 pnpm 插件操作后同理）。从控制台直接启动时 stdout 不落文件——在会话里调 `omd_context_audit` 看当前请求的 `tools.omdCount`（无 `ctx.lsp` 缝宿主上 = 37）即可从进程内证明 omd 已激活且 `omd_lsp_query` 未被广告。
+7. **看启动 stdout**：`N entries did not activate` 的每条 pending 都要能解释（web 组合下不应有 web-only 以外的 pending）。
+8. **看首页 HTML** `globalThis["__DSH_BOOT__"].entries[]`：每个插件的 `inject` 列表（宿主会剔除已删 seam）——omd 的客户端条目 inject 三个 id 都在。
+9. **`dsh plugin --profile web list`**：omd 以 `link:D:/omd` 装在 web profile；`/omd-doctor` 验装（能力矩阵里 `codeIntel` 行应说明 `omd_lsp_query 未注册`）。
 
 ## 7. 验证入口
 
 | 入口 | 作用 | 副作用 |
 |---|---|---|
 | `npm test` | 全量（含 `tests/compat/` 宿主 oracle） | 无 |
+| `node scripts/preflight-host.mjs --version <v> [--e2e]` | **新宿主线的预飞行**：临时目录装该版本（不碰全局与 profile）→ oracle 套件 → `--e2e` 时临时放宽 `engines.dsh` 跑下面三个脚本 → 还原；退出码 0 才可把它纳入 engines 范围（2026-12-09 对 0.2.3-alpha.4 首跑：oracle 65/65、三脚本全绿） | 临时目录约 1.1 GB（可 `--skip-install` 复用）；`--e2e` 同下三项的消耗 |
 | `node scripts/verify-host-turn.mjs` | 真实轮次 + 新存档准入（headless） | 新建并清理一次性 profile；`~/.dsh/sessions` 新增一个会话存档（只读校验，不删） |
 | `node scripts/verify-cancel-e2e.mjs` | `/omd-cancel` 对真宿主 goals 服务的直接暂停路径（见下） | 新建并清理一次性 **web** 实例（`--port 0`，不碰 3080）；新增一个会话存档；消耗数轮模型 |
 | `node scripts/verify-delegate-e2e.mjs` | `omd_delegate` 真派发：扁平 `startActivation` spec → 宿主 dsh-subagent 真起子代理并返回（2026-12-03 抓出 0.9.0 起 `omd_delegate` 完全不可用的那类检查） | 同上（默认 `--test-profile webtest3`）；消耗数轮模型 |
@@ -148,6 +167,7 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 ## 8. 仍然遗留的兼容性债务
 
 - **客户端 `slots` 服务名无法静态钉死**：`@deepseek-ai/dsh-client-ui-slots` 是前端 bundle 内联的压缩模块，服务名在产物里不以字面量出现；契约测试只能钉「模块键存在 + `sidebar.right.pane.tab` 槽位名在 sidebar-right 包里」。真正端到端只有 GUI 里看 HUD 面板。
+- 0.2.3-alpha 的 `dsh-session-auto-resume`（实验性续跑）与 HMR 新机制未做行为级验证——两者都不在默认组合；若日后进默认组合，需核 pre-step 对「已认领用户消息」的扫描与 goal 需人类轮次 resume 的语义（oracle 与三个真实轮次已全绿，见 §1.1）。
 - **`omd_delegate` 的 legacy `start(provider, request)` 回退路径**只被单测的假服务覆盖，没有对真实 0.2.0 宿主的 exercised 证据——既然 range 已抬到 0.2.2，这段回退可以择期删除。
 - **0.2.2-rc.1～rc.4 没有单独实测**：按线成员身份纳入 range；若某个 rc 缺 subagent-names 之类特性，只有 probe 矩阵会暴露。
 - **`scan-all-archives.mjs` / `fix-profile-junctions-*.ps1` 仍在 `~/.dsh/cache`**，不在仓内（本仓收了 `scripts/verify-host-turn.mjs` 与 `scripts/verify-cancel-e2e.mjs` 两个真实轮次入口）。junction 脚本 2026-12-02 起对齐 scoped 名 `@deepseek-ai/{cosmokit,schemastery}`（profile 内 20 处 import 全是 scoped、裸名 0 处）。

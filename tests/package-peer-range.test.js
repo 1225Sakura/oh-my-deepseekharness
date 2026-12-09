@@ -37,19 +37,18 @@ const DSH_PEERS = [
 // tools/skills/systemPrompt/commands 为 CORE_SERVICES（缺失即抛错），storage/subagents 进 inject 全量。
 // 真正的软依赖只有 dsh-llm / dsh-storage-domain（动态 import + try/catch 降级路径）。
 const HARD_PEERS = ['@deepseek-ai/dsh-tools', '@deepseek-ai/dsh-system-prompt', '@deepseek-ai/dsh-commands', '@deepseek-ai/dsh-skill', '@deepseek-ai/dsh-subagent', '@deepseek-ai/dsh-storage'];
-// 上限 `<0.2.3-0`（2026-12-09 收窄，原 `<0.3.0-0`）：0.2.3-alpha 线有一组直接打到 omd 的破坏性变更
-// （dsh-session 拆分/弃用 Session.create、Cordis 错误与 emit 聚合语义、HMR 机制、React 模块注入、
-// dsh-session-persistence-sqlite、dsh-session-auto-resume、dsh-client-ui-slots 成包、dsh-lsp 开始分发），
-// 未经预飞行验证不放行——与缺口 3 同一纪律：「能过闸门但会坏」比装不上更糟。预适配通过后再放宽。
-// `-0` 下界把 0.2.3 的全部预发布挡在外面（宿主 includePrerelease:true 判定）。
-const RANGE = '>=0.2.2-rc.1 <0.2.3-0';
+// 上限 `<0.3.0-0`：排除 0.3.0 全部预发布的标准写法（宿主 includePrerelease:true 判定，裸 `<0.3.0` 会把
+// 0.3.0-rc.1 放进来，`-0` 下界把 rc 线挡在外面）。
+// 0.2.3 线的纳入经过预飞行（2026-12-09）：先收窄到 `<0.2.3-0` 不放行未验证宿主，再用临时安装的
+// 0.2.3-alpha.4 跑 oracle + 三个真实轮次脚本，全绿后放宽——与缺口 3 同一纪律：先证明再纳入。
+const RANGE = '>=0.2.2-rc.1 <0.3.0-0';
 // 宿主判定口径（dsh-app-boot satisfies()）
 const OPTS = { includePrerelease: true };
 
-// 版本样本矩阵（npm 实际发布线 + 假想稳定版）：0.2.2 rc 线地板 + 实装 rc.5 + 0.2.2 稳定
-const IN_RANGE = ['0.2.2-rc.1', '0.2.2-rc.5', '0.2.2', '0.2.2-rc.9'];
-// 范围外：0.1.x 旧线、0.2.0/0.2.1 线（API 未冻结、无 subagent-names）、0.2.2 alpha 线、**0.2.3 全线（含预发布，预适配前不放行）**、0.3.0 及其 rc
-const OUT_OF_RANGE = ['0.1.7-rc.1', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-rc.5', '0.2.2-alpha.3', '0.2.3-0', '0.2.3-alpha.1', '0.2.3-alpha.4', '0.2.3', '0.3.0-rc.1', '0.3.0', '1.0.0'];
+// 版本样本矩阵（npm 实际发布线 + 假想稳定版）：0.2.2 rc 线地板 + 实装 rc.5 + 预飞行验证过的 0.2.3-alpha.4 + 后续 0.2.x
+const IN_RANGE = ['0.2.2-rc.1', '0.2.2-rc.5', '0.2.2', '0.2.3-alpha.4', '0.2.3', '0.2.9'];
+// 范围外：0.1.x 旧线、0.2.0/0.2.1 线（API 未冻结、无 subagent-names）、0.2.2 alpha 线、0.3.0 及其 rc
+const OUT_OF_RANGE = ['0.1.7-rc.1', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-rc.5', '0.2.2-alpha.3', '0.3.0-rc.1', '0.3.0', '1.0.0'];
 
 describe('peer range 覆盖（package.json vs 已知宿主版本线，宿主同口径 includePrerelease）', () => {
   test('8 个 @deepseek-ai/dsh-* peer 全部在册（含 0.9.1 新增的 dsh-subagent）', () => {
@@ -67,14 +66,14 @@ describe('peer range 覆盖（package.json vs 已知宿主版本线，宿主同�
     }
   });
 
-  test('0.1.x 旧线与 0.2.0/0.2.1 线已从 range 移除（0.9.1 抬下限）；0.2.3 线在预适配前被上限挡住', () => {
+  test('0.1.x 旧线与 0.2.0/0.2.1 线已从 range 移除（0.9.1 抬下限）；0.2.3 线经预飞行后纳入', () => {
     for (const name of DSH_PEERS) {
       expect(pkg.peerDependencies[name], name).not.toMatch(/0\.1\.|0\.2\.0|0\.2\.1/);
     }
     expect(pkg.engines.dsh).not.toMatch(/0\.1\.|0\.2\.0|0\.2\.1/);
     for (const name of ['engines.dsh', ...DSH_PEERS]) {
       const range = name === 'engines.dsh' ? pkg.engines.dsh : pkg.peerDependencies[name];
-      expect(semver.satisfies('0.2.3-alpha.4', range, OPTS), name + ' 不得放行未验证的 0.2.3 预发布').toBe(false);
+      expect(semver.satisfies('0.2.3-alpha.4', range, OPTS), name + ' 应纳入预飞行已验证的 0.2.3-alpha.4').toBe(true);
     }
   });
 
@@ -126,10 +125,13 @@ describe.skipIf(!hostRoot)('对本机已安装宿主的真实版本断言', () =
       expect(JSON.parse(readFileSync(manifest, 'utf8')).version, name).toBe(v);
     }
   });
-  test('devDependencies 钉死的宿主包版本与已安装宿主一致（测试面与实装同源）', () => {
+  test('devDependencies 钉死的宿主包版本在支持范围内；对默认已安装宿主须与之一致（预飞行 DSH_HOST_ROOT 指别的线时不要求一致）', () => {
     const v = hostVersion(hostRoot);
+    const preflight = Boolean(process.env.DSH_HOST_ROOT);
     const pinned = Object.entries(pkg.devDependencies).filter(([k]) => k.startsWith('@deepseek-ai/dsh-'));
     expect(pinned.length).toBeGreaterThan(0);
+    for (const [, range] of pinned) expect(semver.satisfies(range, RANGE, OPTS), `钉死值 ${range} 须在支持范围 ${RANGE} 内`).toBe(true);
+    if (preflight) { console.log(`INFO  预飞行宿主 ${v}；devDeps 钉死 ${pinned[0][1]}（主验证线，不要求与预飞行宿主一致）`); return; }
     for (const [name, range] of pinned) {
       expect(semver.satisfies(v, range, OPTS), `${name}@${range} 与宿主 ${v} 不一致`).toBe(true);
     }

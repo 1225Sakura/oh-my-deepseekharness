@@ -23,7 +23,7 @@ import { join, basename } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import zlib from 'node:zlib';
 import { randomUUID } from 'node:crypto';
-import { FatalError, assertDistinctProfiles, cleanupThrowaway, killTree, fatal } from './lib/throwaway-profile.mjs';
+import { FatalError, assertDistinctProfiles, cleanupThrowaway, killTree, fatal, resolveSeamsDir } from './lib/throwaway-profile.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (name, dflt) => { const i = argv.indexOf('--' + name); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : dflt; };
@@ -31,11 +31,11 @@ const HOME = process.env.USERPROFILE || process.env.HOME;
 const SRC_PROFILE = flag('profile', 'web');
 const TEST_PROFILE = flag('test-profile', 'webtest2');
 const KEEP = argv.includes('--keep');
-const READY_TIMEOUT_MS = Number(flag('ready-timeout-ms', '240000'));
+const READY_TIMEOUT_MS = Number(flag('ready-timeout-ms', '900000')); // 人类轮次可能很长（模型把多步塞进一个 run_code；2026-12-09 预飞行实测 >5 分钟）
 const WEB = join(HOME, '.dsh', 'profiles', SRC_PROFILE);
 const TEST = join(HOME, '.dsh', 'profiles', TEST_PROFILE);
 const HOST_ROOT = process.env.DSH_HOST_ROOT || join(HOME, 'AppData', 'Roaming', 'npm', 'node_modules', '@deepseek-ai', 'dsh');
-const HOST = join(HOST_ROOT, 'node_modules', '@deepseek-ai');
+const HOST = resolveSeamsDir(HOST_ROOT); // 嵌套（全局安装）与平铺（npm --prefix 临时安装，预飞行）两种布局都可
 const DSH_BIN = join(HOST_ROOT, 'lib', 'bin.js');
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai';
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -119,14 +119,26 @@ const TASK = 'autopilot 模式：第一步先调用 create_goal 创建目标（o
 await must('session/prompt', { request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: TASK }], clientTimeZone: TZ } });
 console.log('== autopilot 提示已发送');
 
-// ---- 4. 就绪：宿主 /goal 回显 Status: active（真 goals 服务的权威读面）----
+// ---- 4. 就绪：先等人类轮次结束（turn/end），再看宿主 /goal 回显（真 goals 服务的权威读面）----
+// 为什么要等 turn/end：/omd-cancel 的 goal 暂停在命令层**立即**执行。若人类轮次还在跑、模型把 create_goal 放在一个很长的
+// run_code 末尾（2026-12-09 预飞行实测：goal 到存档第 213 行才建），过早发 /omd-cancel 会如实得到「当前会话无 goal」，
+// 随后模型才建出 active goal——纯脚本竞态。goal 只能在人类轮次创建（requireDirectHuman），turn/end 后其状态即终态。
 async function goalStatus() { try { return commandText(await command('/goal')); } catch { return ''; } }
-let status = '';
-for (const until = Date.now() + READY_TIMEOUT_MS; Date.now() < until && !/Status: active/.test(status);) { await sleep(3000); status = await goalStatus(); }
+async function waitHumanTurnEnd(budgetMs) {
+  for (const until = Date.now() + budgetMs; Date.now() < until;) {
+    await sleep(3000);
+    let p = ''; try { p = await pageText(); } catch { continue; }
+    if (/turn\/end/.test(p)) return true;
+  }
+  return false;
+}
+const turnEnded = await waitHumanTurnEnd(READY_TIMEOUT_MS);
+check('人类轮次已结束（turn/end；goal 只能在人类轮次创建，之后状态即终态）', turnEnded);
+const status = await goalStatus();
 console.log('INFO  /goal 探测回显: ' + status.replace(/\n/g, ' | ').slice(0, 300));
 check('目标已创建且处于 active（宿主 /goal 回显）', /Status: active/.test(status));
 
-// ---- 5. /omd-cancel 一次（与 create_goal 提交的竞态允许再试一次）----
+// ---- 5. /omd-cancel（人类轮次已结束，goal 状态终态；保留一次重试以防宿主异步落账）----
 let cancelEcho = '';
 for (let attempt = 1; attempt <= 2; attempt++) {
   cancelEcho = commandText(await command('/omd-cancel'));
