@@ -8,7 +8,7 @@
 
 | 项 | 值 | 依据 |
 |---|---|---|
-| `engines.dsh` | `>=0.2.2-rc.1 <0.3.0-0` | 宿主 `dsh-app-boot` 以 `semver.satisfies(v, range, { includePrerelease: true })` 判定；有 `engines.dsh` 时它独自决定，peer 范围被忽略 |
+| `engines.dsh` | `>=0.2.2-rc.1 <0.2.3-0` | 宿主 `dsh-app-boot` 以 `semver.satisfies(v, range, { includePrerelease: true })` 判定；有 `engines.dsh` 时它独自决定，peer 范围被忽略。**上限 `<0.2.3-0`**（2026-12-09）：0.2.3-alpha 线未验证不放行（见 §1.1） |
 | 实测版本 | **0.2.2-rc.5**（全局 npm，devDeps 精确钉死） | `tests/package-peer-range.test.js` 对本机已安装宿主真实版本断言 |
 | Node | `>=22.19.0` | 宿主同款下限（`zlib.zstdDecompressSync` 等） |
 | 宿主 bundled | cosmokit 1.9.0 / schemastery 3.19.0 / cordis 4.1.0 | peer `@deepseek-ai/schemastery ^3.18.2`；仓内 devDeps `@deepseek-ai/cordis 4.1.0` |
@@ -18,6 +18,8 @@
 1. team 协作协议与 `omd_delegate({ name })` 依赖宿主 **0.2.2 线的 subagent-names**（`startActivation({ name })` / `send_message({ agent })` / `list_agents` 按名）。低线上协议文案会让模型去用不存在的参数与寻址。
 2. `dsh-subagent` 的 spawn API 在 0.2.0→0.2.1 无 deprecation 断裂（`start(provider, request)` → `startActivation(spec)`，`lib/delegate.js` 仍保留 legacy 回退），证明 0.2.2 之前的 rc 线插件 API 未冻结。
 3. 如实原则：仓内全部真模块测试只对 0.2.2-rc.5 跑过——只声称被 exercised 的线。`0.2.2-alpha.x` 是 alpha 线，`>=0.2.2-rc.1` 自然排除；`<0.3.0-0` 把 0.3.0 的 rc 线挡在外面。
+
+**1.1 为什么上限挡住 0.2.3（预适配前）**：dsh v0.2.3-alpha.4（2026-11-18 后连发）的发布说明里有一组直接打到 omd 的变更——dsh-session 拆分并弃用 `Session.create`；Cordis 服务访问错误的生成方式与 `ctx.emit()` 聚合语义（监听器同步错误聚合成 `AggregateError`）；HMR 改为「仅从已求值模块读取插件」；React 模块加载可替换注入实现；新增 `dsh-session-persistence-sqlite`（存档后端可能不再是 jsonl/zstd——三个验证脚本的存档校验假设它）、`dsh-session-auto-resume`（实验性续跑，与 keyword-hook 的 pre-step 扫描/goal 需 disarmed 的语义要核）；`dsh-client-ui-slots` 从前端内联模块变成真包、`dsh-lsp`/`dsh-lsp-stdio` 开始随宿主分发；推理档位扩到 `xhigh`、取消 Off。原范围 `<0.3.0-0` 会**放行** 0.2.3-alpha——与缺口 3 同类的「能过闸门但会坏」，所以先收窄到 `<0.2.3-0`，预飞行（临时目录装 alpha，`DSH_HOST_ROOT` 指过去跑 oracle + 三个真实轮次脚本）逐条适配后再放宽。
 
 **peerDependencies 如实标注**（`peerDependenciesMeta`）：
 

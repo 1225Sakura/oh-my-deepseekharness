@@ -32,7 +32,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.1 <0.2.3-0"
   },
   "files": [
     "lib",
@@ -60,14 +60,14 @@
     "prepublishOnly": "npm test"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-commands": ">=0.2.2-rc.1 <0.3.0-0",
-    "@deepseek-ai/dsh-llm": ">=0.2.2-rc.1 <0.3.0-0",
-    "@deepseek-ai/dsh-skill": ">=0.2.2-rc.1 <0.3.0-0",
-    "@deepseek-ai/dsh-storage": ">=0.2.2-rc.1 <0.3.0-0",
-    "@deepseek-ai/dsh-storage-domain": ">=0.2.2-rc.1 <0.3.0-0",
-    "@deepseek-ai/dsh-subagent": ">=0.2.2-rc.1 <0.3.0-0",
-    "@deepseek-ai/dsh-system-prompt": ">=0.2.2-rc.1 <0.3.0-0",
-    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.1 <0.3.0-0",
+    "@deepseek-ai/dsh-commands": ">=0.2.2-rc.1 <0.2.3-0",
+    "@deepseek-ai/dsh-llm": ">=0.2.2-rc.1 <0.2.3-0",
+    "@deepseek-ai/dsh-skill": ">=0.2.2-rc.1 <0.2.3-0",
+    "@deepseek-ai/dsh-storage": ">=0.2.2-rc.1 <0.2.3-0",
+    "@deepseek-ai/dsh-storage-domain": ">=0.2.2-rc.1 <0.2.3-0",
+    "@deepseek-ai/dsh-subagent": ">=0.2.2-rc.1 <0.2.3-0",
+    "@deepseek-ai/dsh-system-prompt": ">=0.2.2-rc.1 <0.2.3-0",
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.1 <0.2.3-0",
     "@deepseek-ai/schemastery": "^3.18.2"
   },
   "peerDependenciesMeta": {

@@ -37,16 +37,19 @@ const DSH_PEERS = [
 // tools/skills/systemPrompt/commands 为 CORE_SERVICES（缺失即抛错），storage/subagents 进 inject 全量。
 // 真正的软依赖只有 dsh-llm / dsh-storage-domain（动态 import + try/catch 降级路径）。
 const HARD_PEERS = ['@deepseek-ai/dsh-tools', '@deepseek-ai/dsh-system-prompt', '@deepseek-ai/dsh-commands', '@deepseek-ai/dsh-skill', '@deepseek-ai/dsh-subagent', '@deepseek-ai/dsh-storage'];
-// `<0.3.0-0` 是排除 0.3.0 全部预发布的标准写法：宿主用 includePrerelease:true 判定，
-// 裸 `<0.3.0` 会把 0.3.0-rc.1 也放进来（实测），`-0` 下界把 rc 线挡在外面。
-const RANGE = '>=0.2.2-rc.1 <0.3.0-0';
+// 上限 `<0.2.3-0`（2026-12-09 收窄，原 `<0.3.0-0`）：0.2.3-alpha 线有一组直接打到 omd 的破坏性变更
+// （dsh-session 拆分/弃用 Session.create、Cordis 错误与 emit 聚合语义、HMR 机制、React 模块注入、
+// dsh-session-persistence-sqlite、dsh-session-auto-resume、dsh-client-ui-slots 成包、dsh-lsp 开始分发），
+// 未经预飞行验证不放行——与缺口 3 同一纪律：「能过闸门但会坏」比装不上更糟。预适配通过后再放宽。
+// `-0` 下界把 0.2.3 的全部预发布挡在外面（宿主 includePrerelease:true 判定）。
+const RANGE = '>=0.2.2-rc.1 <0.2.3-0';
 // 宿主判定口径（dsh-app-boot satisfies()）
 const OPTS = { includePrerelease: true };
 
-// 版本样本矩阵（npm 实际发布线 + 假想稳定版）：0.2.2 rc 线地板 + 实装 rc.5 + 后续 0.2.x 预发布/稳定
-const IN_RANGE = ['0.2.2-rc.1', '0.2.2-rc.5', '0.2.2', '0.2.3-alpha.1', '0.2.9'];
-// 范围外：0.1.x 旧线、0.2.0/0.2.1 线（API 未冻结、无 subagent-names）、0.2.2 alpha 线、0.3.0 及其 rc
-const OUT_OF_RANGE = ['0.1.7-rc.1', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-rc.5', '0.2.2-alpha.3', '0.3.0-rc.1', '0.3.0', '1.0.0'];
+// 版本样本矩阵（npm 实际发布线 + 假想稳定版）：0.2.2 rc 线地板 + 实装 rc.5 + 0.2.2 稳定
+const IN_RANGE = ['0.2.2-rc.1', '0.2.2-rc.5', '0.2.2', '0.2.2-rc.9'];
+// 范围外：0.1.x 旧线、0.2.0/0.2.1 线（API 未冻结、无 subagent-names）、0.2.2 alpha 线、**0.2.3 全线（含预发布，预适配前不放行）**、0.3.0 及其 rc
+const OUT_OF_RANGE = ['0.1.7-rc.1', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-rc.5', '0.2.2-alpha.3', '0.2.3-0', '0.2.3-alpha.1', '0.2.3-alpha.4', '0.2.3', '0.3.0-rc.1', '0.3.0', '1.0.0'];
 
 describe('peer range 覆盖（package.json vs 已知宿主版本线，宿主同口径 includePrerelease）', () => {
   test('8 个 @deepseek-ai/dsh-* peer 全部在册（含 0.9.1 新增的 dsh-subagent）', () => {
@@ -64,11 +67,15 @@ describe('peer range 覆盖（package.json vs 已知宿主版本线，宿主同�
     }
   });
 
-  test('0.1.x 旧线与 0.2.0/0.2.1 线已从 range 移除（0.9.1 抬下限）', () => {
+  test('0.1.x 旧线与 0.2.0/0.2.1 线已从 range 移除（0.9.1 抬下限）；0.2.3 线在预适配前被上限挡住', () => {
     for (const name of DSH_PEERS) {
       expect(pkg.peerDependencies[name], name).not.toMatch(/0\.1\.|0\.2\.0|0\.2\.1/);
     }
     expect(pkg.engines.dsh).not.toMatch(/0\.1\.|0\.2\.0|0\.2\.1/);
+    for (const name of ['engines.dsh', ...DSH_PEERS]) {
+      const range = name === 'engines.dsh' ? pkg.engines.dsh : pkg.peerDependencies[name];
+      expect(semver.satisfies('0.2.3-alpha.4', range, OPTS), name + ' 不得放行未验证的 0.2.3 预发布').toBe(false);
+    }
   });
 
   for (const name of ['engines.dsh', ...DSH_PEERS]) {
