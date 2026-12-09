@@ -1,7 +1,8 @@
 ---
 name: best-practice-research
 description: Use when a best-practice question needs bounded research — official upstream evidence first, sourced recommendations and a clear handoff.
-when-to-use: A task depends on current external best practices, version-aware guidance, standards, official recommendations, or upstream behavior for an already chosen technology. Not for fully repo-local answers (use explore/research) or dependency adoption/comparison decisions.
+metadata:
+  omd-when-to-use: A task depends on current external best practices, version-aware guidance, standards, official recommendations, or upstream behavior for an already chosen technology. Not for fully repo-local answers (use explore/research) or dependency adoption/comparison decisions.
 ---
 
 # Best-Practice Research

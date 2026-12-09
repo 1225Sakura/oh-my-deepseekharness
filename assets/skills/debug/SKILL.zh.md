@@ -1,7 +1,8 @@
 ---
 name: debug
 description: 用模式状态、notepad、日志与聚焦复现来诊断当前 omd 会话或仓库状态
-when-to-use: 用户想诊断当前 omd/DeepSeek-Harness 会话问题、工作流断裂或费解的运行时行为——模式卡住、state 过期、编排异常。在隔离出失败点之前不开修复处方。
+metadata:
+  omd-when-to-use: 用户想诊断当前 omd/DeepSeek-Harness 会话问题、工作流断裂或费解的运行时行为——模式卡住、state 过期、编排异常。在隔离出失败点之前不开修复处方。
 ---
 
 # debug（诊断）

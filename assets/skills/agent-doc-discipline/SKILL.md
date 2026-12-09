@@ -1,7 +1,8 @@
 ---
 name: agent-doc-discipline
 description: Use when writing or editing agent-facing docs, specs, tickets, or .dsh/skills files — every rule checkable with a why, steps before references, one home per meaning.
-when-to-use: Creating or editing any document an agent reads to act — AGENTS.md / CLAUDE.md, specs, plans, tickets, skill files under `.dsh/skills/`. The companion of minimal-code-discipline: that one disciplines code, this one disciplines papers.
+metadata:
+  omd-when-to-use: Creating or editing any document an agent reads to act — AGENTS.md / CLAUDE.md, specs, plans, tickets, skill files under `.dsh/skills/`. The companion of minimal-code-discipline: that one disciplines code, this one disciplines papers.
 ---
 
 # Agent Doc Discipline

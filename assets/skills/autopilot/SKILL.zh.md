@@ -1,8 +1,9 @@
 ---
 name: autopilot
-tier: core
 description: 从一句话想法到验证通过的可用代码的全自治流水线，基于 dsh 原生 goal 续跑机制驱动
-when-to-use: 用户想要从想法到可用代码的端到端全自治执行（"autopilot"、"full auto"、"帮我做一个…"）；任务跨越规划、实现、QA、验证多个阶段。 quick fix、头脑风暴、单一聚焦改动不要用本模式。
+metadata:
+  omd-when-to-use: 用户想要从想法到可用代码的端到端全自治执行（"autopilot"、"full auto"、"帮我做一个…"）；任务跨越规划、实现、QA、验证多个阶段。 quick fix、头脑风暴、单一聚焦改动不要用本模式。
+  omd-tier: core
 ---
 
 # autopilot

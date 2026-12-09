@@ -1,7 +1,8 @@
 ---
 name: drydock
 description: Use when laying a repo shared harness (context, rules, tools, standards) across CLAUDE.md, project skills, design-system, and scripts — once per repo; --check re-audits drift.
-when-to-use: Starting a repo that humans and agents will both build on; knowledge lives in people's heads and chat history instead of files; onboarding should happen by reading, not by asking. Not for throwaway prototypes with no collaborators; on a repo already running the harness, use --check instead.
+metadata:
+  omd-when-to-use: Starting a repo that humans and agents will both build on; knowledge lives in people's heads and chat history instead of files; onboarding should happen by reading, not by asking. Not for throwaway prototypes with no collaborators; on a repo already running the harness, use --check instead.
 ---
 
 # Drydock

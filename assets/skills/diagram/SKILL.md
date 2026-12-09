@@ -1,7 +1,8 @@
 ---
 name: diagram
 description: Use when prose must carry structure — control flow, call depth, ownership, or change shape as pseudocode, call tree, file tree, Mermaid, or diff; skip when prose already answers.
-when-to-use: 回复/报告里需要承载结构（控制流、调用深度、模块归属、变更形态）时，选最小视觉；散文已能回答就不画。
+metadata:
+  omd-when-to-use: 回复/报告里需要承载结构（控制流、调用深度、模块归属、变更形态）时，选最小视觉；散文已能回答就不画。
 ---
 
 **Diagrams are load-bearing, not decoration.** Reach for one only when prose forces the reader to hold a whole shape in their head at once — then pick the smallest view that lets them see the shape instead of reconstructing it from sentences. Everything renders in the conversation as text blocks or Mermaid; at most one artifact file is ever written.

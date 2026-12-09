@@ -1,7 +1,8 @@
 ---
 name: minimal-prose-discipline
 description: Use when writing agent-to-human prose (replies, reports, handoff pointers) — protected core never rewritten, filler banned, compression never loses meaning.
-when-to-use: agent 对人发言（回复、报告、交接指针）落笔时套用；工件（代码/文档/笔记）各有 companion 纪律，不在本卡范围。
+metadata:
+  omd-when-to-use: agent 对人发言（回复、报告、交接指针）落笔时套用；工件（代码/文档/笔记）各有 companion 纪律，不在本卡范围。
 ---
 
 The test every line must pass: **either substance, or a sentence the reader needs to act.** This is a writing-time discipline, not a mode — no session state, nothing always-on. You reach for it when about to write to a human, the way minimal-code-discipline is reached for when about to code. It compresses the style, never the language: reply in the user's language (omd Config `language`), and the discipline never justifies a language switch.

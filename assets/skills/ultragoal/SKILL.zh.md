@@ -1,7 +1,8 @@
 ---
 name: ultragoal
 description: 持久多目标工程——有序 story、尝试计数与逐 story 证据持久化在 .omd/ultragoal 下，由 dsh 原生 goal 机制（create_goal/update_goal）驱动，收尾带评审门禁
-when-to-use: 用户要一个跨会话/worktree 持久跟踪的大型多步骤工程（"ultragoal"、"把这个当持久目标跟踪"、"多 story 工程"）——比单个改动大（单个改动用 ralph 或直接委派），且要带最终质量门禁的执行而非纯规划产物（纯规划用 plan）。
+metadata:
+  omd-when-to-use: 用户要一个跨会话/worktree 持久跟踪的大型多步骤工程（"ultragoal"、"把这个当持久目标跟踪"、"多 story 工程"）——比单个改动大（单个改动用 ralph 或直接委派），且要带最终质量门禁的执行而非纯规划产物（纯规划用 plan）。
 ---
 
 # ultragoal —— 持久多目标工程

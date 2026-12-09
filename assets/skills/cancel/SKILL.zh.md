@@ -1,8 +1,9 @@
 ---
 name: cancel
-tier: core
 description: 取消任何活跃的 omd 执行模式（autopilot、ralph、team、ralplan、deep-interview）并清理模式状态
-when-to-use: 由 `cancelomd` / `stopomd` 关键词或 `/omd-cancel` 命令触发；也用于模式活跃时用户说停、或模式完成后需要正规清理状态。刻意不匹配裸 "cancel"/"stop"，防日常用语误触发。
+metadata:
+  omd-when-to-use: 由 `cancelomd` / `stopomd` 关键词或 `/omd-cancel` 命令触发；也用于模式活跃时用户说停、或模式完成后需要正规清理状态。刻意不匹配裸 "cancel"/"stop"，防日常用语误触发。
+  omd-tier: core
 ---
 
 # cancel（取消）

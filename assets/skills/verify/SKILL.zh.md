@@ -1,8 +1,9 @@
 ---
 name: verify
-tier: core
 description: 宣称完成之前，验证改动真的有效
-when-to-use: 用户需要确认某个功能、修复或重构确实有效——宣称完成之前、commit 之前，或实现之后的独立验证环节（omd-agent-verifier 通道）。不用于编写改动本身。
+metadata:
+  omd-when-to-use: 用户需要确认某个功能、修复或重构确实有效——宣称完成之前、commit 之前，或实现之后的独立验证环节（omd-agent-verifier 通道）。不用于编写改动本身。
+  omd-tier: core
 ---
 
 # verify（验证）

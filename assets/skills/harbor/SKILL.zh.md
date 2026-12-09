@@ -1,7 +1,8 @@
 ---
 name: harbor
 description: 外部工作的港湾 intake——船长只处理未决决策。扫荡进来的 issue 与 PR，处置前核实每个论断，复用每个已做的决定，交给维护者一份待决清单：每项只带一个问题，附选项、建议、影响与证据。事实与既有授权覆盖的动作由 agent 自治；每个新判断都要签字。永不合并。
-when-to-use: 仓库接收外部 issue/bug 报告/PR、维护者被 triage 淹没时使用；要的是证据优先的 intake，只把真正未决的判断升级上来。前置：可连通的 GitHub 远端（V1）与 gh CLI。不是调试器、不是评审面、永不当合并者。
+metadata:
+  omd-when-to-use: 仓库接收外部 issue/bug 报告/PR、维护者被 triage 淹没时使用；要的是证据优先的 intake，只把真正未决的判断升级上来。前置：可连通的 GitHub 远端（V1）与 gh CLI。不是调试器、不是评审面、永不当合并者。
 ---
 
 # harbor（港湾）

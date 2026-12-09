@@ -1,7 +1,8 @@
 ---
 name: minimal-code-discipline
 description: 写代码时的 YAGNI 阶梯纪律——先问存在性、复用优先于新写、依赖阶梯、最短正确 diff，以及绝不许被"最小化"掉的底线项
-when-to-use: 用户要求最小、精简、YAGNI、最小 diff 的实现；计划或进行中的改动膨胀超出原始诉求；写新代码且容易出现范围蔓延、重造助手函数、投机性泛化；实现前评估 proposed diff 的体量。
+metadata:
+  omd-when-to-use: 用户要求最小、精简、YAGNI、最小 diff 的实现；计划或进行中的改动膨胀超出原始诉求；写新代码且容易出现范围蔓延、重造助手函数、投机性泛化；实现前评估 proposed diff 的体量。
 ---
 
 # minimal-code-discipline（最小代码纪律）

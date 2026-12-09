@@ -1,0 +1,81 @@
+// tests/assets/skills-spec.test.js
+// Agent Skills 开放标准合规门（https://agentskills.io/specification；规则与官方参考校验器 skills-ref
+// src/skills_ref/validator.py 的 ALLOWED_FIELDS 严格白名单一致——多余顶层键在校验器里是**错误**）。
+// 2026-12-09 首扫发现 omd 自有扩展键 when-to-use（48 技能）/ tier（13）在顶层，已迁到规范扩展位 metadata.omd-*。
+// 解析用真加载器 lib/skills.js 的 parseFrontmatter（单一来源，不手抄第二份解析）。
+import { test, expect, describe } from 'vitest'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseFrontmatter, loadAssets, tierStats } from '../../lib/skills.js'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'skills')
+const ALLOWED_FIELDS = ['allowed-tools', 'compatibility', 'description', 'license', 'metadata', 'name'] // 与校验器 ALLOWED_FIELDS 逐字一致
+const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/ // 小写字母/数字/连字符；不首尾连字符；无连续连字符
+
+function* skillFiles() {
+  for (const d of readdirSync(ROOT, { withFileTypes: true })) {
+    if (!d.isDirectory()) continue
+    for (const f of readdirSync(join(ROOT, d.name)).filter(n => /^SKILL(\.zh)?\.md$/.test(n)).sort()) yield { dir: d.name, file: f, path: join(ROOT, d.name, f) }
+  }
+}
+
+describe('Agent Skills 规范：assets/skills/**/SKILL*.md frontmatter', () => {
+  test('每个技能目录都有 SKILL.md，且双语文件都过官方字段规则', () => {
+    let count = 0
+    const seen = new Set()
+    for (const { dir, file, path } of skillFiles()) {
+      count++
+      const raw = readFileSync(path, 'utf8')
+      const { meta } = parseFrontmatter(raw, path)
+      // name：1–64 字符、小写字母/数字/连字符、不首尾连字符、无连续连字符、须与目录同名
+      expect(typeof meta.name, path + ' name 是字符串').toBe('string')
+      expect(meta.name.length, path + ' name 长度 1–64').toBeGreaterThanOrEqual(1)
+      expect(meta.name.length, path + ' name 长度 1–64').toBeLessThanOrEqual(64)
+      expect(meta.name, path + ' name 字符集/连字符规则').toMatch(NAME_RE)
+      expect(meta.name, path + ' name 必须与目录同名').toBe(dir)
+      // description：非空、≤1024
+      expect(typeof meta.description, path + ' description 是字符串').toBe('string')
+      expect(meta.description.trim().length, path + ' description 非空').toBeGreaterThan(0)
+      expect(meta.description.length, path + ' description ≤1024').toBeLessThanOrEqual(1024)
+      // 顶层键严格白名单（校验器：Unexpected fields in frontmatter = 错误）
+      const extra = Object.keys(meta).filter(k => !ALLOWED_FIELDS.includes(k))
+      expect(extra, path + ' 顶层键须在规范白名单内（扩展放 metadata）').toEqual([])
+      // compatibility：如出现则 1–500 字符
+      if (meta.compatibility !== undefined) {
+        expect(meta.compatibility.length, path + ' compatibility 1–500').toBeGreaterThanOrEqual(1)
+        expect(meta.compatibility.length, path + ' compatibility 1–500').toBeLessThanOrEqual(500)
+      }
+      // metadata：字符串→字符串映射
+      if (meta.metadata !== undefined) {
+        expect(Array.isArray(meta.metadata), path + ' metadata 是映射').toBe(false)
+        for (const [k, v] of Object.entries(meta.metadata)) {
+          expect(typeof k, path + ' metadata 键是字符串').toBe('string')
+          expect(typeof v, path + ' metadata[' + k + '] 值是字符串').toBe('string')
+        }
+      }
+      // 推荐项：正文 < 500 行（规范「Keep your main SKILL.md under 500 lines」）
+      expect(raw.split(/\r?\n/).length, path + ' 行数 < 500（规范推荐）').toBeLessThan(500)
+      seen.add(dir)
+    }
+    expect(seen.size, '技能目录数').toBe(48)
+    expect(count).toBe(96)
+  })
+
+  test('omd 扩展键都在规范扩展位：每个技能 metadata.omd-when-to-use 非空；core 技能 metadata.omd-tier=core（与加载器 tierStats 一致）', async () => {
+    let core = 0
+    for (const { file, path } of skillFiles()) {
+      const { meta } = parseFrontmatter(readFileSync(path, 'utf8'), path)
+      expect(typeof meta.metadata?.['omd-when-to-use'], path + ' metadata.omd-when-to-use').toBe('string')
+      expect(meta.metadata['omd-when-to-use'].trim().length, path + ' omd-when-to-use 非空').toBeGreaterThan(0)
+      expect(meta['when-to-use'], path + ' 旧顶层 when-to-use 不得残留').toBeUndefined()
+      expect(meta.tier, path + ' 旧顶层 tier 不得残留').toBeUndefined()
+      if (file === 'SKILL.md' && meta.metadata['omd-tier'] === 'core') core++
+    }
+    expect(core).toBe(13)
+    const assets = await loadAssets({ assetsRoot: join(ROOT, '..'), language: 'both' })
+    expect(assets.errors).toEqual([])
+    expect(tierStats(assets).core).toBe(13)
+    expect(assets.skills.every(s => typeof s.whenToUse === 'string' && s.whenToUse.length > 0)).toBe(true)
+  })
+})

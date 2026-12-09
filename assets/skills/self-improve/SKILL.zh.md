@@ -1,7 +1,8 @@
 ---
 name: self-improve
 description: 自治的进化式代码改进引擎，带锦标赛选择
-when-to-use: 用户显式要求针对目标仓库里一个可测量的 benchmark 跑自我改进循环——逐轮"假设 → 计划 → 执行 → benchmark → 锦标赛合并"，直到达到目标分、平台期或迭代上限。仅限显式调用，绝不自动触发。
+metadata:
+  omd-when-to-use: 用户显式要求针对目标仓库里一个可测量的 benchmark 跑自我改进循环——逐轮"假设 → 计划 → 执行 → benchmark → 锦标赛合并"，直到达到目标分、平台期或迭代上限。仅限显式调用，绝不自动触发。
 ---
 
 # self-improve（自我改进编排器）

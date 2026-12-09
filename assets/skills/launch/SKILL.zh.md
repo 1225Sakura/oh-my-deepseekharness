@@ -1,7 +1,8 @@
 ---
 name: launch
 description: Use when 用户要治理式端到端交付（完整功能/项目级 launch 管道）——多阶段、切片、并行、验证收尾；入口先过 drydock 门。不要用于单点小任务（直接 execute）。
-when-to-use: 一份使命简报或既有规格需要带人类检查点（C1-C5）与完整 paper trail 的受治理端到端交付。前置：drydock 船坞已存在（否则 yard 闸硬阻塞）。不适用于单点修复（交给 execute）、目的地说不清的起雾工程（先交给 ask-navigator 绘图（首选），或用 deep-interview/plan 收敛（替代））。opt-in；显式调用。
+metadata:
+  omd-when-to-use: 一份使命简报或既有规格需要带人类检查点（C1-C5）与完整 paper trail 的受治理端到端交付。前置：drydock 船坞已存在（否则 yard 闸硬阻塞）。不适用于单点修复（交给 execute）、目的地说不清的起雾工程（先交给 ask-navigator 绘图（首选），或用 deep-interview/plan 收敛（替代））。opt-in；显式调用。
 ---
 
 # launch（下水）

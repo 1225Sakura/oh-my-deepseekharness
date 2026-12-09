@@ -1,7 +1,8 @@
 ---
 name: trace
 description: Use when competing hypotheses need evidence-driven tracing — orchestrates parallel tracer subagents.
-when-to-use: Ambiguous, causal, evidence-heavy "why did this happen" questions — runtime bugs/regressions, performance behavior, postmortems, config/orchestration mysteries — where competing explanations should be explored in parallel before any fix is attempted.
+metadata:
+  omd-when-to-use: Ambiguous, causal, evidence-heavy "why did this happen" questions — runtime bugs/regressions, performance behavior, postmortems, config/orchestration mysteries — where competing explanations should be explored in parallel before any fix is attempted.
 ---
 
 # Trace

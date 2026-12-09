@@ -1,7 +1,8 @@
 ---
 name: project-session-manager
 description: worktree 优先的隔离开发环境——为 issue、PR、feature 建独立 worktree 与 dsh 会话，git worktree + 提供商 CLI（gh/jira）方法论的 dsh 适配版
-when-to-use: 用户想为评审 PR、修 issue、开发 feature 建一个与当前工作隔离的环境（"开个 worktree 评审 PR #123"、"给 issue #42 建个会话"、"psm"、"teleport"）。OMC 的 psm.sh/omc teleport CLI 在 omd 中不存在——本技能用 plain git/gh 命令 + dsh 会话执行同一套方法论。
+metadata:
+  omd-when-to-use: 用户想为评审 PR、修 issue、开发 feature 建一个与当前工作隔离的环境（"开个 worktree 评审 PR #123"、"给 issue #42 建个会话"、"psm"、"teleport"）。OMC 的 psm.sh/omc teleport CLI 在 omd 中不存在——本技能用 plain git/gh 命令 + dsh 会话执行同一套方法论。
 ---
 
 # Project Session Manager（worktree 优先的隔离开发环境）

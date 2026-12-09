@@ -1,8 +1,9 @@
 ---
 name: tdd
-tier: core
 description: Use when writing test-first at pre-agreed seams — one test, one implementation, red-green tracer bullets; expectations from independent sources.
-when-to-use: The user says "tdd" / "TDD 模式" or asks for test-first work with strict red/green discipline — building new behavior or fixing a bug under seam discipline. Not for bulk test backfilling or refactoring-only passes.
+metadata:
+  omd-when-to-use: The user says "tdd" / "TDD 模式" or asks for test-first work with strict red/green discipline — building new behavior or fixing a bug under seam discipline. Not for bulk test backfilling or refactoring-only passes.
+  omd-tier: core
 ---
 
 # TDD

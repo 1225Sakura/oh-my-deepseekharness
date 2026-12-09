@@ -1,7 +1,8 @@
 ---
 name: self-improve
 description: Use when evolving code autonomously — tournament-selected improvement engine.
-when-to-use: The user explicitly asks to run a self-improvement loop against a measurable benchmark in a target repository — iterative hypothesis → plan → execute → benchmark → tournament-merge cycles until a target score, plateau, or iteration cap. Explicit invocation only; never auto-triggered.
+metadata:
+  omd-when-to-use: The user explicitly asks to run a self-improvement loop against a measurable benchmark in a target repository — iterative hypothesis → plan → execute → benchmark → tournament-merge cycles until a target score, plateau, or iteration cap. Explicit invocation only; never auto-triggered.
 ---
 
 # Self-Improvement Orchestrator

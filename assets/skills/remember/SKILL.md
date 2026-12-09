@@ -1,7 +1,8 @@
 ---
 name: remember
 description: Use when reusable session knowledge should be captured — route it to project memory, notepad, or durable docs.
-when-to-use: The user wants to preserve or organize useful knowledge discovered during a session — promoting durable facts, operator preferences, or hard-won findings into the right memory surface. Not for transient task state.
+metadata:
+  omd-when-to-use: The user wants to preserve or organize useful knowledge discovered during a session — promoting durable facts, operator preferences, or hard-won findings into the right memory surface. Not for transient task state.
 ---
 
 # Remember

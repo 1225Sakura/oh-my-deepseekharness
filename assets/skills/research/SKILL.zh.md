@@ -1,7 +1,8 @@
 ---
 name: research
 description: 调查一个开放问题，返回有据可查、带来源的结论
-when-to-use: 下一步取决于某个尚未知晓的事实——代码库事实、外部 SDK/框架/API 行为、历史沿革。research 只回答问题，不做实现。不用于有状态的迭代改进循环（用 autoresearch）。
+metadata:
+  omd-when-to-use: 下一步取决于某个尚未知晓的事实——代码库事实、外部 SDK/框架/API 行为、历史沿革。research 只回答问题，不做实现。不用于有状态的迭代改进循环（用 autoresearch）。
 ---
 
 # research（调研）

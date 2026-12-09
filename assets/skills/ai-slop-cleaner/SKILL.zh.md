@@ -1,7 +1,8 @@
 ---
 name: ai-slop-cleaner
 description: 用回归安全、删除优先的流程清理 AI 生成的代码残渣，支持只评审模式（--review）
-when-to-use: 用户说 "deslop" / "anti-slop" / "AI slop"，或要求清理能跑但显得臃肿、重复、过度抽象、测试薄弱的代码；以及只要评审不动手的 anti-slop 复查（--review）。不用于新功能交付或大范围重设计。
+metadata:
+  omd-when-to-use: 用户说 "deslop" / "anti-slop" / "AI slop"，或要求清理能跑但显得臃肿、重复、过度抽象、测试薄弱的代码；以及只要评审不动手的 anti-slop 复查（--review）。不用于新功能交付或大范围重设计。
 ---
 
 # ai-slop-cleaner（AI 残渣清理）

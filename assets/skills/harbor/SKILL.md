@@ -1,7 +1,8 @@
 ---
 name: harbor
 description: Use when sweeping external issues and PRs — verify every claim before disposition, reuse made decisions, hand maintainers one-question decision tickets; never merge.
-when-to-use: A repo receives external issues/bug reports/PRs and the maintainer is drowning in triage; you want an evidence-first intake that only escalates genuinely unresolved judgments. Requires a reachable GitHub remote (V1) and the gh CLI. Not the debugger, not the review surface, never a merger.
+metadata:
+  omd-when-to-use: A repo receives external issues/bug reports/PRs and the maintainer is drowning in triage; you want an evidence-first intake that only escalates genuinely unresolved judgments. Requires a reachable GitHub remote (V1) and the gh CLI. Not the debugger, not the review surface, never a merger.
 ---
 
 # Harbor

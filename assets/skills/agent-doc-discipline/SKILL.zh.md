@@ -1,7 +1,8 @@
 ---
 name: agent-doc-discipline
 description: 面向 agent 的文档的写作期纪律（agent 文档、spec、ticket、.dsh/skills/）——每条规则可检查且带 why，步骤在前参考在后，一个含义一个家，不复述环境已经说出的东西
-when-to-use: 创建或编辑任何 agent 要读来行动的文档——AGENTS.md / CLAUDE.md、spec、plan、ticket、`.dsh/skills/` 下的技能文件。是 minimal-code-discipline 的伴生技能：那个管代码，这个管文书。
+metadata:
+  omd-when-to-use: 创建或编辑任何 agent 要读来行动的文档——AGENTS.md / CLAUDE.md、spec、plan、ticket、`.dsh/skills/` 下的技能文件。是 minimal-code-discipline 的伴生技能：那个管代码，这个管文书。
 ---
 
 # agent-doc-discipline（agent 文档纪律）

@@ -1,8 +1,9 @@
 ---
 name: deep-interview
-tier: core
 description: Use when requirements are too vague to start — Socratic deep interview with ambiguity gating until the user explicitly approves execution.
-when-to-use: User has a vague idea and wants thorough requirements gathering before execution ("deep interview", "interview me", "don't assume", "not sure exactly what I want"). Not for detailed requests with file paths / acceptance criteria (execute directly), quick fixes, or when the user already has a PRD or plan.
+metadata:
+  omd-when-to-use: User has a vague idea and wants thorough requirements gathering before execution ("deep interview", "interview me", "don't assume", "not sure exactly what I want"). Not for detailed requests with file paths / acceptance criteria (execute directly), quick fixes, or when the user already has a PRD or plan.
+  omd-tier: core
 ---
 
 # deep-interview

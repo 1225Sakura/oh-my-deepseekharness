@@ -1,7 +1,8 @@
 ---
 name: performance-goal
 description: evaluator 门禁的性能优化工作流——基线测量、瓶颈分析、小步可逆优化、复测闭环、门禁式完成
-when-to-use: 用户要求优化性能且想要目标导向的、带可量化指标的循环，而非一次性评审。任何优化开始前必须已有 evaluator 命令与 pass/fail 契约。
+metadata:
+  omd-when-to-use: 用户要求优化性能且想要目标导向的、带可量化指标的循环，而非一次性评审。任何优化开始前必须已有 evaluator 命令与 pass/fail 契约。
 ---
 
 # performance-goal（性能目标工作流）

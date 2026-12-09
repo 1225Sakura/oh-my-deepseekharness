@@ -1,7 +1,8 @@
 ---
 name: architecture-survey
 description: Use when surveying module structure for shallow modules, assumption seams, and misplaced logic — reports ranked candidates with evidence only, never refactors.
-when-to-use: 每隔数天活跃构建后、一批 ticket 落地后，或仓库「比上周更难改」时做周期性架构盘点；只产出排序候选，不动手修。
+metadata:
+  omd-when-to-use: 每隔数天活跃构建后、一批 ticket 落地后，或仓库「比上周更难改」时做周期性架构盘点；只产出排序候选，不动手修。
 ---
 
 **A surveyor charts the reef; the captain decides whether to dredge.** The survey reads the water, reports what it found with evidence, and stops. It is the maintenance twin of the analyze channel: analyze answers one deep question with a confidence-graded verdict; the survey answers "where is this repo getting harder to change, and what would deepen it" — periodically, and in ranked bulk.

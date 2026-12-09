@@ -1,7 +1,8 @@
 ---
 name: refit
 description: Use when reviewing the cross-session environment from omd instrumentation (trace timeline, events.jsonl, hb.log, notepad) — findings land on owning surfaces; user approval required.
-when-to-use: 回顾数个会话/运行累积的环境摩擦（不是代码评审、不是单次 run 复盘）；把仪表面记录的摩擦转成环境修复，逐条经用户批准落地。
+metadata:
+  omd-when-to-use: 回顾数个会话/运行累积的环境摩擦（不是代码评审、不是单次 run 复盘）；把仪表面记录的摩擦转成环境修复，逐条经用户批准落地。
 ---
 
 Refit surveys the environment the agent worked in - not the code it produced (review and verify own that) and not one run's lessons. Every kind of work leaves friction behind: a ralph loop that kept tripping on the same check, an autopilot run stalled waiting for a signal, a debugging session whose decisive output was never captured. omd instruments all of it. Refit reads the instruments and converts recorded friction into environment changes, so the next run starts in a better yard.

@@ -1,7 +1,8 @@
 ---
 name: release
 description: 仓库感知的发布助手——从仓库/CI 巡检推导发布规则，缓存进 .omd/RELEASE_RULE.md，再引导版本号、发布说明、打 tag 与发布
-when-to-use: 用户（维护者）要求发版（"release"、"发版"、"bump 版本"、"发布 vX.Y.Z"、"准备发布"）。仅维护者流程；绝不绕过仓库自身的发布边界（CI 门禁、保护分支、必需评审）。
+metadata:
+  omd-when-to-use: 用户（维护者）要求发版（"release"、"发版"、"bump 版本"、"发布 vX.Y.Z"、"准备发布"）。仅维护者流程；绝不绕过仓库自身的发布边界（CI 门禁、保护分支、必需评审）。
 ---
 
 # Release（发布助手）

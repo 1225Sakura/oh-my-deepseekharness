@@ -1,8 +1,9 @@
 ---
 name: plan
-tier: core
 description: 战略规划——可选访谈流程与共识模式
-when-to-use: 用户想先规划再动手（"plan this"、"做个计划"）、想为模糊想法做结构化需求采集、想评审已有计划（"--review"）、或想要多视角共识（"--consensus" / ralplan）。不适用于：自治端到端执行（autopilot）、任务明确想立刻写码（ralph / executor）、能直接回答的简单问题。
+metadata:
+  omd-when-to-use: 用户想先规划再动手（"plan this"、"做个计划"）、想为模糊想法做结构化需求采集、想评审已有计划（"--review"）、或想要多视角共识（"--consensus" / ralplan）。不适用于：自治端到端执行（autopilot）、任务明确想立刻写码（ralph / executor）、能直接回答的简单问题。
+  omd-tier: core
 ---
 
 # plan（规划）

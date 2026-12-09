@@ -1,7 +1,8 @@
 ---
 name: omd-setup
 description: oh-my-dsh 安装与配置指引——dsh plugin add（npm 或本地路径）、Config 键说明、/omd-doctor 验装、更新与卸载流程
-when-to-use: 用户要求安装、配置、更新、修复或卸载 oh-my-dsh（"setup omd"、"安装 omd"、"配置 omd"、"omd 更新"）时使用；omd 刚装进 profile、用户问下一步做什么时也落到此技能。
+metadata:
+  omd-when-to-use: 用户要求安装、配置、更新、修复或卸载 oh-my-dsh（"setup omd"、"安装 omd"、"配置 omd"、"omd 更新"）时使用；omd 刚装进 profile、用户问下一步做什么时也落到此技能。
 ---
 
 # omd-setup —— 安装与配置指引

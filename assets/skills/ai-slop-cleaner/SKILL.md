@@ -1,7 +1,8 @@
 ---
 name: ai-slop-cleaner
 description: Use when cleaning AI-generated code slop — regression-safe, deletion-first workflow; supports review-only mode (--review).
-when-to-use: The user says "deslop" / "anti-slop" / "AI slop", or asks to clean up code that works but feels bloated, repetitive, over-abstracted, or weakly tested. Also for a reviewer-only anti-slop pass (`--review`). Not for new feature delivery or broad redesign.
+metadata:
+  omd-when-to-use: The user says "deslop" / "anti-slop" / "AI slop", or asks to clean up code that works but feels bloated, repetitive, over-abstracted, or weakly tested. Also for a reviewer-only anti-slop pass (`--review`). Not for new feature delivery or broad redesign.
 ---
 
 # AI Slop Cleaner

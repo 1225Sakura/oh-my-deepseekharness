@@ -1,7 +1,8 @@
 ---
 name: visual-verdict
 description: Use when judging generated UI against a reference image — structured JSON verdict (score, pass/revise/fail) drives the next edit iteration.
-when-to-use: The task has visual fidelity requirements (layout, spacing, typography, component styling), you have a generated screenshot plus at least one reference image, and you need deterministic pass/fail guidance before continuing edits. Run it every iteration of a visual task, before the next edit.
+metadata:
+  omd-when-to-use: The task has visual fidelity requirements (layout, spacing, typography, component styling), you have a generated screenshot plus at least one reference image, and you need deterministic pass/fail guidance before continuing edits. Run it every iteration of a visual task, before the next edit.
 ---
 
 # visual-verdict — structured visual QA

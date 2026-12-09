@@ -1,7 +1,8 @@
 ---
 name: wiki
 description: Use when building the persistent .omd/wiki knowledge base — markdown that compounds across sessions, maintained with plain file tools.
-when-to-use: The user wants to store, query, or groom durable project/session knowledge ("wiki this", "wiki add", "wiki query", "wiki lint"), or significant discoveries should be captured as wiki pages instead of being lost at session end.
+metadata:
+  omd-when-to-use: The user wants to store, query, or groom durable project/session knowledge ("wiki this", "wiki add", "wiki query", "wiki lint"), or significant discoveries should be captured as wiki pages instead of being lost at session end.
 ---
 
 # wiki — persistent markdown knowledge base

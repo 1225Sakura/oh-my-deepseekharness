@@ -1,7 +1,8 @@
 ---
 name: launch
 description: Use when delivering a governed end-to-end pipeline — converge mission, durable spec, blocked vertical slices, team-parallel frontier, verified close; drydock and clarity gates first.
-when-to-use: A mission brief or existing spec needs governed end-to-end delivery with human checkpoints (C1-C5) and a full paper trail. Requires the drydock shipyard to exist (yard gate hard-blocks otherwise). Not for single-point fixes (hand to execute), not for foggy efforts with no statable destination (chart with ask-navigator first (preferred), or converge with deep-interview/plan (fallback)). Opt-in; invoke explicitly.
+metadata:
+  omd-when-to-use: A mission brief or existing spec needs governed end-to-end delivery with human checkpoints (C1-C5) and a full paper trail. Requires the drydock shipyard to exist (yard gate hard-blocks otherwise). Not for single-point fixes (hand to execute), not for foggy efforts with no statable destination (chart with ask-navigator first (preferred), or converge with deep-interview/plan (fallback)). Opt-in; invoke explicitly.
 ---
 
 # Launch

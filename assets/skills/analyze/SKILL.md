@@ -1,7 +1,8 @@
 ---
 name: analyze
 description: Use when a deep read-only repository analysis is needed — ranked synthesis with explicit confidence, file references, and evidence-bounded conclusions.
-when-to-use: The user says "analyze", "investigate", "why does", "what's causing", or needs a grounded cross-file explanation before any changes are proposed. Not for edits, implementation, a new product plan, or a simple one-file lookup.
+metadata:
+  omd-when-to-use: The user says "analyze", "investigate", "why does", "what's causing", or needs a grounded cross-file explanation before any changes are proposed. Not for edits, implementation, a new product plan, or a simple one-file lookup.
 ---
 
 # Analyze — Read-Only Deep Analysis

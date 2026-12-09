@@ -1,7 +1,8 @@
 ---
 name: ask
 description: 第二意见顾问通道——把问题路由给一个独立 subagent（可换不同角色卡），并把答案持久化为 ask artifact
-when-to-use: 想要一个外部视角看某个问题或任务——从安全角度审 patch、UX 改进建议、全新的计划草案——且回答者不是产出自该工作的上下文。仓库自身能回答的问题用 research。
+metadata:
+  omd-when-to-use: 想要一个外部视角看某个问题或任务——从安全角度审 patch、UX 改进建议、全新的计划草案——且回答者不是产出自该工作的上下文。仓库自身能回答的问题用 research。
 ---
 
 # ask（顾问）

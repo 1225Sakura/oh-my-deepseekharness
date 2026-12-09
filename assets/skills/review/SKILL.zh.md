@@ -1,8 +1,9 @@
 ---
 name: review
-tier: core
 description: 在交付前评估已完成工作的缺陷、风险与可简化点
-when-to-use: 工作已存在、需要评估——合并前评审、实现通道之后的批准环节，或 "code review" / "代码评审" 关键词触发。不用于编写改动；review 绝不亲手写它所评判的改动。
+metadata:
+  omd-when-to-use: 工作已存在、需要评估——合并前评审、实现通道之后的批准环节，或 "code review" / "代码评审" 关键词触发。不用于编写改动；review 绝不亲手写它所评判的改动。
+  omd-tier: core
 ---
 
 # review（评审）

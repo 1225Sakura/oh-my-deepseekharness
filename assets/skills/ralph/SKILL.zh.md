@@ -1,8 +1,9 @@
 ---
 name: ralph
-tier: core
 description: PRD 驱动的 fresh-agent 持久循环——逐轮迭代直到所有 story 带命令证据通过、且独立 verifier 评审签字
-when-to-use: 任务需要跨多轮、有证据兜底的保证完成。仅限显式调用（"ralph: <任务>"、"用 ralph 做…"）；只能由 direct human 在主会话启动。一次性 quick fix 或从想法到代码的自治流水线不要用本模式（后者用 autopilot）。
+metadata:
+  omd-when-to-use: 任务需要跨多轮、有证据兜底的保证完成。仅限显式调用（"ralph: <任务>"、"用 ralph 做…"）；只能由 direct human 在主会话启动。一次性 quick fix 或从想法到代码的自治流水线不要用本模式（后者用 autopilot）。
+  omd-tier: core
 ---
 
 # ralph

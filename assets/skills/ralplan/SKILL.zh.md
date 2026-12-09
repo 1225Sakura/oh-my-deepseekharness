@@ -1,8 +1,9 @@
 ---
 name: ralplan
-tier: core
 description: 共识规划入口——在执行前自动拦截过于模糊的 ralph/autopilot/team 请求并转入共识规划
-when-to-use: 用户说 "ralplan" 或想在执行前拿到共识精炼的计划；也是 ralph/autopilot/team 请求模糊到无法直接执行（无文件路径、符号、issue 号、可测试锚点）时的重定向目标。不适用于已经具体、可直接执行的请求。
+metadata:
+  omd-when-to-use: 用户说 "ralplan" 或想在执行前拿到共识精炼的计划；也是 ralph/autopilot/team 请求模糊到无法直接执行（无文件路径、符号、issue 号、可测试锚点）时的重定向目标。不适用于已经具体、可直接执行的请求。
+  omd-tier: core
 ---
 
 # ralplan（共识规划别名）

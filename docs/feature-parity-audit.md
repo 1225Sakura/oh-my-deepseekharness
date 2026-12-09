@@ -25,7 +25,8 @@
 | **45 点基数小计** | 45 | **45** | 行口径不变 |
 | 上游新增评估行（U7-S1 纳入 11 项） | 11 | **11** | 零变迁（defer 项见 IC-14～17 立项评估） |
 | 上游新增评估行（v5.8.10 / v0.22.53 纳入 13 项） | — | **13** | port 3 + 等价物 3 + R 维持 3 + 台账化 4 |
-| **评估全集** | 56 | **69** | — |
+| 生态标准评估行（Agent Skills 开放标准纳入 1 项） | — | **1** | port 1 |
+| **评估全集** | 56 | **70** | — |
 
 ## 上游新增能力评估（OMC v5.7.0→v5.8.10 / OMX v0.21.9→v0.22.53，逐条裁决）
 
@@ -43,6 +44,7 @@
 | N10 | skills: reframe（#5179，学会用户所在领域的专家词汇） | 台账化 defer·P2 | 与 wiki/remember/deepinit 分工待析，并入 IC-14～17 的「立项评估」批 |
 | N11 | hooks: opt-in shell command checks for Bash/PowerShell（#4925/#5161） | 🚫 R-2 维持 | 无 PreToolUse 缝；`omd_defend_scan` 仅覆盖注入/密钥形态，命令拦截归宿主权限面 |
 | N12 | OMC +37 skills（architect / arena / babysit / benchmark-checklist / blast-radius / bro / correct / create·maintain-(formal-)verification-skill×4 / figure-it-out / fix-ci / fix-merge-conflicts / get-pr-comments / hillclimb / how / in-your-own-words / interrogate / ketchup(-video) / models / personal-mode / principles / recall / reflect / reframe / sdd / sharpen / show-me-your-work / stacked-delivery / statechart / teach / technical-writing / typescript-best-practices / what-did-i-get-done / why） | 台账化（不自动移植） | 目录预算纪律（49 技能 / ≤7000 字符描述总量）；多数绑定 Claude Code hook/会话面；优先候选 3 个待立项评估：`technical-writing`（与 document-specialist/writer 分工）、`fix-ci`（与 debugger/build-fixer 分工）、`blast-radius`（与 explore/tracer 分工） |
+| S1 | Agent Skills 开放标准（agentskills.io/specification）：SKILL.md frontmatter 顶层键严格白名单（官方校验器 skills-ref 对多余键报错） | **port** | 首扫发现 omd 自有扩展键 `when-to-use`（48 技能）/`tier`（13）在顶层；已迁到规范扩展位 `metadata.omd-*`（值不变，旧写法只读兼容）；新增合规门 `tests/assets/skills-spec.test.js`（真加载器解析，变异检查会红） |
 | N13 | OMX v0.22.53（844 commits） | 无动作 | root skills 零增删；增量在 Rust 运行时核/桥接（R-维持：omd 以 lib/* JS 运行时承载） |
 
 ## 45 点逐行重评（v0.9.1）

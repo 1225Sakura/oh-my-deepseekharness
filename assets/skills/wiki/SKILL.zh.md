@@ -1,7 +1,8 @@
 ---
 name: wiki
 description: LLM Wiki——.omd/wiki 下的持久 markdown 知识库，跨会话复利沉淀（Karpathy 模型），用普通文件工具维护
-when-to-use: 用户想存、查、打理持久的项目/会话知识（"wiki 一下"、"wiki add"、"wiki query"、"wiki lint"），或重大发现应当沉淀为 wiki 页而不是随会话结束蒸发。
+metadata:
+  omd-when-to-use: 用户想存、查、打理持久的项目/会话知识（"wiki 一下"、"wiki add"、"wiki query"、"wiki lint"），或重大发现应当沉淀为 wiki 页而不是随会话结束蒸发。
 ---
 
 # wiki —— 持久 markdown 知识库

@@ -56,6 +56,7 @@
 | 手抄 v4 准入四分支的回归测试（引用过期行号） | `tests/compat/v4-admission.test.js` 宿主真模块 oracle（两道门） | 规则变了会红；负对照钉死退役形态与裸字符串 |
 | `omd_lsp_query` 无条件注册 + 「请安装 dsh-lsp」提示 | 缝缺席不注册 + probe 如实说明（dsh 0.2.2-rc.5 未分发 dsh-lsp） | 注册一个必然报错的工具只会污染 schema；定义仍在 28 项清单，注册 37/38 |
 | peer 全部 `optional:true` | 硬 inject 的 6 包 `optional:false`，仅 `dsh-llm`/`dsh-storage-domain` optional | `peerDependenciesMeta` 如实反映硬/软依赖；`dsh-subagent` 进 peer 清单 |
+| 技能 frontmatter 顶层 `when-to-use:` / `tier:`（Agent Skills 规范白名单外的自定义键） | `metadata.omd-when-to-use` / `metadata.omd-tier`（规范扩展位） | 官方校验器 skills-ref 对顶层多余键报错；96 个 `SKILL*.md` 值逐字节迁移，加载器旧写法只读兼容；`tests/assets/skills-spec.test.js` 守门 |
 | `omd_delegate` 的 legacy `start(provider, request)` 回退（0.1.x/0.2.0 线派发 API） | 已删：只认 `startActivation(spec)`，缺席即抛形状不兼容错误 | engines 下限 ≥0.2.2-rc.1 保证 `startActivation` 在场；宿主 0.2.2/0.2.3 运行时原型都没有 `start`（`tests/compat/host-seams` + `delegate-contract` 钉死）。回退只被单测假服务覆盖过，从未对真实 0.2.0 宿主 exercised |
 | `omd_delegate` 的 `startActivation({ request: { parent, prompt, … } })` 嵌套 spec | 扁平 spec：`prompt/parent/agentOptions/maxDepth` 在顶层 | 0.9.0 误读 `SubagentActivationSpec extends Omit<SubagentStartRequest,…>`；真宿主 `startActivation` 首行读 `spec.parent.id`，嵌套形状自 0.9.0 起 TypeError（`omd_delegate` 实际不可用）。单测 stub 曾同样写错而绿灯；现 stub 复刻宿主首行检查，`tests/compat/host-seams.test.js` 对已安装宿主源码+类型钉死契约 |
 

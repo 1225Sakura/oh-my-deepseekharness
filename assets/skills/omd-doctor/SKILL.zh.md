@@ -1,8 +1,9 @@
 ---
 name: omd-doctor
-tier: core
 description: 诊断 oh-my-dsh 安装——宿主版本、注册计数、Config 模型可解析性、MCP 冒烟、.omd/ 可写性、probe 四态矩阵——以检查表输出并附修复建议
-when-to-use: 由 `/omd-doctor` 命令触发（命令是薄壳，加载本技能），或用户要求验证/诊断 omd 安装（"doctor"、"检查 omd"、"omd 不工作了"）。不能替代 E2E 发布门禁。
+metadata:
+  omd-when-to-use: 由 `/omd-doctor` 命令触发（命令是薄壳，加载本技能），或用户要求验证/诊断 omd 安装（"doctor"、"检查 omd"、"omd 不工作了"）。不能替代 E2E 发布门禁。
+  omd-tier: core
 ---
 
 # omd-doctor（诊断）

@@ -1,7 +1,8 @@
 ---
 name: best-practice-research
 description: 有边界的最佳实践调研封装——官方/上游证据优先，产出带来源的推荐与明确交接
-when-to-use: 任务依赖当前外部最佳实践、版本感知指引、标准、官方推荐或上游行为（针对已选定的技术）。不用于纯仓库本地问题（用 explore/research）或依赖选型/对比决策。
+metadata:
+  omd-when-to-use: 任务依赖当前外部最佳实践、版本感知指引、标准、官方推荐或上游行为（针对已选定的技术）。不用于纯仓库本地问题（用 explore/research）或依赖选型/对比决策。
 ---
 
 # best-practice-research（最佳实践调研）

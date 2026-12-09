@@ -1,7 +1,8 @@
 ---
 name: omd-setup
 description: Use when installing or configuring oh-my-dsh — dsh plugin add, Config keys, /omd-doctor verification, update and uninstall flows.
-when-to-use: The user asks to install, configure, update, repair, or uninstall oh-my-dsh ("setup omd", "install omd", "configure omd", "omd update"). Also the landing skill when omd is freshly added to a profile and the user asks what to do next.
+metadata:
+  omd-when-to-use: The user asks to install, configure, update, repair, or uninstall oh-my-dsh ("setup omd", "install omd", "configure omd", "omd update"). Also the landing skill when omd is freshly added to a profile and the user asks what to do next.
 ---
 
 # omd-setup — install & configuration guide

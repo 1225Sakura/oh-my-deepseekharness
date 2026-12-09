@@ -1,7 +1,8 @@
 ---
 name: skill
 description: 管理本地 dsh 技能——list、add、remove、edit、search、info、sync、setup 向导
-when-to-use: 用户想管理技能——查看已安装的技能、创建新技能、编辑或删除已有技能、搜索技能库、在用户与项目作用域之间同步技能。仅限显式调用。
+metadata:
+  omd-when-to-use: 用户想管理技能——查看已安装的技能、创建新技能、编辑或删除已有技能、搜索技能库、在用户与项目作用域之间同步技能。仅限显式调用。
 ---
 
 # skill（技能管理）

@@ -1,7 +1,8 @@
 ---
 name: deepinit
 description: 深度代码库初始化——生成层级化 AGENTS.md 文档
-when-to-use: 仓库缺少 AI 可读文档、agent/人类反复重新摸索结构时使用；生成覆盖每个目录的可导航 AGENTS.md 层级。已有 AGENTS.md 时用更新模式刷新。不适用于一次性原型或单文件脚本。
+metadata:
+  omd-when-to-use: 仓库缺少 AI 可读文档、agent/人类反复重新摸索结构时使用；生成覆盖每个目录的可导航 AGENTS.md 层级。已有 AGENTS.md 时用更新模式刷新。不适用于一次性原型或单文件脚本。
 ---
 
 # deepinit（深度初始化）

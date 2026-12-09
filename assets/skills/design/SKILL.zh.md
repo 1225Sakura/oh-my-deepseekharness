@@ -1,7 +1,8 @@
 ---
 name: design
 description: 仓库本地 DESIGN.md 工作流——产品、UI/UX 与前端决策的权威来源
-when-to-use: 产品、UX、前端或 design-system 决策需要仓库本地的权威来源；feature 在进入 designer 通道或实现之前需要设计简报；已有 UI、资产、截图或约束需要可执行的设计摘要。不用于对视觉参考做像素级还原，或无用户可见设计影响的后端/基础设施工作。
+metadata:
+  omd-when-to-use: 产品、UX、前端或 design-system 决策需要仓库本地的权威来源；feature 在进入 designer 通道或实现之前需要设计简报；已有 UI、资产、截图或约束需要可执行的设计摘要。不用于对视觉参考做像素级还原，或无用户可见设计影响的后端/基础设施工作。
 ---
 
 # design（设计）

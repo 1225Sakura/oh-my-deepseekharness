@@ -1,7 +1,8 @@
 ---
 name: external-context
 description: 并行 spawn document-specialist 子代理做外部 web 检索与文档查找
-when-to-use: 问题需要外部文档、参考资料或 web 上下文——最佳实践、库对比、框架最新模式。仅限显式调用；仓库本地问题用 research。
+metadata:
+  omd-when-to-use: 问题需要外部文档、参考资料或 web 上下文——最佳实践、库对比、框架最新模式。仅限显式调用；仓库本地问题用 research。
 ---
 
 # external-context（外部上下文）

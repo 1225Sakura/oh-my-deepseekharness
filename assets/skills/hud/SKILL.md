@@ -1,7 +1,8 @@
 ---
 name: hud
 description: Use when exposing omd session status — five-element HUD (mode, round, story, agent, todo) via MCP omd_hud_render/omd_hud_summary, the GUI side panel, and /oh-my-dsh/hud.json.
-when-to-use: The user asks about HUD/statusline setup, wants persistent session status visibility, or asks "where is my HUD". Since v0.4 all three surfaces are live; CLI sessions without a panel use the MCP tools for the same summary.
+metadata:
+  omd-when-to-use: The user asks about HUD/statusline setup, wants persistent session status visibility, or asks "where is my HUD". Since v0.4 all three surfaces are live; CLI sessions without a panel use the MCP tools for the same summary.
 ---
 
 # HUD (status visibility)

@@ -119,7 +119,8 @@ async function tieredFixture() {
     await mkdir(join(root, 'skills', dir), { recursive: true })
     await writeFile(join(root, 'skills', dir, 'SKILL.md'), `---\n${fm}\n---\n${body}\n`)
   }
-  await mk('core-one', 'name: core-one\ndescription: core skill with a fairly long description that must stay intact——and more\ntier: core', 'CORE')
+  // 2026-12-09：规范形态 = metadata.omd-tier / metadata.omd-when-to-use（Agent Skills 顶层键严格白名单）；ext-one 保留旧顶层写法钉住只读兼容
+  await mk('core-one', 'name: core-one\ndescription: core skill with a fairly long description that must stay intact——and more\nmetadata:\n  omd-tier: core\n  omd-when-to-use: when the tiered catalog is under test', 'CORE')
   await mk('ext-one', 'name: ext-one\ndescription: extension skill——lots of elaboration that should never reach the catalog because it exceeds the summary budget we set for the model-facing skill directory', 'EXT')
   await mk('ext-two', 'name: ext-two\ndescription: whatever\ntier: extension\nsummary: 自定义摘要', 'EXT2')
   await mk('ext-three', 'name: ext-three\ndescription: no tier field defaults to extension——and a long tail that pushes this description well past the summary budget limit for the catalog', 'EXT3')

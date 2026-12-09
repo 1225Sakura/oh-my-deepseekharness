@@ -1,7 +1,8 @@
 ---
 name: drydock
 description: 在任意仓库铺设船坞龙骨——四柱共享环境（上下文、规则、工具、标准）落到各个承载面（CLAUDE.md、项目技能、design-system、scripts、共享上下文），让每个人类与 agent 继承同一套设计语言、人人都能交付。每仓库跑一次；用 --check 复审漂移。
-when-to-use: 开一个人类与 agent 共建的仓库；知识只存在于人脑和聊天记录而非文件；新成员/新 agent 应该靠阅读而非靠问来继承上下文。不适用于无协作者的一次性原型；已在跑该 harness 的仓库改用 --check。
+metadata:
+  omd-when-to-use: 开一个人类与 agent 共建的仓库；知识只存在于人脑和聊天记录而非文件；新成员/新 agent 应该靠阅读而非靠问来继承上下文。不适用于无协作者的一次性原型；已在跑该 harness 的仓库改用 --check。
 ---
 
 # drydock（铺龙骨）

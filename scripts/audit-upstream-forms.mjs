@@ -120,7 +120,8 @@ function auditOmd() {
       agentMdFiles: agentMd,
       agentRoles: agentMd === null ? null : agentMd / 2, // 双语口径: 角色数 = .md 文件数 / 2
       coreSkills: skillsDirs.filter(d => {
-        try { return /^tier:\s*core\s*$/m.test(readFileSync(path.join(ROOT, 'assets', 'skills', d, 'SKILL.md'), 'utf8')) } catch { return false }
+        // 0.9.x：tier 迁到 Agent Skills 规范的扩展位 metadata.omd-tier（顶层键是校验器严格白名单）；旧顶层写法保留识别
+    try { return /^\s+omd-tier:\s*core\s*$/m.test(readFileSync(path.join(ROOT, 'assets', 'skills', d, 'SKILL.md'), 'utf8')) || /^tier:\s*core\s*$/m.test(readFileSync(path.join(ROOT, 'assets', 'skills', d, 'SKILL.md'), 'utf8')) } catch { return false }
       }).length,
     },
     mcpToolsTotal,

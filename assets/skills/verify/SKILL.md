@@ -1,8 +1,9 @@
 ---
 name: verify
-tier: core
 description: Use before claiming completion — prove the change actually works.
-when-to-use: The user wants confidence that a feature, fix, or refactor actually works — before claiming completion, before a commit, or as the independent verification pass after implementation (omd-agent-verifier lane). Not for authoring changes.
+metadata:
+  omd-when-to-use: The user wants confidence that a feature, fix, or refactor actually works — before claiming completion, before a commit, or as the independent verification pass after implementation (omd-agent-verifier lane). Not for authoring changes.
+  omd-tier: core
 ---
 
 # Verify

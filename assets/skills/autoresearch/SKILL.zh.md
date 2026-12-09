@@ -1,7 +1,8 @@
 ---
 name: autoresearch
 description: 有状态的单任务改进循环——严格 evaluator 契约、markdown 决策日志、max-runtime 停止行为
-when-to-use: 已有 mission 与 evaluator，想要持续的单任务迭代改进，并把实验日志持久化到 .omd/autoresearch/ 下。不用于运行时生成 evaluator（先访谈或直接撰写），也不用于多任务编排（v1 禁止）。
+metadata:
+  omd-when-to-use: 已有 mission 与 evaluator，想要持续的单任务迭代改进，并把实验日志持久化到 .omd/autoresearch/ 下。不用于运行时生成 evaluator（先访谈或直接撰写），也不用于多任务编排（v1 禁止）。
 ---
 
 <Purpose>
