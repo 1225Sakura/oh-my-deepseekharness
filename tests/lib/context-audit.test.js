@@ -31,6 +31,11 @@ test('auditContext：omd_* 占比 ≥20% 触发归因建议；扩展技能触发
   expect(heavy.tools.omdChars / heavy.tools.chars).toBeGreaterThan(0.2)
   expect(heavy.advice.some(a => a.includes('omd_* 工具 schema 占'))).toBe(true)
   expect(heavy.advice.some(a => a.includes('技能目录'))).toBe(true)
+  // 建议文案跟随 Agent Skills 规范（2026-12-09 迁移后的遗留漂移）：压缩建议指向 metadata.omd-summary，
+  // 不再推荐规范外的顶层 summary:（官方校验器对顶层多余键报错）
+  expect(heavy.advice.find(a => a.includes('技能目录'))).toContain('metadata.omd-summary')
+  expect(heavy.advice.join('\n')).not.toMatch(/frontmatter `summary:`/)
+  expect(heavy.advice.join('\n')).toContain('tools.trace/events 默认已关')
   expect(heavy.estimateMethod).toBe('heuristic')
   expect(heavy.estimateTokens).toBeGreaterThan(0)
 
