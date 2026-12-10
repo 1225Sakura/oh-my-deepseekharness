@@ -58,8 +58,8 @@ describe('Agent Skills 规范：assets/skills/**/SKILL*.md frontmatter', () => {
       expect(raw.split(/\r?\n/).length, path + ' 行数 < 500（规范推荐）').toBeLessThan(500)
       seen.add(dir)
     }
-    expect(seen.size, '技能目录数').toBe(48)
-    expect(count).toBe(96)
+    expect(seen.size, '技能目录数').toBe(50)
+    expect(count).toBe(100)
   })
 
   test('omd 扩展键都在规范扩展位：每个技能 metadata.omd-when-to-use 非空；core 技能 metadata.omd-tier=core（与加载器 tierStats 一致）', async () => {

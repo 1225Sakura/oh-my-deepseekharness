@@ -26,7 +26,9 @@ metadata:
 | 散文无法定夺的设计问题 | `loft` |
 | 开工前仓库需要共享地基 | `drydock` |
 | 完成的活儿需要评审判断 | `review` |
+| 改动触及共享的签名、格式或依赖 | `blast-radius`（映射 diff 之外会坏什么，并取证） |
 | 有人声称做完了 | `verify` |
+| 当前 PR 的 CI 红了 | `fix-ci`（按真实/偶发/环境分类、修复、重跑） |
 | 工作以发布收尾 | `release` |
 | issue/PR 需要隔离 worktree 会话 | `project-session-manager` |
 

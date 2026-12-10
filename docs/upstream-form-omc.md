@@ -47,7 +47,7 @@ __tests__ / agents / alias-retirement / autoresearch / cli / commands / config /
 | OMC 形态 | omd 承载 | parity-audit 节锚 |
 |---|---|---|
 | 执行模式 8 skill（autopilot/ralph/ultragoal/team/deep-interview/ralplan/autoresearch/cancel） | `assets/skills/` 同名资产 + dsh 原生 goal/ralph 续跑 | `v0.9.1 重基线 › 45 点逐行重评 › A. 执行模式` |
-| skills 85（v5.8.10；+37 待立项评估） | `assets/skills/` 49 目录（双语；逐条裁决 N12） | `v0.9.1 重基线 › 上游新增能力评估 › N12` |
+| skills 85（v5.8.10；+37 待立项评估） | `assets/skills/` 50 目录（双语；逐条裁决 N12——blast-radius / fix-ci 已于 2026-12-10 移植，technical-writing 以 overlay 并入） | `v0.9.1 重基线 › 上游新增能力评估 › N12` |
 | agents 19 角色卡 | `assets/agents/` 66 文件（33 角色×双语，含 OMX 扩编 14 张） | `v0.9.1 重基线 › 45 点逐行重评 › C. 角色卡与模型路由` |
 | hooks 30 actions / 15 matchers / 11 事件类型 | omd 单电线 c2 keyword-hook（agent/pre-step）；R-2 维持 | `v0.9.1 重基线 › 上游新增能力评估 › N4/N11` |
 | team skill + bridge/team*.cjs 形态 | 宿主原生 subagent 面 + omd team 技能/交接 + `omd_delegate` 硬路由 | `v0.9.1 重基线 › 上游新增能力评估 › N3/N8` |

@@ -27,7 +27,7 @@ omd 原创技能——`/omd-doctor` 命令背后的诊断大脑（命令只是�
 
 | 项 | 预期 | 怎么数 |
 |---|---|---|
-| skill | **48**（完整名册见 `tests/assets/skills.test.js` 的 EXPECTED） | 会话技能目录 |
+| skill | **50**（完整名册见 `tests/assets/skills.test.js` 的 EXPECTED） | 会话技能目录 |
 | 角色卡 | **33** 个 `omd-agent-*`（名册见 `tests/assets/agents.test.js` 的 TIERS） | 技能目录中 `omd-agent-` 前缀条目 |
 | 命令 | **3**（`/omd-doctor`、`/omd`、`/omd-cancel`） | 命令列表 |
 | 插件内工具 | **10**（`omd_memory_set/get/list/delete`、`omd_delegate`、`omd_context_audit`、`omd_lookout`、`omd_interventions`、`omd_defend_report/scan`） | 工具列表 |
@@ -98,7 +98,7 @@ omd doctor — <日期>
 | # | 检查项 | 状态 | 细节 |
 |---|-------|------|------|
 | 1 | 宿主版本 vs peerDep（以 package.json 为准） | ✅/⚠️/❌ | host=<v> |
-| 2 | 注册计数（48/33/3/10/28）（技能 48 = core 13 + extension 35） | … | 缺失：… |
+| 2 | 注册计数（50/33/3/10/28）（技能 50 = core 13 + extension 37） | … | 缺失：… |
 | 3 | Config 模型标识符 | … | … |
 | 4 | MCP 冒烟（omd_state_get_status） | … | … |
 | 5 | .omd/ 可写 + .gitignore | … | … |

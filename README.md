@@ -1,6 +1,6 @@
 # oh-my-dsh (omd)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 503 passed](https://img.shields.io/badge/tests-503%20passed-brightgreen)](./tests)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 504 passed](https://img.shields.io/badge/tests-504%20passed-brightgreen)](./tests)
 
 **DeepSeek Harness 的多智能体编排层** —— OMC / OMX 编排理念的 dsh 宿主适配实现。
 Multi-agent orchestration layer for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), adapted from:
@@ -8,7 +8,7 @@ Multi-agent orchestration layer for [DeepSeek Harness](https://github.com/deepse
 - [oh-my-claudecode (OMC)](https://github.com/Yeachan-Heo/oh-my-claudecode) — Claude Code 编排层
 - [oh-my-codex (OMX)](https://github.com/Yeachan-Heo/oh-my-codex) — Codex 编排层
 
-omd 以单个 dsh 插件交付：注入编排协议到系统提示词、注册 48 个 skill 目录（**分层目录**：core 13 带全文描述常驻，extension 35 只带压缩摘要——目录 token 省 30%）+ 33 个 `omd-agent-*` 角色卡（64 个双语文件；角色卡不进目录，派发时内联全文）与 3 个斜杠命令、提供 38 个进程内注册的 `omd_` 前缀工具（`ctx.tools.register` 直注册，无子进程；`cwd`/`sessionId` 自动从会话锚派生）。三种执行模式（autopilot / ralph / team）：autopilot 与 ralph 由 dsh 原生 `goal` 循环驱动前台迭代；team 由宿主原生 subagent 面承载（`subagent`/`subagent_fork` 按名编排 + `send_message`/`list_agents`/`wait_agent`），omd 只贡献五阶段纪律与交接文档。0.9.0 新增四个自愈面：**上下文审计**、**飞行前扫描**、**干预面**、**安全门**。
+omd 以单个 dsh 插件交付：注入编排协议到系统提示词、注册 50 个 skill 目录（**分层目录**：core 13 带全文描述常驻，extension 37 只带压缩摘要——目录 token 省 30%）+ 33 个 `omd-agent-*` 角色卡（64 个双语文件；角色卡不进目录，派发时内联全文）与 3 个斜杠命令、提供 38 个进程内注册的 `omd_` 前缀工具（`ctx.tools.register` 直注册，无子进程；`cwd`/`sessionId` 自动从会话锚派生）。三种执行模式（autopilot / ralph / team）：autopilot 与 ralph 由 dsh 原生 `goal` 循环驱动前台迭代；team 由宿主原生 subagent 面承载（`subagent`/`subagent_fork` 按名编排 + `send_message`/`list_agents`/`wait_agent`），omd 只贡献五阶段纪律与交接文档。0.9.0 新增四个自愈面：**上下文审计**、**飞行前扫描**、**干预面**、**安全门**。
 
 ---
 
@@ -70,7 +70,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 |---|---|
 | 执行模式 | **3** 种：autopilot（goal 循环）/ ralph（PRD 迭代）/ team（五阶段流水线 + 宿主 subagent 面），模式互斥 + 触发守卫防误触发 |
 | 角色 | **33** 个委派角色卡（`omd-agent-*`：OMC 19 + OMX 移植 14——api-reviewer / style-reviewer / performance-reviewer / quality-reviewer / quality-strategist / build-fixer / dependency-expert / information-architect / vision / product-analyst / product-manager / ux-researcher / researcher / explore-harness），各带档位（low 5 / medium 17 / high 11）与职责资产；不进模型目录，`omd_delegate` 派发时内联全文 |
-| Skills | **48** 个（中英双语资产）**分层目录**：core 13（autopilot / ralph / team / ralplan / deep-interview / cancel / plan / execute / review / verify / tdd / map / omd-doctor）目录带全文描述；extension 35 只带压缩摘要（≤96 字符，省 30% 目录 token；扩展键在 `metadata.omd-*`，frontmatter 合规 Agent Skills 开放标准），命中后经 `skill` 工具加载全文；不确定用哪个先用 `map` |
+| Skills | **50** 个（中英双语资产）**分层目录**：core 13（autopilot / ralph / team / ralplan / deep-interview / cancel / plan / execute / review / verify / tdd / map / omd-doctor）目录带全文描述；extension 37 只带压缩摘要（含 2026-12-10 移植的 `blast-radius`、`fix-ci`）（≤96 字符，省 30% 目录 token；扩展键在 `metadata.omd-*`，frontmatter 合规 Agent Skills 开放标准），命中后经 `skill` 工具加载全文；不确定用哪个先用 `map` |
 | 内置工具 | **38** 个 `omd_` 前缀进程内工具定义（`ctx.tools.register` 直注册，无子进程；**默认注册 33 个（有 `ctx.lsp` 缝）/ 32 个（无缝——dsh 0.2.2-rc.5 实况）**——`omd_trace_*`×4 与 `omd_events_read` 默认关闭（Config `tools.trace` / `tools.events` 开启），`omd_lsp_query` 按能力探测门控）：状态面 28（`omd_state_*`×5 / `omd_notepad_*`×6 / `omd_prd_*`×4 / `omd_handoff_*`×3 / `omd_events_*`×1 / `omd_trace_*`×4 / `omd_hud_*`×2 / `omd_ast_grep_*`×2 / `omd_lsp_query`×1）+ 插件直注 10（`omd_memory_*`×4 / `omd_delegate` / `omd_context_audit` / `omd_lookout` / `omd_interventions` / `omd_defend_report`+`omd_defend_scan`）；`cwd`/`sessionId` 由 `exec.agent` 会话锚自动派生（cwd 可显式覆盖用于多仓/worktree） |
 | 上下文审计 | `omd_context_audit`：审计每次请求携带的固定负载——工具 schema 字符（含 omd_* 归因与最重 Top8）、协议段/运行时 context、技能目录分层统计、粗估 token，给出可执行精简建议（借鉴 dsh-context-doctor） |
 | 飞行前扫描 | `omd_lookout`：autopilot/ralph 关键词命中时自动随激活块注入；也可手动调。扫 brief（破坏性命令/密钥/范围模糊）、workspace（脏树/无测试/.env/大文件/.omd 未 ignore）、模式状态（互斥冲突/stale）。**纯建议，绝不阻断**（借鉴 OMC lookout） |
@@ -151,6 +151,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 6. **`tierEffort`——档位→推理档位**（上游 OMC v5.8.10「five-level effort for model-routing」的 omd 承载）：Config `{ "tierEffort": { "low": "low", "high": "xhigh" } }` 让 `omd_delegate` 按最终档位经 `agentOptions.reasoningEffort` 下发给子代理，只配档位不配模型也可（in-process provider 合并到父选项之上）；路由事件/日志行/返回值带 `effort`，HUD full 预设显示映射与最近下发。
 7. **`omd_delegate` 的 legacy `start(provider, request)` 回退退役**：engines 下限 ≥0.2.2-rc.1 已保证 `startActivation(spec)` 在场；现在只认它，缺席即抛形状不兼容错误（可判别于「宿主未挂载 subagent 缝」）。
 8. **技能资产对齐 Agent Skills 开放标准**（agentskills.io）：官方参考校验器对 frontmatter 顶层键是严格白名单（`name/description/license/compatibility/metadata/allowed-tools`），omd 自有的 `when-to-use`（48 技能）与 `tier`（13）原在顶层——已迁到规范扩展位 `metadata.omd-when-to-use` / `metadata.omd-tier`（值逐字节不变，旧顶层写法仍可读）。新增合规门 `tests/assets/skills-spec.test.js`（用真加载器解析；name/directory/长度/白名单/metadata 逐条，变异检查会红）。
+10. **2026-12-10 评估轮**：新增 `blast-radius`（变更影响面映射）与 `fix-ci`（GitHub CI 分诊）两个扩展技能；上游 `technical-writing` 以「交付散文标准」overlay 并入 `minimal-prose-discipline`（不新增技能）；IC-14～17 闭环（tdd / refit / architecture-survey 补齐残留，intent 维持 defer）。
 9. **测试改为宿主真模块 oracle**：`tests/compat/` 用宿主树里的 `dsh-session-format-v3-to-v4`（两道准入门）与 `dsh-llm`（真 `createUserMessage`）判定，不再手抄规则；peer 范围对本机已安装宿主真实版本断言；seam 存在性与客户端 `dsh.client.inject` 契约测试。仓内新增真实轮次验证入口 `scripts/verify-host-turn.mjs`。详见 `docs/host-compat.md`。
 
 ### 迁移说明 / Migration（0.8.1 → 0.9.0）
@@ -214,7 +215,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 ## 开发 / Development
 
 ```bash
-npm test            # vitest 全量（55 files / 503 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
+npm test            # vitest 全量（55 files / 504 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
 npm run test:watch
 ```
 

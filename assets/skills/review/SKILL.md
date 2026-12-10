@@ -25,7 +25,7 @@ Find what is actually wrong, ranked by severity, with enough detail to act on.
 ## What to check
 
 - **Correctness** — logic defects, edge cases, error paths, concurrency
-- **Risk** — security boundaries, destructive operations, data integrity
+- **Risk** — security boundaries, destructive operations, data integrity; when the change touches a shared signature or format, `blast-radius` maps the dependents beyond the diff
 - **Reuse** — existing utilities or patterns the change should have used
 - **Simplification** — code that could be deleted or collapsed
 - **Coverage** — behavior that ships untested

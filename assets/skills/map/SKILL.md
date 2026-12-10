@@ -26,7 +26,9 @@ You know something needs doing; you do not know which skill owns it. Find the jo
 | A design question prose cannot settle | `loft` |
 | The repo needs a shared foundation before work starts | `drydock` |
 | Finished work needs judgment | `review` |
+| A change touches a shared signature, format or dependency | `blast-radius` (map what breaks beyond the diff, prove it) |
 | Something claims to be done | `verify` |
+| CI is red on the current PR | `fix-ci` (classify real / flaky / environmental, fix, rerun) |
 | Work is landing as a release | `release` |
 | An issue/PR needs an isolated worktree session | `project-session-manager` |
 

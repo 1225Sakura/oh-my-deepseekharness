@@ -5,7 +5,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SKILLS = join(dirname(fileURLToPath(import.meta.url)), '../../assets/skills')
-// 49 skill 全量名册（44 基线 + team eco-completion 五项 port）：M1 11 + M2 S1 8 + S2 7 + S3 6 + S4 6 + v0.4 OMX 移植 4 + 上游 tdd 移植 1（P1-W2-#8；v0.4.1 清理：omc-doctor / configure-notifications 经批准移除）
+// 50 skill 全量名册（44 基线 + team eco-completion 五项 port + 2026-12-10 评估轮 2）：M1 11 + M2 S1 8 + S2 7 + S3 6 + S4 6 + v0.4 OMX 移植 4 + 上游 tdd 移植 1（P1-W2-#8；v0.4.1 清理：omc-doctor / configure-notifications 经批准移除）
 const EXPECTED = [
   // M1：3 模式 + 7 辅助 + omd-doctor（原创）
   'autopilot', 'ralph', 'team', 'deep-interview', 'ralplan', 'plan', 'execute', 'verify', 'review', 'cancel', 'omd-doctor',
@@ -24,9 +24,11 @@ const EXPECTED = [
   'map',
   // P2 批次（W2-#1/#2/#4/#7/#9：单代理模式 port，含影子实例重复劳动对账）
   'architecture-survey', 'diagram', 'minimal-prose-discipline', 'session-flow', 'refit',
+  // 2026-12-10 评估轮（D2-A/D3-A）：上游 OMC v5.8.10 新增技能里缺口最大的两个（影响面映射、CI 分诊）
+  'blast-radius', 'fix-ci',
 ]
 
-test('48 个 skill 目录 × 双语文件齐全', async () => {
+test('50 个 skill 目录 × 双语文件齐全', async () => {
   const dirs = await readdir(SKILLS)
   for (const s of EXPECTED) {
     expect(dirs).toContain(s)
@@ -130,6 +132,28 @@ test('评估轮补齐钉面：tdd 上报指针 / architecture-survey 交接·非
     expect(prose).toContain(zh ? '一个含义一个家' : 'One meaning, one home')
     expect(prose).toContain(zh ? '写给人的交付散文' : 'prose that ships to people') // 三部曲表不再把交付散文误指给 agent-doc-discipline
     expect(prose).toContain(zh ? '结论先行，零旁白' : 'outcome first')
+  }
+})
+
+test('D2-A/D3-A：blast-radius 与 fix-ci 双语落地——宿主适配点、状态契约、署名压平、地图可达', async () => {
+  const read = (skill, zh) => readFile(join(SKILLS, skill, zh ? 'SKILL.zh.md' : 'SKILL.md'), 'utf8')
+  for (const zh of [false, true]) {
+    const br = await read('blast-radius', zh)
+    expect(br).toContain('omd_ast_grep_search') // 上游 ast_grep_search MCP → omd 工具名
+    expect(br).toContain(zh ? '未验证' : 'unverified') // 无法执行的检查列为未验证，而不是安全
+    expect(br).toContain(zh ? '## 状态契约' : '## State contract')
+    expect(br).toContain('omd-credits: "impact-analysis: pstack by Lauren Tan') // 署名保留并压平为字符串（规范：metadata 值须为字符串）
+    const fc = await read('fix-ci', zh)
+    expect(fc).toContain('gh pr checks') // 维护者选择：GitHub + gh
+    expect(fc).toContain('omd_defend_scan') // 上游 wrapUntrustedCliResponse → omd 不可信内容扫描
+    expect(fc).toContain(zh ? '偶发自白' : 'flake confession')
+    expect(fc).toContain(zh ? '没有远端 CI' : 'no remote CI') // 回落路径写明
+    expect(fc).toContain('omd-credits: "ci-triage: pstack by Lauren Tan')
+    const map = await read('map', zh)
+    expect(map).toContain('`blast-radius`')
+    expect(map).toContain('`fix-ci`')
+    const review = await read('review', zh)
+    expect(review).toContain('`blast-radius`') // Risk 条指向影响面映射
   }
 })
 

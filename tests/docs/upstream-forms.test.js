@@ -34,9 +34,9 @@ function parseBreakdown(text, marker) {
 }
 
 describe('Layer 1：仓内一致性门（恒跑，fresh clone 可分发）', () => {
-  test('L1a omd 侧三面计数 == 48/33/38（状态面 28 + 直注 10），分量加总自洽，core 技能 13', async () => {
+  test('L1a omd 侧三面计数 == 50/33/38（状态面 28 + 直注 10），分量加总自洽，core 技能 13', async () => {
     const j = await runAudit()
-    expect(j.omd.assets.skillsDirs).toBe(48)
+    expect(j.omd.assets.skillsDirs).toBe(50)
     expect(j.omd.assets.agentRoles).toBe(33)
     expect(j.omd.assets.coreSkills).toBe(13) // 0.9.0 分层目录：tier: core 的技能数
     expect(j.omd.mcpToolsTotal).toBe(28) // 状态面（registerTool 经收集器）——0.9.0 LSP 7→1
@@ -51,14 +51,14 @@ describe('Layer 1：仓内一致性门（恒跑，fresh clone 可分发）', () 
   test('L1b package.json / README / omd-doctor 双语计数 == 实测', async () => {
     const j = await runAudit()
     const pkg = JSON.parse(await read('package.json'))
-    expect(pkg.description).toContain('48 skills')
+    expect(pkg.description).toContain('50 skills')
     expect(pkg.description).toContain('38 built-in tools')
     const readme = await read('README.md')
-    expect(readme).toMatch(/注册 48 个 skill/)
+    expect(readme).toMatch(/注册 50 个 skill/)
     expect(readme).toMatch(/提供 38 个/)
     for (const [file, skillsMarker, mcpMarker, sumMarker] of [
-      ['assets/skills/omd-doctor/SKILL.md', '| Skills | **48**', '**28** in-process', '(48/33/3/10/28'],
-      ['assets/skills/omd-doctor/SKILL.zh.md', '| skill | **48**', '**28** 个', '（48/33/3/10/28）'],
+      ['assets/skills/omd-doctor/SKILL.md', '| Skills | **50**', '**28** in-process', '(50/33/3/10/28'],
+      ['assets/skills/omd-doctor/SKILL.zh.md', '| skill | **50**', '**28** 个', '（50/33/3/10/28）'],
     ]) {
       const t = await read(file)
       expect(t, file + ' skills 计数').toContain(skillsMarker)

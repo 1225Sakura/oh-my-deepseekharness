@@ -17,8 +17,8 @@
 2. 编辑 `README.md`：「Workflow & Automation」分类段按字母序插入上面的词条行（该清单按首字母排序）。
 3. 同步 `README.zh.md`（中文清单有对应分类段，中文词条可自译）。
 4. PR 标题建议：`Add oh-my-deepseekharness (multi-agent orchestration layer)`；正文提一句：
-   installs with `dsh plugin add`, declares `dsh.bundle` manifest, 34 tools / 48 skills verified
-   against counts（收录评审会逐个数工具——当前准确数字 34 内置 + 48 skills + 33 角色卡）。
+   installs with `dsh plugin add`, declares `dsh.bundle` manifest, 38 built-in tools / 50 skills verified
+   against counts（收录评审会逐个数工具——当前准确数字 38 内置定义（默认注册 32）+ 50 skills + 33 角色卡）。
 
 ## 提交前自查清单
 

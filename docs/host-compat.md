@@ -74,7 +74,7 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 | 服务键 | 宿主包 | 硬/软 | omd 用途 |
 |---|---|---|---|
 | `tools` | `@deepseek-ai/dsh-tools` | 硬 | `ctx.tools.register(defineTool(...))` 38 个 `omd_*` 工具定义（默认注册 33 个——有 `ctx.lsp` 缝；无缝宿主 32：`omd_trace_*`×4 与 `omd_events_read` 默认关再 −1）；leaf-guard `tools.restrict` |
-| `skills` | `@deepseek-ai/dsh-skill` | 硬 | 48 个技能目录注册 |
+| `skills` | `@deepseek-ai/dsh-skill` | 硬 | 50 个技能目录注册 |
 | `systemPrompt` | `@deepseek-ai/dsh-system-prompt` | 硬 | 协议 section(order 100) + 运行时 context(order 130) |
 | `commands` | `@deepseek-ai/dsh-commands` | 硬 | `/omd` `/omd-doctor` `/omd-cancel` |
 | `storage` | `@deepseek-ai/dsh-storage` | 硬（inject） | storageDomain 域表（mode-state / 记忆） |

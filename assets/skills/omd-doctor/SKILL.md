@@ -27,7 +27,7 @@ Count what is actually visible in this session and compare with expectations:
 
 | Item | Expected | How to count |
 |---|---|---|
-| Skills | **48** (full roster in `tests/assets/skills.test.js` EXPECTED) | session skill catalog |
+| Skills | **50** (full roster in `tests/assets/skills.test.js` EXPECTED) | session skill catalog |
 | Role cards | **33** `omd-agent-*` (roster in `tests/assets/agents.test.js` TIERS) | skill catalog entries prefixed `omd-agent-` |
 | Commands | **3** (`/omd-doctor`, `/omd`, `/omd-cancel`) | command list |
 | Plugin tools | **10** (`omd_memory_set/get/list/delete`, `omd_delegate`, `omd_context_audit`, `omd_lookout`, `omd_interventions`, `omd_defend_report/scan`) | tool list |
@@ -98,7 +98,7 @@ omd doctor — <date>
 | # | Check | Status | Detail |
 |---|-------|--------|--------|
 | 1 | Host version vs peerDep (per package.json) | ✅/⚠️/❌ | host=<v> |
-| 2 | Registration counts (48/33/3/10/28; skills 48 = core 13 + extension 35) | … | missing: … |
+| 2 | Registration counts (50/33/3/10/28; skills 50 = core 13 + extension 37) | … | missing: … |
 | 3 | Config model identifiers | … | … |
 | 4 | MCP smoke (omd_state_get_status) | … | … |
 | 5 | .omd/ writable + .gitignore | … | … |
