@@ -42,7 +42,7 @@
 
 | OMX 形态 | omd 承载 | parity-audit 节锚 |
 |---|---|---|
-| root skills 29（0.21.5→0.22.53 零增删） | `assets/skills/` 49 目录（含 OMX 独有 analyze/best-practice-research/design/performance-goal 双语 ×4） | `v0.9.1 重基线 › 上游新增能力评估 › N13` |
+| root skills 29（0.21.5→0.22.53 零增删） | `assets/skills/` 50 目录（含 OMX 独有 analyze/best-practice-research/design/performance-goal 双语 ×4） | `v0.9.1 重基线 › 上游新增能力评估 › N13` |
 | prompts/ 角色 prompt + capabilities lock 完整性锁 | `assets/agents/` 66 文件（33 角色×双语；OMX 扩编 14 张）；名册断言在测试 | `## 45 点逐行重评 › ### C. 角色卡与模型路由（5）` |
 | tmux HUD / team bridge 生命周期（0.21.6 起改进） | 刻意舍弃 tmux 通道；team SKILL 明示；registry 终态 + heartbeat 为等价物 | `## 45 点逐行重评 › ### F. Team 运行时（6）` |
 | omx CLI（bin.omx）/ packages/vscode-extension | 均判定不移植（R-8：dsh Web GUI 覆盖） | `## 45 点逐行重评 › ### H. CLI 与分发（4）` |

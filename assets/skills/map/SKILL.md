@@ -45,6 +45,7 @@ You know something needs doing; you do not know which skill owns it. Find the jo
 | Knowledge should compound across sessions | `wiki`; durable project memory: `remember` |
 | A recurring autonomous improvement loop | `self-improve`; durable goal ledger: `ultragoal`; stateful single-task loop: `autoresearch` |
 | Performance work needs a gate | `performance-goal` |
+| A commit message, PR description, README or RFC has to be written | `minimal-prose-discipline` (delivery-prose standard) |
 | A visual/UI verdict is needed | `visual-verdict` |
 | A design source of truth is missing | `design` |
 | New code must stay minimal and principled | `minimal-code-discipline`; agent-facing docs: `agent-doc-discipline` |

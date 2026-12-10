@@ -45,6 +45,7 @@ metadata:
 | 知识需要跨会话复利 | `wiki`；持久项目记忆：`remember` |
 | 周期性自治改进循环 | `self-improve`；持久目标台账：`ultragoal`；有状态单任务循环：`autoresearch` |
 | 性能优化需要门禁 | `performance-goal` |
+| 要写提交信息、PR 描述、README 或 RFC | `minimal-prose-discipline`（交付散文标准） |
 | 视觉/UI 需要裁决 | `visual-verdict` |
 | 缺设计权威来源 | `design` |
 | 新代码必须保持最小与原则 | `minimal-code-discipline`；面向 agent 的文档：`agent-doc-discipline` |

@@ -151,9 +151,15 @@ describe('Layer 1：恒跑层（git 内事实，fresh clone 可分发）', () =>
         '| A4 清单"team 12 测试"为旧数（实际 31） | 台账以实测为准，已更正 |',
       ],
     }
+    const tails = {
+      '.omd/plans/upgrade-tracking.md': '- **仍 gated**：IC-18（dsh 0.2.x stable 上游触发）。', // 台账最后一个非空行（2026-12-10 评估轮附记）
+      'docs/feature-parity-audit.md': '| A4 清单"team 12 测试"为旧数（实际 31） | 台账以实测为准，已更正 |', // parity 最后一个非空行
+    }
     for (const [file, needles] of Object.entries(sentinels)) {
-      const text = await read(file)
+      const text = (await read(file)).trimEnd()
       for (const needle of needles) expect(text.includes(needle), file + ' 尾部哨兵丢失（疑似整读截断后整写）: ' + needle.slice(0, 40)).toBe(true)
+      // 末行断言：向文件追加新节时必须同步更新这里的末行（评审 M4：旧哨兵曾因追加附记而离开尾部）
+      expect(text.endsWith(tails[file]), file + ' 末行与钉住的不一致——若是有意追加，请更新本断言').toBe(true)
     }
   })
   test('L1f README 测试计数三面一致（IC-13/IC-22：徽章↔正文互断 + files 锚实数）', async () => {

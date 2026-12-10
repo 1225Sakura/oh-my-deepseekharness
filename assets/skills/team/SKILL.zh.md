@@ -2,7 +2,7 @@
 name: team
 description: 仅限显式调用的多代理流水线——队长在宿主原生 subagent 面按名编排加载角色卡的队员，走五阶段流水线，阶段间强制写交接文档
 metadata:
-  omd-when-to-use: **仅限显式调用**（"用 team 做…"、"/team …"）。无关键词触发——普通文本里的 "team" 一词不得激活本 skill；队员会话内整个关键词路由表失效。用于可拆解任务的并行多代理执行。**运行时就是宿主**：队员（`subagent` / `subagent_fork`，可命名）、消息（`send_message`）、名册（`list_agents`）、等待（`wait_agent`）全部宿主原生；任务板 `team_task_*` 与打断 `interrupt_agent` 仅在宿主挂载对应包时出现。omd 只贡献五阶段纪律、交接文档与角色卡路由，不自建运行时。
+  omd-when-to-use: '**仅限显式调用**（"用 team 做…"、"/team …"）。无关键词触发——普通文本里的 "team" 一词不得激活本 skill；队员会话内整个关键词路由表失效。用于可拆解任务的并行多代理执行。**运行时就是宿主**：队员（`subagent` / `subagent_fork`，可命名）、消息（`send_message`）、名册（`list_agents`）、等待（`wait_agent`）全部宿主原生；任务板 `team_task_*` 与打断 `interrupt_agent` 仅在宿主挂载对应包时出现。omd 只贡献五阶段纪律、交接文档与角色卡路由，不自建运行时。'
   omd-tier: core
 ---
 

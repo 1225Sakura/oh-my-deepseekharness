@@ -57,7 +57,7 @@ Status: active（goal 驱动，跨会话续跑）
 | IC-13 | D16 | README 徽章漂移 519 vs 523——已修复（徽章+正文刷 538，L1f 守门断言覆盖） | diff | root-caused | none-needed | done | assertion-live(tests/docs/dimension-chain.test.js) | P2 |
 | IC-14 | D2 | tdd 独立 skill——**已落地**（2811754：技能本体+关键词指引+测试；台账行写于落地前未回写；残留=指引串台与上报指针，2026-12-10 补齐） | injected | root-caused | approved(ralplan-plugin-ecosystem-audit) | done @2811754(skill+关键词+测试) | assertion-live(tests/assets/skills.test.js) | P2 |
 | IC-15 | D2 | refit 回顾工作流——**已落地**（2811754：技能+分工表；残留=0.9.0 仪表未接入、缺落地程序/Output/单次 run 教训归属，2026-12-10 overlay 补齐） | injected | root-caused | approved(ralplan-plugin-ecosystem-audit) | done @2811754(skill+分工表) | assertion-live(tests/assets/skills.test.js) | P2 |
-| IC-16 | D2 | architecture-survey 移植形态——**评估完成：形态=现有按需技能**（不新增技能、不做默认定时盘点；移植时压缩掉的四段+diagram 提示与地图孤儿，2026-12-10 补齐） | injected | root-caused | approved(2026-12-10 评估轮 D1-A) | done | assertion-live(tests/assets/skills.test.js) | P2 |
+| IC-16 | D2 | architecture-survey 移植形态——**评估完成：形态=现有按需技能**（不新增技能、不做默认定时盘点；移植时压缩掉的五段+diagram 提示与地图孤儿，2026-12-10 补齐） | injected | root-caused | approved(2026-12-10 评估轮 D1-A) | done | assertion-live(tests/assets/skills.test.js) | P2 |
 | IC-17 | D2 | intent 移植形态——**评估完成：维持 defer**（点燃条件 0/2 未触发；台账缺口措辞已校正为五项真实缺口） | injected | root-caused | approved(2026-12-10 评估轮 D1-A) | done | conditional-review(defer-ledger 计量达 2 或每次 parity 重基线轮复核) | P2 |
 | IC-18 | D12 | dsh 0.2.x 复评（U10 残留）——**0.2.1-rc.5 已收口**：真根因=subagents 服务 API 断裂（start→startActivation 无 deprecation），0.7.1 双形态迁移修复（ralplan-dsh-021-compat 三轮共识 APPROVE；实机门绿：omd_delegate 实调成功+58 MCP+hud.json 五键）；残留反向风险=检测假阳性+legacy 死代码+静态 inject 卫生项（D3 ticket），dsh stable 发布时再复评 | empirical | root-caused | approved(ralplan-dsh-021-compat) | done @5e6fa6a(0.7.1 双形态迁移) | conditional-review(dsh 0.2.x stable 发布触发) | P2 |
 | IC-19 | D5 | MAGIC KEYWORD 注入实发未观察（已观察：IC-20 误触发实例证明注入链路真实发效） | injected | root-caused | none-needed | done | none-justified | P2 |
@@ -214,7 +214,7 @@ README 徽章漂移根因：提交 27dea74 把测试计数同步进 docs/feature
 
 #### IC-14
 
-根因（2026-12-10 定案）：台账行写于 8ffb212（2026-10-15，立项注入时），而 tdd 的「独立 skill」本体已于 2811754（2026-10-29）落地——assets/skills/tdd/ 双语 + lib/keywords.js tdd 键 + skills/hook/protocol/commands 四个测试面（静态计数合计 66 用例）。行是落地前的口径，此后从未回写（`git log -S"tdd 独立 skill 立项评估"` 只命中 8ffb212）。批准记录：.omd/plans/ralplan-plugin-ecosystem-audit.md:44、:68（port·P1，验收=skill+关键词+keywords 测试）。残留两处，已随本次补齐：①lib/hook.js 行内指引第二句对 review/tdd 共用，且点名了 omd 并不存在的 receiving-code-review / requesting-code-review（上游技能，全仓零命中）→ 按目标分流，tests/lib/hook.test.js 钉面；②tdd「没有接缝可用时」的上报对象未点名 architecture-survey / refit → 双语补齐，tests/assets/skills.test.js 钉面。
+根因（2026-12-10 定案）：台账行写于 8ffb212（2026-10-15，立项注入时），而 tdd 的「独立 skill」本体已于 2811754（2026-10-29）落地——assets/skills/tdd/ 双语 + lib/keywords.js tdd 键 + skills/hook/protocol/commands 四个测试面（基线静态计数 66 用例；2026-12-10 评估轮起这四个测试文件又新增断言）。行是落地前的口径，此后从未回写（`git log -S"tdd 独立 skill 立项评估"` 只命中 8ffb212）。批准记录：.omd/plans/ralplan-plugin-ecosystem-audit.md:44、:68（port·P1，验收=skill+关键词+keywords 测试）。残留两处，已随本次补齐：①lib/hook.js 行内指引第二句对 review/tdd 共用，且点名了 omd 并不存在的 receiving-code-review / requesting-code-review（上游技能，全仓零命中）→ 按目标分流，tests/lib/hook.test.js 钉面；②tdd「没有接缝可用时」的上报对象未点名 architecture-survey / refit → 双语补齐，tests/assets/skills.test.js 钉面。
 
 #### IC-15
 
@@ -226,7 +226,7 @@ README 徽章漂移根因：提交 27dea74 把测试计数同步进 docs/feature
 
 #### IC-17
 
-根因（2026-12-10 定案）：parity #3 的 defer 事实基础未变——上游 intent 自 v5.7.0 逐字节未动，defer-ledger 计量 0/2（无「非工程师受众批量提问需求」实例登记）；但缺口表述过强：「编号批量提问」语法已在 launch Phase 1 前沿轮（assets/skills/launch/SKILL.md:62），harbor 四记录词表已移植，交接端点（→launch 使命简报）两端都在。真实缺口五项：非工程师角色契约（人独占签字）、五段完成门禁与 `待确认` 约定、intent.md 状态机与四记录轮次/修订重审、阻塞与非阻塞分级、map 行。处置：维持 defer（approved：2026-12-10 评估轮 D1-A），defer-ledger 措辞已校正；点燃后按第 49 个扩展技能移植（宿主适配可行：ask_user_question 的 questions 数组天然承载一轮编号批量问）。
+根因（2026-12-10 定案）：parity #3 的 defer 事实基础未变——上游 intent 自 v5.7.0 逐字节未动，defer-ledger 计量 0/2（无「非工程师受众批量提问需求」实例登记）；但缺口表述过强：「编号批量提问」语法已在 launch Phase 1 前沿轮（assets/skills/launch/SKILL.md:62），harbor 四记录词表已移植，交接端点（→launch 使命简报）两端都在。真实缺口五项：非工程师角色契约（人独占签字）、五段完成门禁与 `待确认` 约定、intent.md 状态机与四记录轮次/修订重审、阻塞与非阻塞分级、map 行。处置：维持 defer（approved：2026-12-10 评估轮 D1-A），defer-ledger 措辞已校正；点燃后占用下一个扩展技能槽移植（宿主适配可行：ask_user_question 的 questions 数组天然承载一轮编号批量问）。
 #### IC-20（ephemeral 证据内联）
 
 c2 keyword-hook 误触发实证（2026-10-14 本访谈会话）：主会话经 omd_delegate 派发 analyst 评分，prompt 正文含「复用 ralplan 评审面」字样（引文语境）→ keyword-hook 确定性扫描在子代理会话（3cf255c3-f403-4a7e-a8b5-8cedf9d9fcae）预写 ralplan 状态（实测载荷：current_phase=keyword-detected、keyword_route={target:ralplan, trigger:ralplan, intent:explicit, source:keyword-hook}）。leaf 会话按守卫正确拒绝激活（其回报「触发词仅出现在派发 prompt 引文内，leaf 会话关键词路由失效」），但残留状态致主会话 state_write({mode:ralplan}) 抛错「state is owned by session '3cf255c3…' and cannot be modified by session 'session-84201beb…'」。绕行修复已实证=state_clear 以该 sessionId 名义。根因：hook 侧确定性检测（零 LLM）无法区分 delegate prompt 正文中的引文提及；预写发生在模型守卫之前。注：state_clear 后该 session 目录为空壳，本段即当时输出的持久化（原锚点 ephemeral）。

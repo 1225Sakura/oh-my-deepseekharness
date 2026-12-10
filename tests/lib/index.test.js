@@ -1,6 +1,6 @@
 // tests/lib/index.test.js
 import { test, expect } from 'vitest'
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply, setup, name, inject, Config } from '../../lib/index.js'
@@ -51,7 +51,7 @@ test('apply 全量注册：1 section + 1 context + skill + 3 命令 + 4 记忆�
   await apply(ctx, Config.parse({}), { assetsRoot, defineTool: (x) => x })
   expect(reg.sections).toHaveLength(1)
   expect(reg.contexts).toHaveLength(1)
-  expect(reg.skills).toHaveLength(1)   // A2 契约：角色卡退出模型目录，仅技能注册（fixture 规模；真实 assets 是 49 技能+33 角色卡不注册）
+  expect(reg.skills).toHaveLength(1)   // A2 契约：角色卡退出模型目录，仅技能注册（fixture 规模；真实 assets 是 50 技能+33 角色卡不注册）
   expect(reg.commands).toHaveLength(3)
   expect(reg.tools).toHaveLength(31)   // 38 定义 − lsp_query（mock 无 ctx.lsp 缝）− 5 默认关（trace×4/events_read）− omd_delegate（mock 无 subagents 缝）
   // 真实宿主上有 subagents 缝 → 默认注册 32（无缝）/ 33（有 lsp 缝）；本文件的 31/32 比真值各少 1（独立评审 2026-12-09 MEDIUM）
@@ -156,4 +156,31 @@ test('核心服务缺失时 apply 启动即报错（规格 §6.1 例外条款）
   const { ctx } = mockCtx()
   delete ctx.systemPrompt
   await expect(apply(ctx, Config.parse({}), { assetsRoot: '/nonexistent' })).rejects.toThrow()
+})
+
+test('D5-A 接线：web 宿主上 apply 注册的 hud.json 路由，经 index.js 装配的 hudContext 可达（detail.context 五字段齐全，无降级告警）', async () => {
+  const { ctx } = mockCtx()
+  let route = null
+  ctx.webServer = { register: (r) => { route = r; return () => {} } }
+  ctx.effect = (fn) => { fn(); return () => {} } // 立即执行托管注册（宿主语义）
+  // 夹具补齐：HUD 读状态面要枚举 keys（mockCtx 的极简表没有 keys）
+  ctx.storage = { domain: { open: async () => ({ table: () => ({ get() {}, keys: () => [], async put() {}, async delete() {} }), async close() {} }) } }
+  const warns = []
+  ctx.logger = { info() {}, warn: (m) => warns.push(String(m)) }
+  const assetsRoot = await mkdtemp(join(tmpdir(), 'omd-'))
+  try {
+    await mkdir(join(assetsRoot, 'skills', 'x'), { recursive: true })
+    await writeFile(join(assetsRoot, 'skills', 'x', 'SKILL.zh.md'), '---\nname: x\ndescription: d\n---\nbody\n')
+    await mkdir(join(assetsRoot, 'agents'), { recursive: true })
+    await apply(ctx, Config.parse({ hudPreset: 'full' }), { assetsRoot, defineTool: (x) => x })
+    expect(route, 'hud 路由已注册').not.toBeNull()
+    const res = { writeHead(code, h) { this.status = code; this.headers = h }, end(b) { this.body = b } }
+    await route.handler({ method: 'GET', url: '/oh-my-dsh/hud.json?cwd=' + encodeURIComponent(assetsRoot) }, res)
+    expect(res.status, String(res.body)).toBe(200)
+    const payload = JSON.parse(res.body)
+    expect(payload.detail.context).toEqual({ protocolChars: expect.any(Number), skills: 1, core: 0, extension: 1, catalogChars: 1 })
+    expect(payload.detail.context.protocolChars).toBeGreaterThan(100) // 与注入同源的 renderProtocol({config})
+    expect(payload.card).toContain('上下文: 协议段')
+    expect(warns.filter(w => /HUD 上下文面缺席/.test(w))).toEqual([])
+  } finally { await rm(assetsRoot, { recursive: true, force: true }) }
 })

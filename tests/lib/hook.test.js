@@ -95,9 +95,10 @@ test('行内指引第二句按目标分流，且只点名 omd 已发售技能（
     expect(text).not.toMatch(/receiving-code-review|requesting-code-review/) // 上游技能名，omd 零命中
     expect(text.split('\n')).toHaveLength(2)
   }
-  // 没有专属提示的目标只给第一句
+  // 没有专属提示的目标只给第一句；原型键（constructor/toString）不得被当成目标命中（Map 查表）
   const plain = renderGuideNotice({ entry: { target: 'ai-slop-cleaner', intent: 'natural' } })
   expect(plain.split('\n')[1]).toMatch(/对应 skill。$/)
+  expect(renderGuideNotice({ entry: { target: 'constructor', intent: 'natural' } }).split('\n')[1]).toMatch(/对应 skill。$/)
 })
 
 // ---- 刻板审查回归（报告二：守卫跨行误杀，verifier 实测复现后修复）----

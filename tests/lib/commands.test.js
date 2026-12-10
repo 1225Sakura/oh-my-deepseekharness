@@ -1,6 +1,10 @@
 // tests/lib/commands.test.js
 import { test, expect, vi } from 'vitest'
-import { registerCommands, renderOmdHelpRoster, buildSkillRosterLines } from '../../lib/commands.js'
+import { registerCommands, renderOmdHelpRoster, renderOmdHelp, buildSkillRosterLines, FALLBACK_SKILL_TOTAL } from '../../lib/commands.js'
+import { KEYWORD_REGISTRY } from '../../lib/keywords.js'
+import { readdirSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 function makeCtx() {
   const registered = []
@@ -90,6 +94,14 @@ test('默认路径动态 import @deepseek-ai/dsh-llm（devDep 已装，可解析
   const { ctx, registered } = makeCtx()
   await registerCommands(ctx)   // 不传注入 → 走动态 import 真实包
   expect(registered).toHaveLength(3)
+})
+
+test('回落帮助的技能计数自洽（2026-12-10 评审 L11）：总技能数 == assets/skills 实际目录数；关键词之外的个数 == 总数 − 关键词注册表条数', () => {
+  const skillsDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'skills')
+  const total = readdirSync(skillsDir, { withFileTypes: true }).filter(d => d.isDirectory()).length
+  expect(FALLBACK_SKILL_TOTAL).toBe(total)
+  const nonKeyword = total - KEYWORD_REGISTRY.length
+  expect(renderOmdHelp()).toContain(`技能（${total} 个技能中关键词之外的 ~${nonKeyword} 个能力面，说出技能名即可调用）：`)
 })
 
 // ===== P1-W3-3：/omd 帮助面逐技能全名册（team eco-completion · w-P1-5b）=====

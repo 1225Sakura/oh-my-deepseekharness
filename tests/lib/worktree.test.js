@@ -152,6 +152,7 @@ test('fn 派生任务的边界：持有者仍活跃时取同一把锁 → 显式
     expect(await detached).toBe('late')
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
+
 test('runStatePath：非法 cwd 拒绝（assertSafeCwd 收口）', () => {
   expect(() => runStatePath('relative/path')).toThrow(/unsafe cwd/)
   expect(() => runStatePath('C:/ok/dir')).not.toThrow()

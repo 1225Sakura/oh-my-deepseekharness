@@ -2,7 +2,7 @@
 name: team
 description: Use when the user explicitly invokes team — the lead orchestrates role-carded teammates by name on the host-native subagent surface through the five-stage pipeline, with handoff docs between stages.
 metadata:
-  omd-when-to-use: EXPLICIT INVOCATION ONLY ("use team to …", "/team …"). No keyword trigger — the word "team" in ordinary text must NOT activate this skill, and inside worker sessions the whole keyword routing table is inert. Use for parallel multi-agent execution of a decomposable task. **The runtime IS the host**: teammates (`subagent` / `subagent_fork`, nameable), messaging (`send_message`), the roster (`list_agents`), and waiting (`wait_agent`) are host-native; the `team_task_*` board and `interrupt_agent` appear only when the host mounts the matching package. omd contributes the five-stage discipline, handoff docs, and role-card routing — not a runtime.
+  omd-when-to-use: 'EXPLICIT INVOCATION ONLY ("use team to …", "/team …"). No keyword trigger — the word "team" in ordinary text must NOT activate this skill, and inside worker sessions the whole keyword routing table is inert. Use for parallel multi-agent execution of a decomposable task. **The runtime IS the host**: teammates (`subagent` / `subagent_fork`, nameable), messaging (`send_message`), the roster (`list_agents`), and waiting (`wait_agent`) are host-native; the `team_task_*` board and `interrupt_agent` appear only when the host mounts the matching package. omd contributes the five-stage discipline, handoff docs, and role-card routing — not a runtime.'
   omd-tier: core
 ---
 

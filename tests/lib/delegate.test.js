@@ -253,6 +253,7 @@ test('M1 回归（相对 stateDir 形态）：默认部署审计落 <cwd>/.omd/s
     await rm(dir, { recursive: true, force: true })
   }
 })
+
 test('子代理非 completed → 显式失败（含 diagnostic）', async () => {
   const fakes = makeFakes()
   fakes.subagents.startActivation = async () => ({
@@ -377,6 +378,7 @@ test('角色卡无 content 时回退角色名头且不引用 skill 工具（路�
   expect(wire).not.toContain('先经 skill 工具')
   expect(wire).not.toContain('<role_card>')
 })
+
 test('tierEffort：档位→推理档位经 agentOptions.reasoningEffort 下发（只配档位不配模型也可）；日志行/返回值/路由事件带 effort；显式 model 不套用', async () => {
   const { def, calls, parent, events } = await setupTool({ config: Config.parse({ tierEffort: { low: 'low', high: ' xhigh ' } }) })
   const out = await def.execute({ description: 'd', prompt: 'p', role: 'omd-agent-explore' }, { agent: parent })

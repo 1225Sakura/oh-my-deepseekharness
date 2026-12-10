@@ -1,6 +1,6 @@
 # oh-my-dsh (omd)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 507 passed](https://img.shields.io/badge/tests-507%20passed-brightgreen)](./tests)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 511 passed](https://img.shields.io/badge/tests-511%20passed-brightgreen)](./tests)
 
 **DeepSeek Harness 的多智能体编排层** —— OMC / OMX 编排理念的 dsh 宿主适配实现。
 Multi-agent orchestration layer for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), adapted from:
@@ -8,7 +8,7 @@ Multi-agent orchestration layer for [DeepSeek Harness](https://github.com/deepse
 - [oh-my-claudecode (OMC)](https://github.com/Yeachan-Heo/oh-my-claudecode) — Claude Code 编排层
 - [oh-my-codex (OMX)](https://github.com/Yeachan-Heo/oh-my-codex) — Codex 编排层
 
-omd 以单个 dsh 插件交付：注入编排协议到系统提示词、注册 50 个 skill 目录（**分层目录**：core 13 带全文描述常驻，extension 37 只带压缩摘要——目录 token 省 30%）+ 33 个 `omd-agent-*` 角色卡（64 个双语文件；角色卡不进目录，派发时内联全文）与 3 个斜杠命令、提供 38 个进程内注册的 `omd_` 前缀工具（`ctx.tools.register` 直注册，无子进程；`cwd`/`sessionId` 自动从会话锚派生）。三种执行模式（autopilot / ralph / team）：autopilot 与 ralph 由 dsh 原生 `goal` 循环驱动前台迭代；team 由宿主原生 subagent 面承载（`subagent`/`subagent_fork` 按名编排 + `send_message`/`list_agents`/`wait_agent`），omd 只贡献五阶段纪律与交接文档。0.9.0 新增四个自愈面：**上下文审计**、**飞行前扫描**、**干预面**、**安全门**。
+omd 以单个 dsh 插件交付：注入编排协议到系统提示词、注册 50 个 skill 目录（**分层目录**：core 13 带全文描述常驻，extension 37 只带压缩摘要——目录 token 省 30%）+ 33 个 `omd-agent-*` 角色卡（66 个双语文件；角色卡不进目录，派发时内联全文）与 3 个斜杠命令、提供 38 个进程内注册的 `omd_` 前缀工具（`ctx.tools.register` 直注册，无子进程；`cwd`/`sessionId` 自动从会话锚派生）。三种执行模式（autopilot / ralph / team）：autopilot 与 ralph 由 dsh 原生 `goal` 循环驱动前台迭代；team 由宿主原生 subagent 面承载（`subagent`/`subagent_fork` 按名编排 + `send_message`/`list_agents`/`wait_agent`），omd 只贡献五阶段纪律与交接文档。0.9.0 新增四个自愈面：**上下文审计**、**飞行前扫描**、**干预面**、**安全门**。
 
 ---
 
@@ -215,7 +215,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 ## 开发 / Development
 
 ```bash
-npm test            # vitest 全量（55 files / 507 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
+npm test            # vitest 全量（55 files / 511 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
 npm run test:watch
 ```
 

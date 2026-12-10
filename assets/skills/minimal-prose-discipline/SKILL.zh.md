@@ -2,14 +2,14 @@
 name: minimal-prose-discipline
 description: "agent 对人发言与交付散文（提交信息、PR 描述、README、RFC）的写作期纪律：受保护核心永不改写（代码、命令、路径、报错、否定词、数字），filler 死刑，结论先行，零旁白。"
 metadata:
-  omd-when-to-use: agent 对人发言（回复、报告、交接指针）落笔时套用；工件（代码/文档/笔记）各有 companion 纪律，不在本卡范围。
+  omd-when-to-use: agent 对人发言（回复、报告、交接指针）与交付散文（提交信息、PR 描述、README、RFC）落笔时套用；其余工件（代码、agent 面文档、笔记）各有 companion 纪律。
 ---
 
 每一行都要通过同一测试：**要么是实质内容，要么是读者行动所需。** 这是写作期纪律，不是模式——没有会话状态、没有常开开关。落笔前取用，如同写代码前取用 minimal-code-discipline。它压缩风格，绝不压缩语言：用用户的语言回复（omd Config `language`），纪律不构成切换语言的理由。
 
 ## 范围
 
-只管对话式输出。工件各有 companion：代码 → minimal-code-discipline，文档 → agent-doc-discipline。提交信息、PR 描述、README 与 RFC 服务于「后来的读者」而不是「正在看着工作发生的读者」——它们走本卡末尾的**交付散文标准**（2026-12-10 移植自上游 `technical-writing`）。ticket 正文与记忆文件仍归 agent-doc-discipline。
+本卡管两件事：agent 的实时对话输出，以及——见「交付散文」一节——写给后来读者的交付散文（提交信息、PR 描述、README、RFC；2026-12-10 移植自上游 `technical-writing`）。其余工件各有 companion：代码 → minimal-code-discipline，agent 面文档（spec、ticket、技能正文、记忆文件）→ agent-doc-discipline。
 
 ## 纪律条目
 
@@ -46,4 +46,5 @@ metadata:
 | 代码 | minimal-code-discipline |
 | 给 agent 读的文档（spec、ticket、技能正文） | agent-doc-discipline |
 | 写给人的交付散文（提交信息、PR 描述、README、RFC） | 上文的交付散文标准 |
+| 其余给人读的文档（指南、兼容性说明） | 上文的交付散文标准，取其结构（结论先行、分层） |
 | agent 对人的实时发言 | 本卡六条 |

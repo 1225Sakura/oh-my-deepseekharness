@@ -31,7 +31,7 @@ Every finding names the surface that owns its fix. A finding that fits no surfac
 
 ## The approval gate - refit vs self-improve
 
-self-improve edits code autonomously (tournament-selected, no gate). **Refit never lands anything without the user's explicit approval**: the survey produces a findings table (finding / evidence / owning surface / proposed fix), the user approves lines individually, and only approved lines become changes. A refit run that edits without approval has violated its one hard rule.
+self-improve edits code autonomously (tournament-selected, no per-change gate — only a one-time setup trust gate). **Refit never lands anything without the user's explicit approval**: the survey produces a findings table (finding / evidence / owning surface / proposed fix), the user approves lines individually, and only approved lines become changes. A refit run that edits without approval has violated its one hard rule.
 
 ## Proposal and landing
 

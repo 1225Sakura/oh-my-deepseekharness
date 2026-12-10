@@ -57,7 +57,7 @@ A candidate the captain declines with a load-bearing reason is offered as a deci
 
 ## Completion definition
 
-The survey is done when the report exists with evidence, rankings, and risk notes for every finding — and no file was modified.
+The survey is done when the report exists with evidence, rankings, and risk notes for every finding — and no file was modified other than the report's own landing spot, when one was named.
 
 ## Division of labor
 

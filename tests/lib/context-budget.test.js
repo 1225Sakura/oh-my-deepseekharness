@@ -24,7 +24,7 @@ test('门禁：每条技能描述 ≤200 字符，双语（触发条件式，常
   }
 })
 
-test('门禁：目录描述总量 ≤7000 字符，双语（49 条预算带，防 creep）', async () => {
+test('门禁：目录描述总量 ≤7000 字符，双语（50 条预算带，防 creep）', async () => {
   for (const language of ['en', 'zh']) {
     const assets = await loadAssets({ assetsRoot, language })
     const total = assets.skills.reduce((sum, s) => sum + [...s.description].length, 0)

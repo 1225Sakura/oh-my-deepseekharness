@@ -17,7 +17,7 @@
 //
 // 用法：node scripts/preflight-host.mjs --version 0.2.3-alpha.4 [--dir <安装目录>] [--skip-install] [--e2e]
 //   默认只跑 oracle（npm test 全量，零模型消耗）；--e2e 追加三个真实轮次脚本（消耗数轮模型，约 10–15 分钟）.
-// 退出码：0 全绿；1 有红；2 致命（已还原 engines）。
+// 退出码：0 全绿；1 有红；2 致命（已还原 engines）；130 真实轮次被 Ctrl+C 中断（未跑完，engines 已还原）。
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url'; // URL.pathname 会百分号编码——仓路径含空格/非 ASCII 时直接 ENOENT

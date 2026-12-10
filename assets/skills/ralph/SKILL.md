@@ -2,7 +2,7 @@
 name: ralph
 description: Use when the user says ralph — PRD-driven fresh-agent loop iterating until every story passes with command evidence and an independent verifier signs off.
 metadata:
-  omd-when-to-use: A task requires guaranteed, evidence-backed completion across multiple rounds. Explicit invocation only ("ralph: <task>", "run ralph on …"); only the direct human can start it, in the main session. Not for one-shot fixes or autonomous idea-to-code pipelines (use autopilot).
+  omd-when-to-use: 'A task requires guaranteed, evidence-backed completion across multiple rounds. Explicit invocation only ("ralph: <task>", "run ralph on …"); only the direct human can start it, in the main session. Not for one-shot fixes or autonomous idea-to-code pipelines (use autopilot).'
   omd-tier: core
 ---
 

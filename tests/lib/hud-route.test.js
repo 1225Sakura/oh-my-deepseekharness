@@ -148,7 +148,7 @@ test('tierEffort：hudSnapshot 携 Config.tierEffort → detail.effort.map；eve
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
 
-test('D5-A 上下文固定负载：hudSnapshot 携 context → detail.context + 卡面「上下文」行；handler 经 registerHudRoute/makeHudHandler 透传；缺席/非法不注入；顶层键集不变', async () => {
+test('D5-A 上下文固定负载：hudSnapshot 携 context → detail.context + 卡面「上下文」行；handler 透传 + registerHudRoute 接线（假 webServer）；缺席/非法/缺字段不注入；顶层键集不变', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
   try {
     const ctx = { protocolChars: 2729, catalogChars: 2136, core: 13, extension: 37, skills: 50 }
@@ -165,7 +165,27 @@ test('D5-A 上下文固定负载：hudSnapshot 携 context → detail.context + 
     const res = mockRes()
     await h({ method: 'GET', url: '/oh-my-dsh/hud.json?cwd=' + encodeURIComponent(cwd) }, res)
     expect(seen).toEqual([ctx])
+    // registerHudRoute 接线：index.js 走的就是这条——假 webServer 捕获路由，真实 handler + 真实 hudSnapshot 出 JSON
+    let route = null
+    const fakeCtx = { webServer: { register: (r) => { route = r; return () => {} } }, effect: (fn) => { fn(); return () => {} } }
+    const reg = registerHudRoute(fakeCtx, { config: { hudPreset: 'full' }, stateTable: MOCK_TABLE, context: ctx })
+    expect(reg.enabled).toBe(true)
+    const res2 = mockRes()
+    await route.handler({ method: 'GET', url: '/oh-my-dsh/hud.json?cwd=' + encodeURIComponent(cwd) }, res2)
+    expect(res2.status).toBe(200)
+    expect(JSON.parse(res2.body).detail.context).toEqual(ctx)
+    expect(JSON.parse(res2.body).card).toContain('上下文: 协议段 2729 字符')
+    // 缺字段（只有两个数值）不注入——面板/卡面不出现 ? 或假 0
+    const s3 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, context: { protocolChars: 1, catalogChars: 2 } })
+    expect(s3.detail.context).toBeUndefined()
   } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
+test('D5-A buildHudContext（纯函数，index.js 的装配点）：协议段字符数 + tierStats 同源的目录分层五字段；无技能资产即抛错（调用方降级并记日志）', async () => {
+  const { buildHudContext } = await import('../../lib/hud-route.js')
+  const assets = { skills: [{ tier: 'core', description: 'a'.repeat(10) }, { tier: 'extension', description: 'b'.repeat(200), summary: 's' }] }
+  expect(buildHudContext({ assets, protocolText: 'xyz' })).toEqual({ protocolChars: 3, skills: 2, core: 1, extension: 1, catalogChars: 11 })
+  expect(() => buildHudContext({ assets: { skills: [] }, protocolText: 'x' })).toThrow(/需要已加载的技能资产/)
 })
 
 test('0.9.0 干预面：hudSnapshot 携 interventions → detail.interventions + 卡面行；handler 经 interventionsOf(cwd) 取数，抛错按空处理', async () => {

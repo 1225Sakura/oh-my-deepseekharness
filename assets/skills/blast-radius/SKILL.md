@@ -1,8 +1,9 @@
 ---
 name: blast-radius
-description: Map what a change could break beyond the diff: dependents found by search and AST, classified certain/likely/unlikely, the real ones proven by running their checks. Use before risky refactors.
+description: "Map what a change could break beyond the diff: dependents found by search and AST, classified certain/likely/unlikely, the real ones proven by running their checks. Use before risky refactors."
 metadata:
   omd-when-to-use: 高风险重构、签名/数据形状/行为变更、依赖升级或配置默认值翻转之前；或用户问「这会坏什么」时。只做映射与取证，不改代码。
+  omd-summary: "Map what a change could break beyond the diff; classify and prove by running checks"
   omd-credits: "impact-analysis: pstack by Lauren Tan (github.com/cursor/plugins/tree/main/pstack); port pstack-claude by Michael Denyer; via oh-my-claudecode v5.8.10"
 ---
 

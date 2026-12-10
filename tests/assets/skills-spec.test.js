@@ -8,6 +8,26 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseFrontmatter, loadAssets, tierStats } from '../../lib/skills.js'
+import { createRequire } from 'node:module'
+
+/**
+ * YAML 有效性 lint（不依赖宿主；2026-12-10 评审 M1）：规范把 frontmatter 定义为 YAML，官方校验器 skills-ref 也按 YAML 解析。
+ * omd 自己的 parseFrontmatter 是逐行正则，看不见「未加引号的值里含 `: `」「以 * 等 YAML 指示符开头」这类错误——
+ * 这里按规则钉住：顶层/嵌套的未加引号标量不得含 `: `、` #`，不得以 YAML 指示符开头。
+ */
+const YAML_INDICATOR = /^[*&!%@|>#]|^[-?,:[{}]\s/
+function yamlLint(frontmatter, path) {
+  const problems = []
+  for (const raw of frontmatter.split(/\r?\n/)) {
+    const k = /^(\s*)([A-Za-z][A-Za-z0-9_-]*):(\s*)(.*)$/.exec(raw)
+    if (!k) continue
+    const v = k[4]
+    if (v === '' || /^["']/.test(v)) continue // 空值或已加引号
+    if ((/:\s/.test(v) && !/:\s*$/.test(v)) || /#\s/.test(v)) problems.push(path + ': 未加引号的值含冒号空格/井号空格: ' + v.slice(0, 40))
+    if (YAML_INDICATOR.test(v)) problems.push(path + ': 未加引号的值以 YAML 指示符开头: ' + v.slice(0, 40))
+  }
+  return problems
+}
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'skills')
 const ALLOWED_FIELDS = ['allowed-tools', 'compatibility', 'description', 'license', 'metadata', 'name'] // 与校验器 ALLOWED_FIELDS 逐字一致
@@ -28,6 +48,8 @@ describe('Agent Skills 规范：assets/skills/**/SKILL*.md frontmatter', () => {
       count++
       const raw = readFileSync(path, 'utf8')
       const { meta } = parseFrontmatter(raw, path)
+      // YAML 有效性（见 yamlLint）：规范按 YAML 解析 frontmatter
+      expect(yamlLint(/^---\r?\n([\s\S]*?)\r?\n---/.exec(raw)[1], path), path + ' frontmatter 须是合法 YAML').toEqual([])
       // name：1–64 字符、小写字母/数字/连字符、不首尾连字符、无连续连字符、须与目录同名
       expect(typeof meta.name, path + ' name 是字符串').toBe('string')
       expect(meta.name.length, path + ' name 长度 1–64').toBeGreaterThanOrEqual(1)
@@ -78,4 +100,18 @@ describe('Agent Skills 规范：assets/skills/**/SKILL*.md frontmatter', () => {
     expect(tierStats(assets).core).toBe(13)
     expect(assets.skills.every(s => typeof s.whenToUse === 'string' && s.whenToUse.length > 0)).toBe(true)
   })
+})
+
+// ---- 宿主 yaml 真·解析 oracle（宿主可解析时恒跑；fresh clone 无宿主时显式跳过——与 tests/compat 同口径）----
+test('frontmatter 经宿主 yaml 解析器零错误（oracle：@deepseek-ai/dsh 依赖树里的 yaml）', async (t) => {
+  let YAML
+  try { YAML = createRequire(join(process.env.APPDATA ?? '', 'npm', 'node_modules', '@deepseek-ai', 'dsh', 'package.json'))('yaml') } catch { YAML = undefined }
+  if (!YAML) { t.skip(true, '宿主树不可达（非本机/CI）——真 YAML 解析 oracle 跳过'); return }
+  for (const { path } of skillFiles()) {
+    const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(path, 'utf8'))[1]
+    let doc
+    try { doc = YAML.parse(fm) } catch (e) { throw new Error(path + ' 不是合法 YAML: ' + String(e.message).split('\n')[0]) }
+    expect(typeof doc?.description, path + ' description 解析为字符串').toBe('string')
+    expect(doc?.description, path + ' 解析后的 description 与行解析器一致').toBe(parseFrontmatter(readFileSync(path, 'utf8'), path).meta.description)
+  }
 })

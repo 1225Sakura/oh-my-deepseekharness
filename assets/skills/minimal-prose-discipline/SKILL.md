@@ -2,14 +2,15 @@
 name: minimal-prose-discipline
 description: Use when writing agent-to-human prose (replies, reports, handoff pointers) or shipping prose (commit messages, PRs, READMEs, RFCs) — protected core never rewritten, no filler, outcome first.
 metadata:
-  omd-when-to-use: agent 对人发言（回复、报告、交接指针）落笔时套用；工件（代码/文档/笔记）各有 companion 纪律，不在本卡范围。
+  omd-when-to-use: agent 对人发言（回复、报告、交接指针）与交付散文（提交信息、PR 描述、README、RFC）落笔时套用；其余工件（代码、agent 面文档、笔记）各有 companion 纪律。
+  omd-summary: "Agent-to-human prose discipline plus the delivery-prose standard (commits, PRs, READMEs, RFCs)"
 ---
 
 The test every line must pass: **either substance, or a sentence the reader needs to act.** This is a writing-time discipline, not a mode — no session state, nothing always-on. You reach for it when about to write to a human, the way minimal-code-discipline is reached for when about to code. It compresses the style, never the language: reply in the user's language (omd Config `language`), and the discipline never justifies a language switch.
 
 ## Scope
 
-Conversational output only. Artifacts follow their own companions: code → minimal-code-discipline, documents → agent-doc-discipline. Commit messages, PR descriptions, READMEs and RFCs serve the reader who comes after, not the reader watching the work happen — they follow the **delivery-prose standard** in the last section of this card (ported from upstream `technical-writing`, 2026-12-10). Ticket bodies and memory files stay with agent-doc-discipline.
+This card covers two things: the agent's live conversational output, and — in its Delivery prose section — the prose that ships to a later reader (commit messages, PR descriptions, READMEs, RFCs; ported from upstream `technical-writing`, 2026-12-10). Every other artifact follows its own companion: code → minimal-code-discipline, agent-facing documents (specs, tickets, skill bodies, memory files) → agent-doc-discipline.
 
 ## The discipline
 
@@ -46,4 +47,5 @@ Rules: write clean as you draft — a cleanup pass after drafting does not remov
 | code | minimal-code-discipline |
 | agent-facing documents (specs, tickets, skill bodies) | agent-doc-discipline |
 | prose that ships to people (commit messages, PR descriptions, READMEs, RFCs) | the delivery-prose standard above |
+| any other document people read (guides, compat notes) | the delivery-prose standard above, for structure (outcome first, layered) |
 | what the agent says to a human, live | this card's six rules |

@@ -8,7 +8,7 @@
 ## 建议词条（英文，放「Workflow & Automation」分类段）
 
 ```markdown
-- [1225Sakura/oh-my-deepseekharness](https://github.com/1225Sakura/oh-my-deepseekharness) - Multi-agent orchestration layer (omd): 48 bilingual skills, 33 role cards, 34 in-process tools (mode state rides the host storageDomain, mechanical leaf-guard via tools.restrict, session-anchor auto-derived cwd/sessionId), 3 slash commands and a HUD sidebar panel; autopilot/ralph ride host-native goals, team rides host-native agentTeams with five-stage handoff discipline. Install: `dsh plugin --profile web add @sakura12/oh-my-deepseekharness`
+- [1225Sakura/oh-my-deepseekharness](https://github.com/1225Sakura/oh-my-deepseekharness) - Multi-agent orchestration layer (omd): 50 bilingual skills, 33 role cards, 38 built-in in-process tools (32 registered by default) (mode state rides the host storageDomain, mechanical leaf-guard via tools.restrict, session-anchor auto-derived cwd/sessionId), 3 slash commands and a HUD sidebar panel; autopilot/ralph ride host-native goals, team rides host-native agentTeams with five-stage handoff discipline. Install: `dsh plugin --profile web add @sakura12/oh-my-deepseekharness`
 ```
 
 ## 提交步骤（需要你的 GitHub 账号）
@@ -23,6 +23,6 @@
 ## 提交前自查清单
 
 - [x] `dsh plugin add` 一行可装（npm 包 + dsh.bundle manifest ✓）
-- [x] 工具数声明与实测一致（34 = 逐一核对过；收录评审会数）
+- [x] 工具数声明与实测一致（38 定义 / 默认注册 32 = 逐一核对过；收录评审会数）
 - [x] 分类正确（多代理编排/工作流）
 - [ ] 提交 PR 后盯 review（awesome 维护者会对照源码验证描述）
