@@ -9,6 +9,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseFrontmatter, loadAssets, tierStats } from '../../lib/skills.js'
 import { createRequire } from 'node:module'
+import { locateHostRoot, ORACLE_SKIP_REQUESTED } from '../helpers/host-oracle.mjs'
 
 /**
  * YAML 有效性 lint（不依赖宿主；2026-12-10 评审 M1）：规范把 frontmatter 定义为 YAML，官方校验器 skills-ref 也按 YAML 解析。
@@ -23,7 +24,9 @@ function yamlLint(frontmatter, path) {
     if (!k) continue
     const v = k[4]
     if (v === '' || /^["']/.test(v)) continue // 空值或已加引号
-    if ((/:\s/.test(v) && !/:\s*$/.test(v)) || /#\s/.test(v)) problems.push(path + ': 未加引号的值含冒号空格/井号空格: ' + v.slice(0, 40))
+    // YAML 规则（与 yaml@2 / js-yaml 实测一致）：未加引号的标量里「冒号+空白」或以冒号结尾 = 映射指示符；「空白+井号」= 注释起点
+    if (/:\s/.test(v) || /:\s*$/.test(v)) problems.push(path + ': 未加引号的值含冒号（YAML 映射指示符）: ' + v.slice(0, 40))
+    if (/\s#/.test(v)) problems.push(path + ': 未加引号的值含「空白+井号」（YAML 注释起点）: ' + v.slice(0, 40))
     if (YAML_INDICATOR.test(v)) problems.push(path + ': 未加引号的值以 YAML 指示符开头: ' + v.slice(0, 40))
   }
   return problems
@@ -102,16 +105,23 @@ describe('Agent Skills 规范：assets/skills/**/SKILL*.md frontmatter', () => {
   })
 })
 
-// ---- 宿主 yaml 真·解析 oracle（宿主可解析时恒跑；fresh clone 无宿主时显式跳过——与 tests/compat 同口径）----
+// ---- 宿主 yaml 真·解析 oracle（与 tests/compat 同口径：宿主缺席默认红，显式 OMD_HOST_ORACLE=skip 才跳）----
 test('frontmatter 经宿主 yaml 解析器零错误（oracle：@deepseek-ai/dsh 依赖树里的 yaml）', async (t) => {
+  if (ORACLE_SKIP_REQUESTED) { t.skip(true, 'OMD_HOST_ORACLE=skip——显式跳过宿主 oracle'); return }
   let YAML
-  try { YAML = createRequire(join(process.env.APPDATA ?? '', 'npm', 'node_modules', '@deepseek-ai', 'dsh', 'package.json'))('yaml') } catch { YAML = undefined }
-  if (!YAML) { t.skip(true, '宿主树不可达（非本机/CI）——真 YAML 解析 oracle 跳过'); return }
+  try { YAML = createRequire(join(locateHostRoot(), 'package.json'))('yaml') } catch { YAML = undefined }
+  expect(YAML, '宿主树不可达或其依赖树里没有 yaml——兼容性门默认红；确无宿主的环境请显式 OMD_HOST_ORACLE=skip').toBeDefined()
   for (const { path } of skillFiles()) {
     const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(path, 'utf8'))[1]
     let doc
     try { doc = YAML.parse(fm) } catch (e) { throw new Error(path + ' 不是合法 YAML: ' + String(e.message).split('\n')[0]) }
     expect(typeof doc?.description, path + ' description 解析为字符串').toBe('string')
-    expect(doc?.description, path + ' 解析后的 description 与行解析器一致').toBe(parseFrontmatter(readFileSync(path, 'utf8'), path).meta.description)
+    // 全部标量都要与 omd 行解析器的读数一致——严格消费方会在「空白+井号」处截断未加引号的值，行解析器却读全文；
+    // 只比对 description 曾漏掉 when-to-use 里的这类问题（2026-12-10 评审 N2）
+    const meta = parseFrontmatter(readFileSync(path, 'utf8'), path).meta
+    for (const [k, v] of Object.entries(doc)) {
+      if (typeof v === 'string') expect(v, path + ' 解析后的 ' + k + ' 与行解析器一致').toBe(meta[k])
+    }
+    for (const [k, v] of Object.entries(doc.metadata ?? {})) expect(v, path + ' 解析后的 metadata.' + k + ' 与行解析器一致').toBe(meta.metadata?.[k])
   }
 })

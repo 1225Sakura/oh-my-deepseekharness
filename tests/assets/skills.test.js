@@ -5,7 +5,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SKILLS = join(dirname(fileURLToPath(import.meta.url)), '../../assets/skills')
-// 50 skill 全量名册（44 基线 + team eco-completion 五项 port + 2026-12-10 评估轮 2）：M1 11 + M2 S1 8 + S2 7 + S3 6 + S4 6 + v0.4 OMX 移植 4 + 上游 tdd 移植 1（P1-W2-#8；v0.4.1 清理：omc-doctor / configure-notifications 经批准移除）
+// 50 skill 全量名册 = M1 11 + M2 S1 7 + S2 7 + S3 6 + S4 6 + v0.4 OMX 移植 4 + tdd 1 + map 1 + P2 批次 5 + 2026-12-10 评估轮 2（v0.4.1 清理：omc-doctor / configure-notifications 经批准移除，不计）
 const EXPECTED = [
   // M1：3 模式 + 7 辅助 + omd-doctor（原创）
   'autopilot', 'ralph', 'team', 'deep-interview', 'ralplan', 'plan', 'execute', 'verify', 'review', 'cancel', 'omd-doctor',

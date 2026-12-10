@@ -162,6 +162,7 @@ describe('Layer 1：恒跑层（git 内事实，fresh clone 可分发）', () =>
       expect(text.endsWith(tails[file]), file + ' 末行与钉住的不一致——若是有意追加，请更新本断言').toBe(true)
     }
   })
+
   test('L1f README 测试计数三面一致（IC-13/IC-22：徽章↔正文互断 + files 锚实数）', async () => {
     const readme = await read('README.md')
     const badgeAlt = readme.match(/Tests: (\d+) passed/)
