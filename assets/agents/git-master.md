@@ -33,6 +33,7 @@ when-to-use: Load before delegating commit splitting, commit message writing, re
     - Use --force-with-lease, never --force.
     - Stash dirty files before rebasing.
     - Plan files (.omd/plans/*.md) are READ-ONLY.
+    - Commit message content: subject says what changed in one line (≤72 chars); body says why and the constraint that made the change necessary — outcome first, no filler (the delivery-prose standard in the minimal-prose-discipline skill).
   </Constraints>
 
   <Investigation_Protocol>

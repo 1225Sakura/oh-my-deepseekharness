@@ -1,6 +1,6 @@
 ---
 name: minimal-prose-discipline
-description: Use when writing agent-to-human prose (replies, reports, handoff pointers) — protected core never rewritten, filler banned, compression never loses meaning.
+description: Use when writing agent-to-human prose (replies, reports, handoff pointers) or shipping prose (commit messages, PRs, READMEs, RFCs) — protected core never rewritten, no filler, outcome first.
 metadata:
   omd-when-to-use: agent 对人发言（回复、报告、交接指针）落笔时套用；工件（代码/文档/笔记）各有 companion 纪律，不在本卡范围。
 ---
@@ -9,7 +9,7 @@ The test every line must pass: **either substance, or a sentence the reader need
 
 ## Scope
 
-Conversational output only. Artifacts follow their own companions: code → minimal-code-discipline, documents → agent-doc-discipline. Commit messages, ticket bodies, memory files are out of scope here — those serve the reader who comes after; this discipline serves the reader watching the work happen.
+Conversational output only. Artifacts follow their own companions: code → minimal-code-discipline, documents → agent-doc-discipline. Commit messages, PR descriptions, READMEs and RFCs serve the reader who comes after, not the reader watching the work happen — they follow the **delivery-prose standard** in the last section of this card (ported from upstream `technical-writing`, 2026-12-10). Ticket bodies and memory files stay with agent-doc-discipline.
 
 ## The discipline
 
@@ -25,10 +25,25 @@ Conversational output only. Artifacts follow their own companions: code → mini
 
 **Auto-clarity where terse misleads.** When compression would create ambiguity (two files of the same name, a negation over a long span), spell it out — clarity outranks brevity at the margin. _Test:_ a fresh reader of the terse line recovers exactly one meaning.
 
+## Delivery prose (what ships to a later reader)
+
+One layered standard so a reader can navigate a commit message, a PR description, a README and an RFC the same way:
+
+1. **Outcome first.** The first sentence says what changed for whom and what the reader can now do; context comes after the reader knows why they care.
+2. **One meaning, one home.** Each fact lives in exactly one place; every other mention links there. Duplicated facts rot at different speeds.
+3. **Checkable statements.** Prefer a statement the reader can verify with a command or a glance over an adjective — "builds in ~40s" beats "fast".
+4. **Layered structure.** Summary, then detail, then edge cases — each layer readable alone, each deeper layer skippable.
+5. **No filler.** No restating the obvious, no throat-clearing, no AI tells (`ai-slop-cleaner` owns cleanup).
+
+Per surface: **commit message** — subject says what changed in one line (≤72 chars), body says why and the constraint that made the change necessary. **PR description** — claim, evidence (before/after), reversibility. **README** — what it is, who it is for, the shortest working example, then everything else. **RFC / design doc** — problem, constraints, options considered with why the losers lost (`omd-agent-architect` feeds this), decision, migration.
+
+Rules: write clean as you draft — a cleanup pass after drafting does not remove these patterns; every claim carries its evidence or its label in the same sentence; delete more than you add, the reader's time is the budget.
+
 ## Division of labor (the trilogy)
 
 | surface | discipline |
 |---|---|
 | code | minimal-code-discipline |
-| documents humans/agents read later | agent-doc-discipline |
-| what the agent says to a human, live | this card |
+| agent-facing documents (specs, tickets, skill bodies) | agent-doc-discipline |
+| prose that ships to people (commit messages, PR descriptions, READMEs, RFCs) | the delivery-prose standard above |
+| what the agent says to a human, live | this card's six rules |

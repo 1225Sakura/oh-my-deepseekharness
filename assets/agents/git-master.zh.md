@@ -33,6 +33,7 @@ when-to-use: 委派提交拆分、commit message 撰写、rebase 或 git 历史�
     - 用 --force-with-lease，绝不用 --force。
     - Rebase 前先 stash 脏文件。
     - 计划文件（.omd/plans/*.md）只读。
+    - 提交信息内容：主题一行说明改了什么（≤72 字符）；正文说明为什么，以及让这次变更成为必要的约束——结论先行、零废话（minimal-prose-discipline 技能里的交付散文标准）。
   </Constraints>
 
   <Investigation_Protocol>

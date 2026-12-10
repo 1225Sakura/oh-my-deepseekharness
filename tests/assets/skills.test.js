@@ -123,5 +123,20 @@ test('评估轮补齐钉面：tdd 上报指针 / architecture-survey 交接·非
     const auto = await read('autoresearch', zh)
     expect(auto).not.toMatch(/no native cron primitive|没有原生 cron 原语/) // 失实句：宿主 0.2.2 带 dsh-tool-schedule
     expect(auto).toContain('schedule_create')
+    // D4-A：上游 technical-writing 以 overlay 形态并入 minimal-prose-discipline（交付散文标准），不再新增技能
+    const prose = await read('minimal-prose-discipline', zh)
+    expect(prose).toContain(zh ? '## 交付散文' : '## Delivery prose')
+    expect(prose).toContain(zh ? '结论先行' : 'Outcome first')
+    expect(prose).toContain(zh ? '一个含义一个家' : 'One meaning, one home')
+    expect(prose).toContain(zh ? '写给人的交付散文' : 'prose that ships to people') // 三部曲表不再把交付散文误指给 agent-doc-discipline
+    expect(prose).toContain(zh ? '结论先行，零旁白' : 'outcome first')
+  }
+})
+
+test('D4-A：git-master 角色卡带提交信息内容规则（双语同步）', async () => {
+  for (const f of ['git-master.md', 'git-master.zh.md']) {
+    const card = await readFile(join(SKILLS, '..', 'agents', f), 'utf8')
+    expect(card).toContain('≤72')
+    expect(card).toMatch(/交付散文标准|delivery-prose standard/)
   }
 })
