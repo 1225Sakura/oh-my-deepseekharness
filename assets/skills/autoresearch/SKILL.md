@@ -74,7 +74,7 @@ Reuse existing runtime artifacts when available rather than duplicating them unn
 </Workflow>
 
 <Periodic_Reruns>
-OMC integrated with Claude Code native cron for periodic mission reruns. **dsh has no native cron primitive — this integration is omd phase-2.** Until then, if periodic reruns are needed, schedule them at the OS level (Windows Task Scheduler / cron launching a dsh session).
+OMC integrated with Claude Code native cron for periodic mission reruns. **dsh 0.2.2 ships a native schedule tool (`schedule_create` / `schedule_edit`, RRULE), but scheduled tasks may only be created on the user's explicit request** — autoresearch never schedules its own reruns. For unattended periodic reruns, OS-level scheduling (Windows Task Scheduler / cron launching a dsh session) remains the fallback.
 
 If periodic reruns are used:
 - keep one mission per scheduled job

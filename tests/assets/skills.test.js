@@ -98,3 +98,30 @@ test('hud skill 双语同步：detail/modeCatalog/preset/tier 说明 + 新卡样
   expect(en).not.toMatch(/six-line|six bounded/)
   expect(zh).not.toMatch(/6 行卡|6 行有界/)
 })
+
+// ---- 2026-12-10 评估轮（IC-14/15/16 销项的残留补齐）钉面：双语同步 ----
+test('评估轮补齐钉面：tdd 上报指针 / architecture-survey 交接·非目标·完成定义 / refit 仪表·落地程序·Output / map 路由 / autoresearch 定时任务事实', async () => {
+  const read = (skill, zh) => readFile(join(SKILLS, skill, zh ? 'SKILL.zh.md' : 'SKILL.md'), 'utf8')
+  for (const zh of [false, true]) {
+    const tdd = await read('tdd', zh)
+    expect(tdd, 'tdd 缺失接缝的上报对象点名 architecture-survey').toContain('architecture-survey')
+    expect(tdd, 'tdd 缺失接缝的上报对象点名 refit').toContain('`refit`')
+    const survey = await read('architecture-survey', zh)
+    expect(survey).toContain(zh ? '没有任何文件被修改' : 'no file was modified')
+    expect(survey).toContain(zh ? '不是门禁' : 'Not a gate')
+    expect(survey).toContain(zh ? '## 交接' : '## Handoff')
+    expect(survey).toContain('schedule_create') // 宿主 0.2.2 实带定时任务工具；只可在用户明确要求时使用
+    expect(survey).toContain(zh ? '明确要求' : 'explicitly') // 定时任务只在用户明确要求时创建
+    const refit = await read('refit', zh)
+    expect(refit).toContain('omd_interventions')
+    expect(refit).toContain(zh ? '## 提案与落地' : '## Proposal and landing')
+    expect(refit).toContain(zh ? '## 输出' : '## Output')
+    expect(refit).toContain('agent-doc-discipline')
+    const map = await read('map', zh)
+    const row = map.split('\n').find(l => zh ? l.includes('越来越难改') : l.includes('harder to change'))
+    expect(row).toContain('architecture-survey')
+    const auto = await read('autoresearch', zh)
+    expect(auto).not.toMatch(/no native cron primitive|没有原生 cron 原语/) // 失实句：宿主 0.2.2 带 dsh-tool-schedule
+    expect(auto).toContain('schedule_create')
+  }
+})

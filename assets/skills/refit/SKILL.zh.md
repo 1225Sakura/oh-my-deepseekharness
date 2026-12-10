@@ -14,6 +14,7 @@ Refit 盘点 agent 工作所处的环境——不是它产出的代码（那归 
 - `omd_trace_summary` / `omd_trace_list`——回合在哪里 stalls、重复、无谓扇出（**默认关闭**：Config `tools.trace=true` 开启；关闭时读 `.omd/trace/*.jsonl` 文件）
 - `omd_events_read`——派发审计轨迹（route/fallback 1:1）（**默认关闭**：Config `tools.events=true` 开启；关闭时直接读 `.omd/state/events.jsonl`）
 - `.omd/hb.log` 与 `.omd/state/` 下会话状态——stale 队员、被吞掉的失败
+- `omd_interventions` / `omd_context_audit` / `omd_defend_report`——0.9.0 仪表面：重复错误、错误风暴、僵尸队员；每次请求的固定负载预算；安全门检测。这是上游 friction report 在 omd 的等价物——凡涉及提示词、工具 schema 或 hook 噪声的提议，先读它
 - notepad（工作区）——近期会话累积的问题
 - 仓库自有检查面（`package.json` scripts、CI workflow）——提议任何新检查前先读，因为「已存在但没接线/静默失效的检查」本身就是发现，而不是重发明
 
@@ -32,11 +33,25 @@ Refit 盘点 agent 工作所处的环境——不是它产出的代码（那归 
 
 self-improve 自治改码（锦标赛选择、无审批门）。**Refit 未经用户逐条批准绝不落地**：盘点产出发现表（发现/证据/承载面/建议修复），用户逐行批准，只有批准的行变成变更。一次未经批准就编辑的 refit，违反的是它唯一的硬规则。
 
+## 提案与落地
+
+1. 按严重度排好发现，每条写成 `发现 → 承载面 → 预期变更`，附一行仪表证据（哪个仪表、显示了什么）。
+2. 停下等用户批准。每行可单独批准或否决。
+3. 把批准的发现写到各自的承载面。写任何转向散文之前，先加载 `agent-doc-discipline` 技能并走它的核验清单。新装的确定性检查必须先证明会咬才算落地：先空跑一次通过，再在故意引入的违规上演示它失败，然后撤掉违规。演示不了失败的检查退回提案——没人见过它开火的护栏是装饰，不是防护。
+4. 记录每条发现落在哪——每行一个文件位置——下一次 refit 从记录起步，而不是凭记忆。launch 运行会话上的 refit 从该 run 的沉淀清单起步；launch 运行可以点名把某条教训推迟到之后的 refit。
+
+## 输出
+
+- 按严重度排序的发现，各带证据、承载面、预期变更——每行可独立裁决
+- 批准之后：落了什么、落在哪
+- 被否决的发现及理由
+
 ## 分工表
 
 | 需求 | 承载面 |
 |---|---|
 | 产出代码的质量发现 | review / verify |
-| 自治代码改进 | self-improve（无审批门） |
+| 自治代码改进 | self-improve（无逐变更审批门；有一次性的 setup 信任门） |
+| 单次运行的教训 | 该 launch 运行的沉淀 pass / remember |
 | 知识沉淀 | remember / wiki |
 | 环境摩擦 → 经批准的环境修复 | 本卡 |

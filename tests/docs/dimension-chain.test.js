@@ -140,6 +140,22 @@ describe('Layer 1：恒跑层（git 内事实，fresh clone 可分发）', () =>
     expect([...docKeys].filter(k => !scriptKeys.has(k)), '仅文档有: ').toEqual([])
   })
 
+  test('L1g 大文件尾部完整（2026-12-10 教训：约 1.5 万 token 的文件整读会被截断，整写即丢尾——用 fs 直读尾部哨兵钉住）', async () => {
+    const sentinels = {
+      '.omd/plans/upgrade-tracking.md': [
+        '- **台账终态**：P1 清零（IC-11/12/20/21）',
+        '- **用户手动作业**：重启宿主 → /omd-doctor 验装（应见 0.4.9）',
+      ],
+      'docs/feature-parity-audit.md': [
+        '| README/技能文档计数漂移（44→42、251→269、宿主版本行） | **已同步**',
+        '| A4 清单"team 12 测试"为旧数（实际 31） | 台账以实测为准，已更正 |',
+      ],
+    }
+    for (const [file, needles] of Object.entries(sentinels)) {
+      const text = await read(file)
+      for (const needle of needles) expect(text.includes(needle), file + ' 尾部哨兵丢失（疑似整读截断后整写）: ' + needle.slice(0, 40)).toBe(true)
+    }
+  })
   test('L1f README 测试计数三面一致（IC-13/IC-22：徽章↔正文互断 + files 锚实数）', async () => {
     const readme = await read('README.md')
     const badgeAlt = readme.match(/Tests: (\d+) passed/)

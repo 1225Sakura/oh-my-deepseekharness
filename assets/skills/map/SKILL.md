@@ -36,7 +36,8 @@ You know something needs doing; you do not know which skill owns it. Find the jo
 |---|---|
 | A bug needs its root cause | `debug`; competing-hypothesis tracing: `trace` |
 | Tests should drive the implementation | `tdd` |
-| The codebase is getting harder to change | `analyze` (read-only deep analysis, evidence-bounded) |
+| The codebase is getting harder to change | `architecture-survey` (ranked deepening candidates with evidence; survey never refactors) |
+| One deep question about the code, confidence-graded | `analyze` (read-only deep analysis, evidence-bounded) |
 | AI-generated slop needs cleanup | `ai-slop-cleaner` |
 | An open question needs grounded answers | `research`; official/external docs: `external-context`; a second opinion: `ask` |
 | Knowledge should compound across sessions | `wiki`; durable project memory: `remember` |

@@ -28,7 +28,7 @@ One test → one implementation → repeat:
 
 ## When no seam fits
 
-If the behavior cannot be tested at any approved seam, stop and say so: report the missing seam as a finding (it feeds `trace`/`analyze` evidence and the environment-refit review) rather than inventing a seam or testing through internals.
+If the behavior cannot be tested at any approved seam, stop and say so: report the missing seam as a finding (it feeds `trace`/`analyze` evidence, the `architecture-survey` candidate list, and a later `refit` of the environment) rather than inventing a seam or testing through internals.
 
 ## Output
 

@@ -12,6 +12,8 @@ metadata:
 - Periodically — every few days of active building, or after a batch of tickets lands.
 - Out of turn, when edits start touching more files than they should, interfaces grow to satisfy one caller, or tests must change in lockstep for unrelated reasons.
 
+A periodic rerun may be scheduled with the host's schedule tool (`schedule_create`) **only when the user explicitly asks for it** — an unattended survey has no captain present, so it needs a named landing spot (a wiki page or the notepad) for its report.
+
 Scope the survey to one directory when the ask names one; otherwise cover the repo, weighted toward where future edits will land (read recent history first; let hot spots pull the walk).
 
 ## The survey
@@ -34,6 +36,28 @@ Rank candidates by leverage against risk. Each candidate carries:
 Every candidate states three vocabulary fields — **severity** (how much friction the shallowness causes), **confidence** (a survey finding is heuristic-class and therefore low by construction; the mechanically checkable end belongs to deterministic audits like the drydock --check), and **actionable** (is the deepening move specific enough to start from the report alone). End with the **top recommendation**: the one candidate to deepen first, and why.
 
 **Survey, not rescue.** Findings are handed to the captain (or a planned ralph/team run) — the survey never refactors, patches, or "fixes one small thing" on its own. The boundary is the same one that keeps an audit from becoming an edit: evidence in, candidates out, hands off.
+
+**Decision-record conflicts.** A candidate that contradicts an existing decision record (an ADR, a design doc, a recorded rejection) is nominated only when the friction is real: the report names the record and why the water has changed. Theoretical conflicts stay off the report — a recorded rejection is not re-litigated by default.
+
+The report may be rendered with the `diagram` skill when a picture carries the structure better than prose; the prose report stays the source of truth either way.
+
+## Handoff
+
+The report is decision input, not work. Candidates feed the mission brief (launch Phase 1) or become grilling material for the next effort. Survey proposes; the captain disposes.
+
+**Grill the top candidate on the spot.** When the captain wants to act on the survey now rather than filing it, the top recommendation becomes the first question of a design interview in the same session: what deepening it involves, what it costs, what it unblocks. The evidence is fresh and the captain is present — a finding worked now is a decided effort, not a report waiting to go stale. The survey still makes no edits; delivery goes through launch's own gates.
+
+A candidate the captain declines with a load-bearing reason is offered as a decision record (ADR) — the same test launch applies: hard to reverse, surprising without context, a real tradeoff — so the next survey does not re-nominate the same reef. Declined without one, it simply sinks.
+
+## Non-goals
+
+- **No code edits.** The survey never refactors, not even "while it's fresh."
+- **Not a gate.** Nothing blocks on the report.
+- **Not merged into the drydock drift audit.** `--check` stays strictly mechanically checkable — high-confidence findings only. Architecture judgment is a low-confidence heuristic; mixing it in dilutes the contract.
+
+## Completion definition
+
+The survey is done when the report exists with evidence, rankings, and risk notes for every finding — and no file was modified.
 
 ## Division of labor
 

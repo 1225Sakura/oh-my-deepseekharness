@@ -74,7 +74,7 @@ autoresearch 是一个有状态 skill，做有界的、evaluator 驱动的迭代
 </Workflow>
 
 <Periodic_Reruns>
-OMC 借助 Claude Code 原生 cron 做周期性 mission 重跑。**dsh 没有原生 cron 原语——该集成列 omd 二期。**在此之前若确需周期重跑，用 OS 级调度（Windows 任务计划 / cron 拉起一个 dsh 会话）。
+OMC 借助 Claude Code 原生 cron 做周期性 mission 重跑。**dsh 0.2.2 已带原生定时任务工具（`schedule_create` / `schedule_edit`，RRULE），但定时任务只能在用户明确要求时创建**——autoresearch 绝不给自己排重跑。无人值守的周期重跑，OS 级调度（Windows 任务计划 / cron 拉起一个 dsh 会话）仍是兜底。
 
 若使用周期重跑：
 - 一个调度任务只对应一个 mission

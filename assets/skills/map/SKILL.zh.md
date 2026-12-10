@@ -36,7 +36,8 @@ metadata:
 |---|---|
 | bug 需要根因 | `debug`；竞争假设追踪：`trace` |
 | 测试应驱动实现 | `tdd` |
-| 代码库越来越难改 | `analyze`（只读深度仓库分析，带证据边界） |
+| 代码库越来越难改 | `architecture-survey`（带证据的排序加深候选；只勘不救） |
+| 关于代码的一个深度问题、置信度分级 | `analyze`（只读深度仓库分析，带证据边界） |
 | AI 生成的残渣需要清理 | `ai-slop-cleaner` |
 | 开放问题需要带出处的答案 | `research`；官方/外部文档：`external-context`；第二意见：`ask` |
 | 知识需要跨会话复利 | `wiki`；持久项目记忆：`remember` |

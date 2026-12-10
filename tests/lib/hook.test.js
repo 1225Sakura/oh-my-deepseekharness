@@ -13,7 +13,7 @@ import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import {
   stripNonActivating, detectKeyword, buildArmedState,
-  writeModeState, readBackViaStateRead, renderActivationNotice, registerKeywordHook, LOOKOUT_TARGETS, HOOK_SOURCE,
+  writeModeState, readBackViaStateRead, renderActivationNotice, registerKeywordHook, LOOKOUT_TARGETS, HOOK_SOURCE, renderGuideNotice,
 } from '../../lib/hook.js'
 
 async function tmpWorkdir() {
@@ -81,6 +81,23 @@ test('detectKeyword：tdd 键 review 同形态（injectGuide 注入，不武装�
   expect(detectKeyword('按 TDD 模式来一遍')).toMatchObject({ target: 'tdd', trigger: 'TDD 模式', intent: 'natural' })
   // 退役词口径回归：tdd 不是退役词（与 ultrawork 区分）
   expect(detectKeyword('ultrawork')).toBeNull()
+})
+
+test('行内指引第二句按目标分流，且只点名 omd 已发售技能（2026-12-10 评估轮：旧文案对 review/tdd 共用一句，点名了全仓不存在的上游技能）', () => {
+  const tdd = renderGuideNotice({ entry: { target: 'tdd', intent: 'natural' } })
+  const review = renderGuideNotice({ entry: { target: 'review', intent: 'natural' } })
+  expect(tdd).toContain('[关键词指引: tdd]')
+  expect(tdd).toContain('先约定接缝与期望值来源，再写第一个会红的测试。')
+  expect(tdd).not.toContain('评审')
+  expect(review).toContain('评审发现先取证再下结论')
+  expect(review).not.toContain('接缝')
+  for (const text of [tdd, review]) {
+    expect(text).not.toMatch(/receiving-code-review|requesting-code-review/) // 上游技能名，omd 零命中
+    expect(text.split('\n')).toHaveLength(2)
+  }
+  // 没有专属提示的目标只给第一句
+  const plain = renderGuideNotice({ entry: { target: 'ai-slop-cleaner', intent: 'natural' } })
+  expect(plain.split('\n')[1]).toMatch(/对应 skill。$/)
 })
 
 // ---- 刻板审查回归（报告二：守卫跨行误杀，verifier 实测复现后修复）----
