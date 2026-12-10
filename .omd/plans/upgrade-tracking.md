@@ -415,3 +415,12 @@ lhe S1/S3/S4 疑点④终局（2026-10-29，root-caused）：effort 登记属实
 - **测试面**：45 文件/552 tests 全绿（新增：生命周期 6+CAS 2+IC-12 3+graph 九钉+盲区五补+L1f 等）。
 - **台账终态**：P1 清零（IC-11/12/20/21）；P2 清零（IC-01~10/13/22/23）；仅剩 gated 项 IC-14~17（新能力立项，待用户拍板）+ IC-18（dsh 0.2.0 stable 上游触发）。
 - **用户手动作业**：重启宿主 → /omd-doctor 验装（应见 0.4.9）→ HUD 冒烟。回退段：dsh plugin --profile web add @sakura12/oh-my-deepseekharness@0.4.8。
+
+## 2026-12-10 评估轮附记（IC-14～17 闭环 + 上游三候选落地）
+
+- **评估**：三名净上下文调查员（research 通道，omd-agent-explore 角色卡）并行调研，结论逐条带 文件:行；关键断言由 lead 抽查 5 条全部属实。中途三人同分钟被网关 `422 model not found: glm-5.4` 打断（provider 侧瞬时故障，非 omd 缺陷），经续谈 salvage 交付。
+- **裁决**（用户 D1-A～D5-A）：IC-14 tdd / IC-15 refit / IC-16 architecture-survey 判「已落地、销项」并补齐残留；IC-17 intent 维持 defer（措辞校正为五项真实缺口）；上游 `blast-radius`、`fix-ci` 新增为第 49/50 个扩展技能（fix-ci 按 GitHub+`gh` 书写）；`technical-writing` 以 overlay 并入 minimal-prose-discipline；HUD 加「上下文」固定负载行（`detail.context`）。
+- **落地**：c05a8e7（D1）、30b0eaf（D4）、9739945（D2+D3）；D5 与本附记同提交。全量 55 文件 / 507 tests。
+- **过程教训（均已入测试或流程）**：①约 1.5 万 token 的台账/parity 文件经读工具整读会被截断，整写即丢尾——已从 HEAD 恢复并用定点编辑重做，tests/docs L1g 钉住两文件尾部哨兵（变异检查会红）；②提交信息临时文件曾因 `git add -A` 入库（已 amend 移除，改写到 %TEMP%）；③`with` 是严格模式保留字，不能当变量名。
+- **仍 gated**：IC-18（dsh 0.2.x stable 上游触发）。
+

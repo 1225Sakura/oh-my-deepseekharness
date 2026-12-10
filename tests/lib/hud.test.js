@@ -277,3 +277,26 @@ test('N2 全程计数卡面行：active/idle 都出（预算内），工作区�
   expect(c3).toContain('计数: 工具 1')
   expect(renderCard(summary, { ...detail, counts: { scope: 'none', toolCalls: 0, toolErrors: 0, subagents: 0, skillLoads: 0 } })).not.toContain('计数:')
 })
+
+test('D5-A 卡面「上下文」行：detail.context → 协议段字符数 + 技能目录分层；8 行预算内才补（优先级 全程计数 > 上下文 > 多模式小注）；缺席不显示', () => {
+  const idle = { mode: 'idle', round: null, story: null, agents: 0, todo: { priority: 0, working: 0, manual: 0 } }
+  const ctx = { protocolChars: 2729, catalogChars: 2136, core: 13, extension: 37, skills: 50 }
+  const card = renderCard(idle, { context: ctx })
+  expect(card).toContain('上下文: 协议段 2729 字符 · 技能目录 2136（core 13 / ext 37）')
+  expect(card.split('\n').length).toBeLessThanOrEqual(8)
+  expect(renderCard(idle, {})).not.toContain('上下文')
+  // 活跃态预算吃紧时（计数 + stale + 干预都在）：仍 ≤8 行，上下文行在预算内保留
+  const active = { mode: 'ralph', round: 3, story: 'S-1', agents: 2, todo: { priority: 1, working: 2, manual: 0 } }
+  const detail = {
+    primary: 'ralph',
+    modes: [{ mode: 'ralph', current_phase: 'execute', stale: true, prompt_echo: '把活干完', updatedAt: '2026-12-10T00:00:00.000Z' }],
+    prd: { total: 3, done: 1, current: 'S-2' },
+    counts: { scope: 'session', toolCalls: 9, toolErrors: 1, subagents: 2, skillLoads: 1 },
+    context: ctx,
+    interventions: [{ code: 'repeated-error', message: '同错误 3 次' }],
+  }
+  const lines = renderCard(active, detail).split('\n')
+  expect(lines.length).toBeLessThanOrEqual(8)
+  expect(lines.some(l => l.startsWith('上下文:'))).toBe(true)
+  expect(lines.some(l => l.includes('未更新'))).toBe(true) // stale 行保底
+})

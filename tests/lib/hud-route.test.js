@@ -148,6 +148,26 @@ test('tierEffort：hudSnapshot 携 Config.tierEffort → detail.effort.map；eve
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
 
+test('D5-A 上下文固定负载：hudSnapshot 携 context → detail.context + 卡面「上下文」行；handler 经 registerHudRoute/makeHudHandler 透传；缺席/非法不注入；顶层键集不变', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
+  try {
+    const ctx = { protocolChars: 2729, catalogChars: 2136, core: 13, extension: 37, skills: 50 }
+    const s1 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, context: ctx })
+    expect(s1.detail.context).toEqual(ctx)
+    expect(s1.card).toContain('上下文: 协议段 2729 字符 · 技能目录 2136（core 13 / ext 37）')
+    expect(Object.keys(s1).sort()).toEqual(['at', 'card', 'cwd', 'detail', 'lastActivity', 'modeCatalog', 'ok', 'preset', 'summary', 'toolCalls'])
+    const s2 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, context: { protocolChars: 'x' } })
+    expect(s2.detail.context).toBeUndefined() // 非法形状不注入
+    expect(s2.card).not.toContain('上下文')
+    // handler 透传：snapshot 替身收到的 context 即注册时注入的那个
+    const seen = []
+    const h = makeHudHandler({ stateDir: '.omd', snapshot: async (a) => { seen.push(a.context); return { ok: true, cwd: a.cwd, summary: {}, card: 'x', preset: 'minimal' } }, context: ctx })
+    const res = mockRes()
+    await h({ method: 'GET', url: '/oh-my-dsh/hud.json?cwd=' + encodeURIComponent(cwd) }, res)
+    expect(seen).toEqual([ctx])
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
 test('0.9.0 干预面：hudSnapshot 携 interventions → detail.interventions + 卡面行；handler 经 interventionsOf(cwd) 取数，抛错按空处理', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
   try {

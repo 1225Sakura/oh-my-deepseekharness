@@ -1,6 +1,6 @@
 # oh-my-dsh (omd)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 504 passed](https://img.shields.io/badge/tests-504%20passed-brightgreen)](./tests)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 507 passed](https://img.shields.io/badge/tests-507%20passed-brightgreen)](./tests)
 
 **DeepSeek Harness 的多智能体编排层** —— OMC / OMX 编排理念的 dsh 宿主适配实现。
 Multi-agent orchestration layer for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), adapted from:
@@ -77,7 +77,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 | 干预面 | `omd_interventions` + HUD：监听宿主 `tools/result`/`agent/error`/`subagent/start|end`/`agent/status`，自动检测 repeated-error（同错误 ≥3 次）/ tool-error-storm（60s ≥5 错）/ stale-teammate（队员超 `team.staleAfterMs` 无 end）；HUD 卡与 `hud.json` 的 `detail.interventions` 同步显示；上下文压力经宿主 tokenMeter（借鉴 OMC Intervention + dsh-budget） |
 | 安全门 | `omd_defend_report` / `omd_defend_scan`：三缝（`agent/pre-step` + `tools/pre-execute` + `tools/post-execute`）检测间接 prompt 注入（忽略指令/伪造 system/角色重置/外传凭证/隐瞒用户）、敏感路径（.env/私钥/.ssh/.aws/凭证）、密钥形态、破坏性命令。**默认 `monitor`**（全部记录，绝不改决策）；`enforce` 下 block 级→deny/block、ask 级→ask；规则分级可按 code/前缀覆盖（借鉴 dsh-defend） |
 | Team 纪律 | 五阶段流水线（team-plan→prd→exec→verify→fix(≤3)→终态）+ 交接文档契约（`omd_handoff_*` 五段固定格式）；协作/生命周期由宿主原生 subagent 面承载，大改动用宿主 `worktrees` 服务隔离 |
-| HUD | 三层承载：web GUI 右侧边栏 `omd-hud` 面板（client half，`lib/client.js`，自适应轮询五要素卡：活跃 5s，空转退避至 ≤30s）/ 数据路由 `GET /oh-my-dsh/hud.json`（loopback 私有面聚合 `.omd/state/events.jsonl` 派发事件总线为 `toolCalls`、干预信号为 `detail.interventions`）/ 工具面 `omd_hud_render` `omd_hud_summary`（CLI 会话同款摘要）；2026-12-09 起私有 `detail` 面新增全程计数 `counts`（工具/子代理/技能——进程内累计，宿主重启归零；面板座带 `sessionId` 时经 `?session=` 按会话取）与 `effort`（`tierEffort` 映射 + 最近一次下发的推理档位） |
+| HUD | 三层承载：web GUI 右侧边栏 `omd-hud` 面板（client half，`lib/client.js`，自适应轮询五要素卡：活跃 5s，空转退避至 ≤30s）/ 数据路由 `GET /oh-my-dsh/hud.json`（loopback 私有面聚合 `.omd/state/events.jsonl` 派发事件总线为 `toolCalls`、干预信号为 `detail.interventions`）/ 工具面 `omd_hud_render` `omd_hud_summary`（CLI 会话同款摘要）；2026-12-09 起私有 `detail` 面新增全程计数 `counts`（工具/子代理/技能——进程内累计，宿主重启归零；面板座带 `sessionId` 时经 `?session=` 按会话取）、`effort`（`tierEffort` 映射 + 最近一次下发的推理档位）与 `context`（协议段字符数——注册期与注入同源；技能目录分层，同 `omd_context_audit` 口径） |
 | 代码智能 | `omd_ast_grep_search` / `omd_ast_grep_replace`（结构化语法检索/重写，$VAR/$$$VARS 元变量，dryRun 默认不落盘）；`omd_lsp_query`（宿主 `ctx.lsp` 缝薄适配器，单工具 4 操作：definition/references/implementation/hover；1-based 游标，locations 相对 workspace 根；**仅宿主提供 `ctx.lsp` 缝时注册**——dsh 0.2.2-rc.5 未分发 dsh-lsp，此时该工具不在 schema 里） |
 | Hook | c2 keyword-hook（`agent/pre-step` 原生拦截点，唯一 hook 电线；命中 autopilot/ralph 顺带飞行前扫描；注入消息 source 为 producer-owned kind `plugin:oh-my-dsh:keyword-hook`，过宿主 session format v4 两道准入门——扫描面只认人类 `kind:'user'` 且排除 omd 自产）+ 机械 leaf-guard（`agent/created` → leaf 作用域 `tools.restrict` 隐藏编排工具）+ 安全门三缝监听 |
 | 跨会话记忆 | `omd_memory_set/get/list/delete`（宿主 storage domain 承载）+ notepad 三区（priority 永久 / working 7 天 / MANUAL 永不清理）+ autopilot/ralph 收尾沉淀检查点 |
@@ -215,7 +215,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 ## 开发 / Development
 
 ```bash
-npm test            # vitest 全量（55 files / 504 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
+npm test            # vitest 全量（55 files / 507 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
 npm run test:watch
 ```
 
