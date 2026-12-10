@@ -2,7 +2,7 @@
 name: project-session-manager
 description: Use when isolating work for an issue, PR, or feature — git worktree plus provider CLI (gh/jira) with separate dsh sessions.
 metadata:
-  omd-when-to-use: 'The user wants an isolated environment to review a PR, fix an issue, or develop a feature in parallel with other work ("review PR #123 in a worktree", "set up a session for issue #42", "psm", "teleport"). the OMC psm.sh/omc teleport CLI do not exist in omd — this skill executes the same methodology with plain git/gh commands and dsh sessions.'
+  omd-when-to-use: 'The user wants an isolated environment to review a PR, fix an issue, or develop a feature in parallel with other work ("review PR #123 in a worktree", "set up a session for issue #42", "psm", "teleport"). The OMC psm.sh/omc teleport CLI do not exist in omd — this skill executes the same methodology with plain git/gh commands and dsh sessions.'
 ---
 
 # Project Session Manager (worktree-first isolated dev environments)
