@@ -151,8 +151,8 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 6. **`tierEffort`——档位→推理档位**（上游 OMC v5.8.10「five-level effort for model-routing」的 omd 承载）：Config `{ "tierEffort": { "low": "low", "high": "xhigh" } }` 让 `omd_delegate` 按最终档位经 `agentOptions.reasoningEffort` 下发给子代理，只配档位不配模型也可（in-process provider 合并到父选项之上）；路由事件/日志行/返回值带 `effort`，HUD full 预设显示映射与最近下发。
 7. **`omd_delegate` 的 legacy `start(provider, request)` 回退退役**：engines 下限 ≥0.2.2-rc.1 已保证 `startActivation(spec)` 在场；现在只认它，缺席即抛形状不兼容错误（可判别于「宿主未挂载 subagent 缝」）。
 8. **技能资产对齐 Agent Skills 开放标准**（agentskills.io）：官方参考校验器对 frontmatter 顶层键是严格白名单（`name/description/license/compatibility/metadata/allowed-tools`），omd 自有的 `when-to-use`（48 技能）与 `tier`（13）原在顶层——已迁到规范扩展位 `metadata.omd-when-to-use` / `metadata.omd-tier`（值逐字节不变，旧顶层写法仍可读）。新增合规门 `tests/assets/skills-spec.test.js`（用真加载器解析；name/directory/长度/白名单/metadata 逐条，变异检查会红）。
-10. **2026-12-10 评估轮**：新增 `blast-radius`（变更影响面映射）与 `fix-ci`（GitHub CI 分诊）两个扩展技能；上游 `technical-writing` 以「交付散文标准」overlay 并入 `minimal-prose-discipline`（不新增技能）；IC-14～17 闭环（tdd / refit / architecture-survey 补齐残留，intent 维持 defer）。
 9. **测试改为宿主真模块 oracle**：`tests/compat/` 用宿主树里的 `dsh-session-format-v3-to-v4`（两道准入门）与 `dsh-llm`（真 `createUserMessage`）判定，不再手抄规则；peer 范围对本机已安装宿主真实版本断言；seam 存在性与客户端 `dsh.client.inject` 契约测试。仓内新增真实轮次验证入口 `scripts/verify-host-turn.mjs`。详见 `docs/host-compat.md`。
+10. **2026-12-10 评估轮**：新增 `blast-radius`（变更影响面映射）与 `fix-ci`（GitHub CI 分诊）两个扩展技能；上游 `technical-writing` 以「交付散文标准」overlay 并入 `minimal-prose-discipline`（不新增技能）；IC-14～17 闭环（tdd / refit / architecture-survey 补齐残留，intent 维持 defer）。
 
 ### 迁移说明 / Migration（0.8.1 → 0.9.0）
 
