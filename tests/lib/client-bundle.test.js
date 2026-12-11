@@ -577,3 +577,26 @@ test('㉕ 上下文固定负载：full 出「上下文（固定负载）」区�
   const none = seedPanel(loaderCalls, withCtx('full', base.detail))
   expect(none.flat).not.toContain('固定负载')
 })
+
+test('㉖ 空闲态也显示计数 / 上下文（2026-12-11 修复：这三块此前只接在活跃态分支末尾，空闲态提前 return，面板一项都看不到；此前夹具全是活跃态所以没抓到）', async () => {
+  const { loaderCalls } = await loadBundle()
+  const cx = { protocolChars: 2729, catalogChars: 2136, core: 13, extension: 37, skills: 50 }
+  const counts = { scope: 'cwd', sessions: 1, toolCalls: 3, toolErrors: 0, subagents: 0, skillLoads: 0 }
+  const idleSummary = { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 9, manual: 0 } }
+  const idleDetail = { primary: null, modes: [], tier: 'ok', counts, context: cx }
+  const idleCard = '[omd] 编排状态\n当前没有运行中的 omd 模式。'
+  const foc = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: idleDetail, preset: 'focused', card: idleCard }))
+  expect(foc.flat).toContain('本会话计数')
+  expect(foc.flat).toContain('工具 3（错 0）')
+  expect(foc.flat).toContain('协议段 2729 字符')
+  const full = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: idleDetail, preset: 'full', card: idleCard }))
+  expect(full.flat).toContain('本工作区计数（1 会话）')
+  expect(full.flat).toContain('上下文（固定负载）')
+  // modes 为空数组也算空闲（isIdle 第二判据）——同样要显示
+  const byModes = seedPanel(loaderCalls, snapPayload({ detail: idleDetail, preset: 'focused', card: idleCard }))
+  expect(byModes.flat).toContain('协议段 2729 字符')
+  // 数据缺席仍不出（不画空壳）
+  const bare = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: { primary: null, modes: [], tier: 'ok' }, preset: 'focused', card: idleCard }))
+  expect(bare.flat).not.toContain('协议段')
+  expect(bare.flat).not.toContain('本会话计数')
+})
