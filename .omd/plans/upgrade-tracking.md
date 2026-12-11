@@ -70,7 +70,7 @@ Status: active（goal 驱动，跨会话续跑）
 | IC-26 | D11 | stateDir 语义分裂：hook/state 面禁绝对路径与 .. 段、routing/events 面显式支持——Config.stateDir 绝对路径组合下预写失效而事件照常落盘（lhe C3） | manual | root-caused | approved(ralplan-p2) | done @0c3b8a5(注册期 omdPaths 预检+per-hit 降噪) | assertion-live(tests/lib/hook.test.js C3 注册期预检) | P2 |
 | IC-27 | D16 | lib/events.js:36 注释引 delegate.js:38/:55 行号漂移（现码 modelId 决策在 :58/:67），文档性引注失真（lhe C4） | manual | root-caused | none-needed | done @1cb8d4b(注释符号化) | verified(p2-verify-r1 零行号抽验) | P2 |
 | IC-28 | D7 | 上游 mission board 面（mission-board.ts 636 行 + elements + missions/ 子系统）任务板/时间线呈面，omd 无对应承载（lhe N1） | diff | root-caused | approved(ralplan-hud-evo) | done | conditional-review(N1 no-go 已定档；重审触发=跨会话 mission 时间线读面出现真实需求) | P2 |
-| IC-29 | D7 | 上游用量/成本/上下文压力可观测面（usage-api + payload-estimate + custom-rate-provider + E3 族 6 元素），omd HUD 无此维度（lhe N2） | diff | root-caused | approved(ralplan-hud-evo) | done | conditional-review(N2 defer 已定档；重开触发=双缝任一落地——①宿主向插件投影 TokenUsage/contextWindow ②usage_update 事件向 client 暴露；探针=宿主 CHANGELOG) | P2 |
+| IC-29 | D7 | 上游用量/成本/上下文压力可观测面（usage-api + payload-estimate + custom-rate-provider + E3 族 6 元素），omd HUD 无此维度（lhe N2） | diff | root-caused | approved(ralplan-hud-evo) | done | conditional-review(2026-12-11 复审：重开触发①成立——宿主把 useProjection 注入 sidebar.right.pane.tab 标准 props，HUD 面板已承载上下文压力维度（占用率+三类构成，见附记）；成本/时间维度未承载、待立项；复核触发=宿主投影键集变更) | P2 |
 | IC-30 | D15 | .omd/hb.log 孤儿（v0.4.1 vitest 输出重定向一次性测试产物，全仓无写入方无读者）——confirmed，F4 范式登记（lhe 疑点①） | empirical | root-caused | approved | done | conditional-review(删除仅限用户显式确认) | P2 |
 | IC-31 | D7 | HUD effort 无承载=设计内缺口（上游 effort.ts 数据源 statusline stdin，omd 读面钉死两拉取无通道；补齐=管道工程）（lhe 疑点④） | empirical | root-caused | approved | done | conditional-review(二期 effort 立项时复用评估记录) | P2 |
 

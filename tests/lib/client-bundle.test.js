@@ -641,8 +641,9 @@ test('㉗ H-B 实时上下文：座注入 useProjection → 占用率（与第�
   const foc = seedPanel(loaderCalls, withCtx('focused'), null, liveProps(PRESSURE, BREAKDOWN))
   expect(foc.flat).toContain('45%') // Math.min(100, Math.round(90000 / 200000 * 100))
   expect(foc.flat).toContain('≈ 90k / 200k') // 第一方 formatTokens 同规则
-  expect(kids(byKey(foc.tree, 'ctx-occ')[0])[0].props.style.width).toBe('45%')
-  expect(kids(byKey(foc.tree, 'ctx-bar')[0]).map(c => c.props.style.width)).toEqual(['33.33%', '27.78%', '38.89%'])
+  // 一条条（与第一方同形，评审 L3）：总宽=占窗 45%，内部按三类占比切分 → 15% / 12.5% / 17.5%
+  expect(byKey(foc.tree, 'ctx-occ')).toHaveLength(0)
+  expect(kids(byKey(foc.tree, 'ctx-bar')[0]).map(c => c.props.style.width)).toEqual(['15%', '12.5%', '17.5%'])
   expect(foc.flat).not.toContain('协议段 2729') // focused 有实时数据时不再重复静态行
   expect(foc.flat).toContain('contextPressure') // 口径提示
   const full = seedPanel(loaderCalls, withCtx('full'), null, liveProps(PRESSURE, BREAKDOWN))
@@ -673,12 +674,16 @@ test('㉙ H-B 口径如实：窗口未知→只出构成不出占用率；只有
   const noWin = seedPanel(loaderCalls, snapPayload({ preset: 'focused', detail: { ...snapPayload().detail, context: CX } }), null, liveProps({ projectedTokens: 90000 }, BREAKDOWN))
   expect(noWin.flat).toContain('占用未知')
   expect(noWin.flat).not.toContain('≈ 90k /')
-  expect(byKey(noWin.tree, 'ctx-bar')).toHaveLength(1)
-  expect(byKey(noWin.tree, 'ctx-occ')).toHaveLength(0)
+  expect(noWin.flat).toContain('相对占比，非占窗') // 窗口未知：只能是满宽构成条，标签点明
+  expect(kids(byKey(noWin.tree, 'ctx-bar')[0]).map(c => c.props.style.width)).toEqual(['33.33%', '27.78%', '38.89%'])
   const onlyPressure = seedPanel(loaderCalls, snapPayload({ preset: 'focused' }), null, liveProps({ contextWindow: 200000, pressureTokens: 88000 }, undefined))
   expect(onlyPressure.flat).toContain('44%')
   expect(onlyPressure.flat).toContain('≈ 88k / 200k')
-  expect(byKey(onlyPressure.tree, 'ctx-bar')).toHaveLength(0)
+  expect(kids(byKey(onlyPressure.tree, 'ctx-bar')[0]).map(c => c.props.style.width)).toEqual(['44%']) // 无构成数据：单段占用条
+  expect(byKey(onlyPressure.tree, 'ctx-legend')).toHaveLength(0)
+  // projectedTokens 为 null（视同缺席）→ 退用 pressureTokens（评审 L1：isFinite(null) 为真，曾不回落）
+  const nullProjected = seedPanel(loaderCalls, snapPayload({ preset: 'focused' }), null, liveProps({ contextWindow: 200000, projectedTokens: null, pressureTokens: 88000 }, undefined))
+  expect(nullProjected.flat).toContain('44%')
   expect(onlyPressure.flat).not.toContain('协议段') // 无静态面数据时不画空壳
   const empty = seedPanel(loaderCalls, snapPayload({ preset: 'full' }), null, liveProps({}, {}))
   expect(empty.flat).not.toContain('上下文')
@@ -691,11 +696,13 @@ test('㉚ H-A 统计瓦片：标签/值/副注三行，值 tabular-nums；有错
   const bad = withCounts('full', { scope: 'session', toolCalls: 12, toolErrors: 2, subagents: 3, skillLoads: 4 })
   const tools = byKey(seedPanel(loaderCalls, bad).tree, 't-tools')[0]
   expect(tools.props.title).toContain('进程内累计')
+  expect(tools.props.title).not.toContain('路由判定') // 评审 M1：瓦片值是台账按 tools/result 计的数，口径不得贴路由判定规则
   expect(kids(tools)[1].props.style.fontVariantNumeric).toBe('tabular-nums')
-  expect(kids(tools)[1].props.style.color).toContain('--dsw-alias-state-error-primary')
+  expect(kids(tools)[1].props.style.color).toContain('--dsw-alias-label-primary') // 值保持主文字色（评审 L2：异常色落在负向量本身）
+  expect(kids(tools)[2].props.style.color).toContain('--dsw-alias-state-error-primary') // 「错 2」着 danger
   const okCounts = { scope: 'session', toolCalls: 5, toolErrors: 0, subagents: 0, skillLoads: 0 }
   const okTile = byKey(seedPanel(loaderCalls, withCounts('focused', okCounts)).tree, 't-tools')[0]
-  expect(kids(okTile)[1].props.style.color).toContain('--dsw-alias-label-primary') // 无错=默认主文字色，不着状态色
+  expect(kids(okTile)[2].props.style.color).toContain('--dsw-alias-label-secondary') // 无错：副注是次级色，不着状态色
   const cwd = seedPanel(loaderCalls, withCounts('focused', { ...okCounts, scope: 'cwd', sessions: 2 }))
   expect(cwd.flat).toContain('本工作区计数（2 会话）')
   expect(byKey(cwd.tree, 'q-cnt')[0].props.title).toContain('工作区口径')
