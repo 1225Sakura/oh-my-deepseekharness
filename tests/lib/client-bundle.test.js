@@ -583,15 +583,21 @@ test('㉖ 空闲态也显示计数 / 上下文（2026-12-11 修复：这三块�
   const cx = { protocolChars: 2729, catalogChars: 2136, core: 13, extension: 37, skills: 50 }
   const counts = { scope: 'cwd', sessions: 1, toolCalls: 3, toolErrors: 0, subagents: 0, skillLoads: 0 }
   const idleSummary = { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 9, manual: 0 } }
-  const idleDetail = { primary: null, modes: [], tier: 'ok', counts, context: cx }
+  const idleDetail = { primary: null, modes: [], tier: 'ok', counts, context: cx, effort: { map: { low: 'high' }, last: { effort: 'high', tier: 'low' } } }
   const idleCard = '[omd] 编排状态\n当前没有运行中的 omd 模式。'
   const foc = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: idleDetail, preset: 'focused', card: idleCard }))
-  expect(foc.flat).toContain('本会话计数')
+  // scope=cwd（刚重启、会话未进台账）时 focused 的标签也必须是工作区口径，不得写死「本会话计数」
+  expect(foc.flat).toContain('本工作区计数（1 会话）')
+  expect(foc.flat).not.toContain('本会话计数')
   expect(foc.flat).toContain('工具 3（错 0）')
   expect(foc.flat).toContain('协议段 2729 字符')
   const full = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: idleDetail, preset: 'full', card: idleCard }))
   expect(full.flat).toContain('本工作区计数（1 会话）')
   expect(full.flat).toContain('上下文（固定负载）')
+  expect(full.flat).toContain('推理档位（tierEffort）') // 空闲态 full 也出档位区（把 effort 块从空闲路径拿掉即红）
+  expect(full.flat).toContain('low=high')
+  const bySession = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: { ...idleDetail, counts: { ...counts, scope: 'session' } }, preset: 'focused', card: idleCard }))
+  expect(bySession.flat).toContain('本会话计数') // scope=session 才叫本会话
   // modes 为空数组也算空闲（isIdle 第二判据）——同样要显示
   const byModes = seedPanel(loaderCalls, snapPayload({ detail: idleDetail, preset: 'focused', card: idleCard }))
   expect(byModes.flat).toContain('协议段 2729 字符')
