@@ -13,7 +13,7 @@
 
 - 快照锚（`git describe --tags` 实证，2026-12-09 复核）：OMC = tag **v5.8.10**（HEAD `a1ae209c2`）；OMX = tag **v0.22.53**（HEAD `f00658bf`）。快照自 v5.7.0 / v0.21.9 升级，形态卡 `docs/upstream-form-omc.md` / `docs/upstream-form-omx.md` 同轮更新。
 - 上游权威数字复核（`node scripts/audit-upstream-forms.mjs`，与形态卡逐字段一致）：OMC skills **85**（v5.7.0→v5.8.10 **+37、零删除**；agents/commands 名册零增删）｜hooks **30 条注册**（15 matcher / 11 事件类型，v5.7.0 时为 14 matcher；hooks.json +189/−61 行）｜agents **19**｜commands **21**；OMX root skills **29**（0.21.9→0.22.53 零增删；844 个提交全在 Rust 运行时/桥接面）。
-- omd 侧实测（2026-12-09，master `6b44a25` + 独立评审修复）：`assets/skills/` **50 目录**（双语——2026-12-10 移植 `blast-radius` / `fix-ci`）｜`assets/agents/` **66 文件**（33 角色×双语）｜工具 **38 定义**（状态面 28 + 直注 10；默认注册 33（有 `ctx.lsp` 缝）/ 32（无缝——`omd_trace_*`×4 与 `omd_events_read` 配置默认关））｜斜杠命令 3（`/omd` `/omd-doctor` `/omd-cancel`）｜tests **56 文件 / 513 tests 全绿**；宿主兼容线 `>=0.2.2-rc.1 <0.3.0-0`（0.2.2-rc.5 实装全绿；0.2.3-alpha.4 经 `scripts/preflight-host.mjs` 预飞行全绿后纳入，零产品代码改动）。
+- omd 侧实测（2026-12-09，master `6b44a25` + 独立评审修复）：`assets/skills/` **50 目录**（双语——2026-12-10 移植 `blast-radius` / `fix-ci`）｜`assets/agents/` **66 文件**（33 角色×双语）｜工具 **38 定义**（状态面 28 + 直注 10；默认注册 33（有 `ctx.lsp` 缝）/ 32（无缝——`omd_trace_*`×4 与 `omd_events_read` 配置默认关））｜斜杠命令 3（`/omd` `/omd-doctor` `/omd-cancel`）｜tests **56 文件 / 518 tests 全绿**；宿主兼容线 `>=0.2.2-rc.1 <0.3.0-0`（0.2.2-rc.5 实装全绿；0.2.3-alpha.4 经 `scripts/preflight-host.mjs` 预飞行全绿后纳入，零产品代码改动）。
 - 口径声明：①本节为**当前权威段**，v0.4.4 及更早重基线节原样保留为历史存档（其数字只反映各自时点）；②上游新增能力的裁决沿用「先证明再纳入」——能映射到宿主缝的才移植，其余台账化；③计数以 `tests/docs/upstream-forms.test.js` 两层门为准。
 
 ## 总览计数（45 点 + 上游新增评估行）
@@ -26,7 +26,8 @@
 | 上游新增评估行（U7-S1 纳入 11 项） | 11 | **11** | 零变迁（defer 项见 IC-14～17 立项评估） |
 | 上游新增评估行（v5.8.10 / v0.22.53 纳入 13 项） | — | **13** | port 3 + 等价物 3 + R 维持 3 + 台账化 4 |
 | 生态标准评估行（Agent Skills 开放标准纳入 1 项） | — | **1** | port 1 |
-| **评估全集** | 56 | **70** | — |
+| 宿主投影缝评估行（sidebar.right.pane.tab 标准 props 注入 useProjection，纳入 1 项） | — | **1** | port 1 |
+| **评估全集** | 56 | **71** | — |
 
 ## 上游新增能力评估（OMC v5.7.0→v5.8.10 / OMX v0.21.9→v0.22.53，逐条裁决）
 
@@ -44,6 +45,7 @@
 | N10 | skills: reframe（#5179，学会用户所在领域的专家词汇） | 台账化 defer·P2 | 与 wiki/remember/deepinit 分工待析，并入 IC-14～17 的「立项评估」批 |
 | N11 | hooks: opt-in shell command checks for Bash/PowerShell（#4925/#5161） | 🚫 R-2 维持 | 无 PreToolUse 缝；`omd_defend_scan` 仅覆盖注入/密钥形态，命令拦截归宿主权限面 |
 | N12 | OMC +37 skills（architect / arena / babysit / benchmark-checklist / blast-radius / bro / correct / create·maintain-(formal-)verification-skill×4 / figure-it-out / fix-ci / fix-merge-conflicts / get-pr-comments / hillclimb / how / in-your-own-words / interrogate / ketchup(-video) / models / personal-mode / principles / recall / reflect / reframe / sdd / sharpen / show-me-your-work / stacked-delivery / statechart / teach / technical-writing / typescript-best-practices / what-did-i-get-done / why） | 台账化（不自动移植） | 目录预算纪律（50 技能 / en 描述合计 6742÷7000 字符，余 258）；绑定面未逐个核验——2026-12-10 评估轮实证点名的 3 个候选（technical-writing / fix-ci / blast-radius）**均不绑 hook**，缺口是流程本身；优先候选 3 个（`technical-writing` / `fix-ci` / `blast-radius`）已于 2026-12-10 评估轮出具裁决并经用户拍板（D2-A/D3-A/D4-A）**已落地**：blast-radius、fix-ci 新增为第 49/50 个扩展技能（fix-ci 按 GitHub+`gh` 书写，无远端 CI 时本地复现）；technical-writing 以 overlay 并入 minimal-prose-discipline；三项均不绑 hook、不加关键词触发词 |
+| S2 | dsh 0.2.2 槽位契约：`sidebar.right.pane.tab` 标准 props 注入 `useProjection`（会话投影 contextPressure / contextBreakdown / tokenUsage，@deepseek-ai/dsh-token-meter；IC-29 重开触发①成立） | **port** | HUD 面板「上下文」区读官方投影：窗口占用率 + 系统提示/工具定义/消息三类构成，算法与配色逐条照第一方 ContextMeter（contextOccupancy / formatTokens / --dsw-alias-chart-*）；无投影（旧宿主/未绑定）退回 omd 静态字符面。成本与时间维度未承载（tokenUsage 已可读，待立项） |
 | S1 | Agent Skills 开放标准（agentskills.io/specification）：SKILL.md frontmatter 顶层键严格白名单（官方校验器 skills-ref 对多余键报错） | **port** | 首扫发现 omd 自有扩展键 `when-to-use`（48 技能）/`tier`（13）在顶层；已迁到规范扩展位 `metadata.omd-*`（值不变，旧写法只读兼容）；新增合规门 `tests/assets/skills-spec.test.js`（真加载器解析，变异检查会红） |
 | N13 | OMX v0.22.53（844 commits） | 无动作 | root skills 零增删；增量在 Rust 运行时核/桥接（R-维持：omd 以 lib/* JS 运行时承载） |
 

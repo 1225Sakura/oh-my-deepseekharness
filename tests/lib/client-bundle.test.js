@@ -138,12 +138,30 @@ const WORKERS_MULTI = {
 
 /** 种子注入渲染：snap 为第 1 个 useState、err 为第 2 个。
  *  HudPanel 闭包绑定 materialize 时的 react——故必须在此用种子 react 物化工厂。 */
-function seedPanel(loaderCalls, snap, err = null) {
+/** props：座注入的标准 props（sessionId + useSessions + useProjection）；缺省 undefined = 未绑定（原行为）。 */
+function seedPanel(loaderCalls, snap, err = null, props = undefined) {
   const react = fakeReact([snap, err])
   const exports = materialize(loaderCalls[0], react)
-  const tree = exports.HudPanel()
+  const tree = exports.HudPanel(props)
   return { react, tree, flat: JSON.stringify(tree) }
 }
+
+/** 假的座注入 useProjection：按 key 返回投影值（undefined = 该键尚无数据，宿主语义）。 */
+function liveProps(pressure, breakdown) {
+  const table = { contextPressure: pressure, contextBreakdown: breakdown }
+  return { useProjection: (key) => table[key] }
+}
+
+/** 节点下所有字符串叶子（用 | 连接）：读瓦片/行的文本。 */
+function nodeText(node) {
+  if (node == null) return ''
+  if (typeof node === 'string') return node
+  if (Array.isArray(node)) return node.map(nodeText).filter(Boolean).join('|')
+  return nodeText(node.children)
+}
+function byKey(tree, key) { return findNodes(tree, n => n.props && n.props.key === key) }
+/** 子节点拍平一层（children 可能是嵌套数组）。 */
+function kids(node) { return [].concat(...(node ? node.children : [])) }
 
 test('① bundle 注册工厂：id=包名，加载零副作用', async () => {
   const { loaderCalls } = await loadBundle()
@@ -355,8 +373,8 @@ test('⑯ U8/AC11 focused/minimal：两区不在场（full 专属）', async () 
     const s = snapPayload({ preset, workers: WORKERS, toolCalls: TOOLCALLS })
     const { flat } = seedPanel(loaderCalls, s)
     expect(flat).not.toContain('队员')
-    expect(flat).not.toContain('工具调用')
-    expect(flat).not.toContain('路由判定')
+    expect(flat).not.toContain('路由判定') // 「工具调用」统计区（含 tier 构成条）是 full 专属；focused 的计数瓦片标签也叫「工具调用」，故以本区专有文案判在场
+    expect(byKey(s && seedPanel(loaderCalls, s).tree, 'tier-bar')).toHaveLength(0)
   }
 })
 
@@ -365,8 +383,8 @@ test('⑰ U8/AC11 full + 缺 workers/toolCalls 键（旧 server）：两区跳�
   const s = snapPayload({ preset: 'full' }) // snapPayload 本体不带 workers/toolCalls
   const { flat } = seedPanel(loaderCalls, s)
   expect(flat).not.toContain('队员')
-  expect(flat).not.toContain('工具调用')
   expect(flat).not.toContain('路由判定')
+  expect(flat).not.toContain('tier-bar')
   expect(flat).toContain('记忆（notepad 三区）') // full 既有区不受缺键影响
   expect(flat).toContain('数据面')
 })
@@ -531,12 +549,14 @@ test('㉓ N2 全程计数（上游 #5185）：fetch 带 &session=（座注入 se
   const withCounts = (preset, c) => snapPayload({ preset, detail: { ...base.detail, counts: c } })
   const full = seedPanel(loaderCalls, withCounts('full', counts))
   expect(full.flat).toContain('本会话计数')
-  expect(full.flat).toContain('工具调用')
-  expect(full.flat).toContain('12 次（错 2）')
-  expect(full.flat).toContain('3 个 · 4 次')
+  // H-A（2026-12-11）：计数改为统计瓦片（dsh-context 同款语法）——标签|值|副注
+  expect(nodeText(byKey(full.tree, 't-tools')[0])).toBe('工具调用|12|错 2')
+  expect(nodeText(byKey(full.tree, 't-sub')[0])).toBe('子代理|3|含已结束')
+  expect(nodeText(byKey(full.tree, 't-skill')[0])).toBe('技能加载|4|skill 工具')
+  expect(full.flat).not.toContain('12 次（错 2）') // 旧的句子式写法退场
   const foc = seedPanel(loaderCalls, withCounts('focused', counts))
   expect(foc.flat).toContain('本会话计数')
-  expect(foc.flat).toContain('工具 12（错 2）· 子代理 3 · 技能 4')
+  expect(nodeText(byKey(foc.tree, 't-tools')[0])).toBe('工具调用|12|错 2') // focused 也是瓦片，不再挤在一句里
   expect(foc.flat).not.toContain('子代理 / 技能加载')
   const min = seedPanel(loaderCalls, withCounts('minimal', counts))
   expect(min.flat).not.toContain('本会话计数')
@@ -589,7 +609,7 @@ test('㉖ 空闲态也显示计数 / 上下文（2026-12-11 修复：这三块�
   // scope=cwd（刚重启、会话未进台账）时 focused 的标签也必须是工作区口径，不得写死「本会话计数」
   expect(foc.flat).toContain('本工作区计数（1 会话）')
   expect(foc.flat).not.toContain('本会话计数')
-  expect(foc.flat).toContain('工具 3（错 0）')
+  expect(nodeText(byKey(foc.tree, 't-tools')[0])).toBe('工具调用|3|错 0')
   expect(foc.flat).toContain('协议段 2729 字符')
   const full = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: idleDetail, preset: 'full', card: idleCard }))
   expect(full.flat).toContain('本工作区计数（1 会话）')
@@ -605,4 +625,90 @@ test('㉖ 空闲态也显示计数 / 上下文（2026-12-11 修复：这三块�
   const bare = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: { primary: null, modes: [], tier: 'ok' }, preset: 'focused', card: idleCard }))
   expect(bare.flat).not.toContain('协议段')
   expect(bare.flat).not.toContain('本会话计数')
+})
+
+// ---- H-A / H-B（2026-12-11，维护者决策）：视觉语法对齐 dsh-context + 读宿主官方会话投影 ----
+const CX = { protocolChars: 2729, catalogChars: 2296, core: 13, extension: 37, skills: 50 }
+const PRESSURE = { contextWindow: 200000, projectedTokens: 90000, pressureTokens: 88000 }
+const BREAKDOWN = { systemTokens: 30000, toolsTokens: 25000, messageTokens: 35000 }
+
+test('㉗ H-B 实时上下文：座注入 useProjection → 占用率（与第一方计量器同规则）+ 三类构成条（占比按三类之和）+ 口径提示；focused 一行两条，full 分区并保留 omd 静态面为明细', async () => {
+  const { loaderCalls } = await loadBundle()
+  const code = await readFile(BUNDLE, 'utf8')
+  expect(code).toContain("useProjection('contextPressure')") // 宿主槽位契约：sidebar.right.pane.tab 标准.props 含 useProjection
+  expect(code).toContain("useProjection('contextBreakdown')")
+  const withCtx = (preset) => snapPayload({ preset, detail: { ...snapPayload().detail, context: CX } })
+  const foc = seedPanel(loaderCalls, withCtx('focused'), null, liveProps(PRESSURE, BREAKDOWN))
+  expect(foc.flat).toContain('45%') // Math.min(100, Math.round(90000 / 200000 * 100))
+  expect(foc.flat).toContain('≈ 90k / 200k') // 第一方 formatTokens 同规则
+  expect(kids(byKey(foc.tree, 'ctx-occ')[0])[0].props.style.width).toBe('45%')
+  expect(kids(byKey(foc.tree, 'ctx-bar')[0]).map(c => c.props.style.width)).toEqual(['33.33%', '27.78%', '38.89%'])
+  expect(foc.flat).not.toContain('协议段 2729') // focused 有实时数据时不再重复静态行
+  expect(foc.flat).toContain('contextPressure') // 口径提示
+  const full = seedPanel(loaderCalls, withCtx('full'), null, liveProps(PRESSURE, BREAKDOWN))
+  for (const s of ['系统提示', '工具定义', '消息', '≈ 30k · 33%', '≈ 25k · 28%', '≈ 35k · 39%']) expect(full.flat).toContain(s)
+  expect(full.flat).toContain('contextBreakdown')
+  expect(full.flat).toContain('omd 固定负载') // 静态字符面降为明细
+  expect(full.flat).toContain('协议段 2729 字符')
+})
+
+test('㉘ H-B 投影缺席：座未注入 useProjection / 两键皆 undefined / 抛错 → 不画实时条，退回 omd 静态字符面（原行为不变，不炸）', async () => {
+  const { loaderCalls } = await loadBundle()
+  const withCtx = (preset) => snapPayload({ preset, detail: { ...snapPayload().detail, context: CX } })
+  for (const [label, props] of [
+    ['未注入', undefined],
+    ['皆 undefined', liveProps(undefined, undefined)],
+    ['抛错', { useProjection: () => { throw new Error('projection gone') } }],
+  ]) {
+    for (const preset of ['focused', 'full']) {
+      const r = seedPanel(loaderCalls, withCtx(preset), null, props)
+      expect(r.flat, label + '/' + preset).toContain('2729 字符') // full 的原分区把标签与值分在两个 span，取共同子串
+      expect(r.flat, label + '/' + preset).not.toContain('contextPressure')
+    }
+  }
+})
+
+test('㉙ H-B 口径如实：窗口未知→只出构成不出占用率；只有占用→只出占用条；projectedTokens 缺席退用 pressureTokens；全空不画', async () => {
+  const { loaderCalls } = await loadBundle()
+  const noWin = seedPanel(loaderCalls, snapPayload({ preset: 'focused', detail: { ...snapPayload().detail, context: CX } }), null, liveProps({ projectedTokens: 90000 }, BREAKDOWN))
+  expect(noWin.flat).toContain('占用未知')
+  expect(noWin.flat).not.toContain('≈ 90k /')
+  expect(byKey(noWin.tree, 'ctx-bar')).toHaveLength(1)
+  expect(byKey(noWin.tree, 'ctx-occ')).toHaveLength(0)
+  const onlyPressure = seedPanel(loaderCalls, snapPayload({ preset: 'focused' }), null, liveProps({ contextWindow: 200000, pressureTokens: 88000 }, undefined))
+  expect(onlyPressure.flat).toContain('44%')
+  expect(onlyPressure.flat).toContain('≈ 88k / 200k')
+  expect(byKey(onlyPressure.tree, 'ctx-bar')).toHaveLength(0)
+  expect(onlyPressure.flat).not.toContain('协议段') // 无静态面数据时不画空壳
+  const empty = seedPanel(loaderCalls, snapPayload({ preset: 'full' }), null, liveProps({}, {}))
+  expect(empty.flat).not.toContain('上下文')
+})
+
+test('㉚ H-A 统计瓦片：标签/值/副注三行，值 tabular-nums；有错时值着 danger 色；标题与瓦片带口径 title；工作区口径点明「尚未进入台账」', async () => {
+  const { loaderCalls } = await loadBundle()
+  const base = snapPayload()
+  const withCounts = (preset, c) => snapPayload({ preset, detail: { ...base.detail, counts: c } })
+  const bad = withCounts('full', { scope: 'session', toolCalls: 12, toolErrors: 2, subagents: 3, skillLoads: 4 })
+  const tools = byKey(seedPanel(loaderCalls, bad).tree, 't-tools')[0]
+  expect(tools.props.title).toContain('进程内累计')
+  expect(kids(tools)[1].props.style.fontVariantNumeric).toBe('tabular-nums')
+  expect(kids(tools)[1].props.style.color).toContain('--dsw-alias-state-error-primary')
+  const okCounts = { scope: 'session', toolCalls: 5, toolErrors: 0, subagents: 0, skillLoads: 0 }
+  const okTile = byKey(seedPanel(loaderCalls, withCounts('focused', okCounts)).tree, 't-tools')[0]
+  expect(kids(okTile)[1].props.style.color).toContain('--dsw-alias-label-primary') // 无错=默认主文字色，不着状态色
+  const cwd = seedPanel(loaderCalls, withCounts('focused', { ...okCounts, scope: 'cwd', sessions: 2 }))
+  expect(cwd.flat).toContain('本工作区计数（2 会话）')
+  expect(byKey(cwd.tree, 'q-cnt')[0].props.title).toContain('工作区口径')
+})
+
+test('㉛ H-A tier 构成条（full 专属）：四个 tier 按占比成条 + 图例计数；文本式 tier 分布退场', async () => {
+  const { loaderCalls } = await loadBundle()
+  const tc = { total: 8, byTier: { low: 4, medium: 2, high: 2, explicit: 0 }, fallbackCount: 1 }
+  const full = seedPanel(loaderCalls, snapPayload({ preset: 'full', toolCalls: tc }))
+  // tier-bar → [构成条, 图例]；构成条的子节点才是四个段
+  expect(kids(kids(byKey(full.tree, 'tier-bar')[0])[0]).map(c => c.props.style.width)).toEqual(['50%', '25%', '25%', '0%'])
+  expect(full.flat).toContain('fallback 异常')
+  expect(full.flat).not.toContain('tier 分布')
+  const zero = seedPanel(loaderCalls, snapPayload({ preset: 'full', toolCalls: { total: 0, byTier: {}, fallbackCount: 0 } }))
+  expect(byKey(zero.tree, 'tier-bar')).toHaveLength(0) // 无派发不画空条
 })

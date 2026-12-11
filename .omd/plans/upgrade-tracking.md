@@ -259,8 +259,9 @@ lhe S3 delta N1（2026-10-29）：上游 mission board 面（src/hud/mission-boa
 
 lhe S3 delta N2（2026-10-29）：上游用量/成本/上下文压力可观测面（usage-api.ts + payload-estimate.ts + custom-rate-provider.ts + elements E3 族 6 元素 limits/call-counts/token-usage/enterprise-cost/context/context-warning），omd HUD 五要素（hud.js:25）与 hud.json 富面均无此维度；dsh 亦无 statusline stdin 缝。对照列查重空集：parity G #36/#37/#38（均非用量面）＋ 11 项评估全集（无用量/成本项）＋ 形态卡 §omd 映射表（HUD 行仅 effort/statusline）。证据锚=lhe-delta-r1.md §3 N2。评估立项归各自 ralplan。hud-evo 裁决（2026-10-29，ralplan-hud-evo 三轮共识 Critic APPROVE）：defer——宿主内部 TokenUsage/contextWindow 实存（dsh-api-session-controller typert.host.js:2409 TokenUsage；dsh-acp/lib/index.js:628-633 contextWindow+totalTokens）但无插件 API 投影，自建估算管道失真违数据源先行；重开条件双缝化=①宿主向插件投影 TokenUsage/contextWindow ②usage_update 事件向 client 插件暴露（dsh-acp/lib/index.js:625-636 已向客户端投影 used/size）——绑定宿主 CHANGELOG 信号；呈面落点先例=hud.json detail 私有面。
 
-#### IC-30
+2026-12-11 复审（H-A/H-B，维护者决策「照 dsh-context 的排版与设计改」）：**重开触发①成立**——宿主槽位契约（@deepseek-ai/dsh-cordis-client-runner）把 `useProjection` 列入 `sidebar.right.pane.tab` 的 standardProps（session 作用域），@deepseek-ai/dsh-token-meter 的会话投影 `contextPressure` / `contextBreakdown` / `tokenUsage` 由此对插件可读（dsh-context 即经此取数；第一方 ContextMeter 亦同源）。已承载：HUD 面板「上下文」区=窗口占用率 + 系统提示/工具定义/消息三类构成，算法与配色逐条照第一方（contextOccupancy / formatTokens / --dsw-alias-chart-*），无投影时退回 omd 静态字符面；计数改统计瓦片、tier 分布改构成条、每个数字带「?」口径提示。**未承载**：成本与时间维度（`tokenUsage` 投影已可读，待立项）。守门维持 conditional-review（探针改为：宿主投影键集变更时复核）。
 
+#### IC-30
 lhe S1/S4 疑点①终局（2026-10-29，root-caused）：.omd/hb.log=confirmed 孤儿——全仓 grep `hb\.log` 零命中（lib/、mcp-server/、tests/、docs/、README.md 均无写入方与读者；可复现命令=lhe-evidence-r1.md §2①）；内容实证=v0.4.1 时代 `npm notice`+vitest run tests/lib/heartbeat.test.js 的完整 vitest 输出（shell `>` 重定向一次性测试产物；vitest.config.js 无任何 hb.log 配置，现行测试产物卫生）；README 户口树记 events.jsonl/trace/ 无 hb.log 行。处置=F4 范式登记（孤儿=无守门无读者；**删除须用户显式确认，任何自动化流程不得动它**）；外部口径（12factor 日志治理外置 + logrotate removal 属系统工具职责）同向背书（lhe-external-r1.md §2①）。本行执行=登记处置完成；按终态定义构成 closed——「closed」指登记闭环，非 hb.log 文件删除完成。
 
 #### IC-31
