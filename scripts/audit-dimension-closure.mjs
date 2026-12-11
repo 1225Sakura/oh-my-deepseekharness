@@ -134,6 +134,7 @@ const MAP = {
   'omd:scripts/verify-cancel-e2e.mjs': ['D16'], // /omd-cancel 对真宿主 goals 服务的真实轮次验证
   'omd:scripts/verify-delegate-e2e.mjs': ['D16'], // omd_delegate 对真宿主 dsh-subagent 的真实轮次验证
   'omd:scripts/preflight-host.mjs': ['D16'], // 新宿主线的预飞行（临时安装 → oracle + 三脚本 → 先证明再纳入）
+  'omd:scripts/hud-preview.mjs': ['D16'], // HUD 面板的「镜子」：真实 bundle → 亮/暗页面，供截图与 DOM 量测（改面板先照镜子）
   'omd:scripts/lib/throwaway-profile.mjs': ['D16'], // 三验证脚本共用的一次性 profile 纪律（守卫/清理，可测）
   'omd:bin/graph-runner.mjs': ['D14'],
   // reference/oh-my-claudecode 顶层（按名取仓；快照 v5.7.0 实测 32 目录，逐目录规则）

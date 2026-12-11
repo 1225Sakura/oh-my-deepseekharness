@@ -18,6 +18,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import vm from 'node:vm'
+import { locateHostRoot } from '../tests/helpers/host-oracle.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)
@@ -25,12 +26,8 @@ const arg = (name, dflt) => { const i = argv.indexOf(name); return i >= 0 && arg
 const OUT = arg('--out', join(ROOT, '.omd', 'tmp', 'hud-preview'))
 const WIDTH = Number(arg('--width', '380'))
 
-// 宿主令牌样式表：DSH_HOST_ROOT → 全局 npm 前缀下 @deepseek-ai/dsh（与 tests/helpers/host-oracle.mjs 同序）
-const THEME_DIR = (() => {
-  const roots = [process.env.DSH_HOST_ROOT, process.env.APPDATA && join(process.env.APPDATA, 'npm', 'node_modules', '@deepseek-ai', 'dsh')].filter(Boolean)
-  for (const r of roots) { try { const d = join(r, 'node_modules', '@deepseek-ai', 'dsh-client-ui-theme', 'src', 'styles'); readFileSync(join(d, 'design-platform.css')); return d } catch { /* 下一个候选 */ } }
-  throw new Error('找不到宿主主题样式表（design-platform.css）：可用 DSH_HOST_ROOT 指定 @deepseek-ai/dsh 目录')
-})()
+// 宿主令牌样式表：宿主根定位复用 tests/helpers/host-oracle.mjs 的 locateHostRoot()（DSH_HOST_ROOT → 全局 npm 前缀 → 仓内 node_modules）
+const THEME_DIR = join(locateHostRoot(), 'node_modules', '@deepseek-ai', 'dsh-client-ui-theme', 'src', 'styles')
 // 样式表内联进页面：无头截图工具会拦截 file:// 外链（2026-12-11 实测——外链时全部 --dsw-* 令牌都不解析，
 // 渲染出来的是面板代码里的兜底色，评审会被带偏）
 const inlineCss = (files) => files.map((f) => readFileSync(join(THEME_DIR, f), 'utf8')).join('\n')
@@ -113,7 +110,7 @@ const SCENES = [
 
 const page = (title, body, dark) => '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>' + esc(title) + '</title>' +
   '<style>' + inlineCss(['base.css', 'design-platform.css', 'focus.css']) + '</style>' +
-  '<style>body{margin:0;background:var(--dsw-alias-bg-layer-2,#f6f8fa);font-family:var(--dsw-font-family);}' + (dark ? 'body[data-ds-dark-theme]' : '') + '</style></head><body' + (dark ? ' data-ds-dark-theme=""' : '') + '>' + body + '</body></html>'
+  '<style>body{margin:0;background:var(--dsw-alias-bg-layer-2,#f6f8fa);font-family:var(--dsw-font-family);}</style></head><body' + (dark ? ' data-ds-dark-theme=""' : '') + '>' + body + '</body></html>'
 const pane = (s, html, i) => '<section class="scene"><h1>' + i + '. ' + esc(s.title) + ' <code>' + s.id + '</code></h1><div class="pane">' + html + '</div></section>'
 
 mkdirSync(OUT, { recursive: true })
@@ -128,4 +125,4 @@ SCENES.forEach((s, i) => {
 })
 const indexCss = '.scene{margin:24px}.scene>h1{font-size:13px;font-weight:600;color:#57606a;margin:0 0 8px}.scene>h1 code{font-weight:400;opacity:.7}.pane{width:' + WIDTH + 'px;min-height:760px;border:1px solid #d0d7de;border-radius:8px;background:var(--dsw-alias-bg-layer-1)}'
 writeFileSync(join(OUT, 'index.html'), page('omd HUD 预览', '<style>' + indexCss + '</style>' + index))
-console.log('wrote ' + (SCENES.length + 1) + ' pages to ' + OUT + ' (width ' + WIDTH + 'px, theme sheets from ' + THEME_DIR + ')')
+console.log('wrote ' + (SCENES.length * 2 + 1) + ' pages to ' + OUT + ' (width ' + WIDTH + 'px, theme sheets from ' + THEME_DIR + ')')

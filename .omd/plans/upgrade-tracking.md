@@ -422,6 +422,6 @@ lhe S1/S3/S4 疑点④终局（2026-10-29，root-caused）：effort 登记属实
 - **评估**：三名净上下文调查员（research 通道，omd-agent-explore 角色卡）并行调研，结论逐条带 文件:行；关键断言由 lead 抽查 5 条全部属实。中途三人同分钟被网关 `422 model not found: glm-5.4` 打断（provider 侧瞬时故障，非 omd 缺陷），经续谈 salvage 交付。
 - **裁决**（用户 D1-A～D5-A）：IC-14 tdd / IC-15 refit / IC-16 architecture-survey 判「已落地、销项」并补齐残留；IC-17 intent 维持 defer（措辞校正为五项真实缺口）；上游 `blast-radius`、`fix-ci` 新增为第 49/50 个扩展技能（fix-ci 按 GitHub+`gh` 书写）；`technical-writing` 以 overlay 并入 minimal-prose-discipline；HUD 加「上下文」固定负载行（`detail.context`）。
 - **落地**：c05a8e7（D1）、30b0eaf（D4）、9739945（D2+D3）；D5 与本附记同提交。全量 55 文件 / 507 tests。
-- **过程教训（均已入测试或流程）**：①约 1.5 万 token 的台账/parity 文件经读工具整读会被截断，整写即丢尾——已从 HEAD 恢复并用定点编辑重做，tests/docs L1g 钉住两文件尾部哨兵（变异检查会红）；②提交信息临时文件曾因 `git add -A` 入库（已 amend 移除，改写到 %TEMP%）；③`with` 是严格模式保留字，不能当变量名。
+- **过程教训（均已入测试或流程）**：①约 1.5 万 token 的台账/parity 文件经读工具整读会被截断，整写即丢尾——已从 HEAD 恢复并用定点编辑重做，tests/docs L1g 钉住两文件尾部哨兵（变异检查会红）；②提交信息临时文件曾因 `git add -A` 入库（已 amend 移除，改写到 %TEMP%）；③`with` 是严格模式保留字，不能当变量名；④（2026-12-11）EOF 换行门与 L1a 闭包门只扫 git 已跟踪文件——新文件提交前是未跟踪状态，门禁看不见，独立评审在提交后抓到两条红：**先 `git add` 再跑门禁**；⑤「镜子」也会骗人：`scripts/hud-preview.mjs` 首日两个 bug（场景 props 工厂没调用→预览无投影数据；宿主样式表外链被无头浏览器拦截→令牌全不解析、渲染出兜底色）差点把视觉评审带偏——镜子本身已加冒烟测试（tests/lib/hud-preview-script.test.js）；小尺度下的视觉模型判断不可靠（把「看不清」报成「不存在」、把黑色数字说成红色），细节以放大图与像素/DOM 量测为准；⑥教训①当天重犯一次（整读整写台账，L1g 哨兵门拦下，未提交即恢复）——**大文件只用定点编辑，读工具的行数组拼回的文本会丢尾**。
 - **仍 gated**：IC-18（dsh 0.2.x stable 上游触发）。
 

@@ -444,11 +444,15 @@ test('㉔ 2026-10-26 审查 S3：minimal preset 也带监测目录行', async ()
 
 test('㉕ 0.9.1 token 纪律：只用宿主 --dsw-* token；禁止不存在的 --dsh-* 与旧硬编码三色（"丑"的根因）', async () => {
   const code = await readFile(BUNDLE, 'utf8')
+  // 2026-12-11 视觉重做后的实际调色板：画布/卡面/瓦片填充、三类图表色、圆角令牌
   for (const tok of ['--dsw-alias-label-primary', '--dsw-alias-label-secondary', '--dsw-alias-border-l1', '--dsw-alias-border-l2',
-    '--dsw-alias-bg-layer-2', '--dsw-alias-link', '--dsw-alias-state-success-primary', '--dsw-alias-state-warn-primary',
+    '--dsw-alias-bg-layer-1', '--dsw-alias-interactive-bg-hover-solid', '--dsw-alias-chart-system', '--dsw-alias-chart-tools',
+    '--dsw-alias-chart-messages', '--dsw-radius-md', '--dsw-alias-link', '--dsw-alias-state-success-primary', '--dsw-alias-state-warn-primary',
     '--dsw-alias-state-error-primary', '--dsw-alias-state-idle-primary', '--dsh-font-family-code']) {
     expect(code, tok).toContain(tok)
   }
+  // label-caption 只有 1.9:1，不用于文字（评审 2026-12-11 MEDIUM：说明色对比度回退）
+  expect(code).not.toContain('--dsw-alias-label-caption')
   expect(code).not.toMatch(/--dsh-(border|surface|warn|error|success)/)
   expect(code).not.toMatch(/#2a7|#d90|#d33/)
 })
@@ -462,8 +466,10 @@ test('㉖ 0.9.1 结构（2026-12-11 视觉重做修订）：面板根 className=
   expect(tree.props['data-tier']).toBe('ok')
   // 状态色轨移除（卡片体系下读作无语义装饰）：状态由状态卡里的色点 + 文字承载，画布顶部留一条 2px 线
   expect(findNodes(tree, (n) => n.props?.key === 'rail')).toHaveLength(0)
+  const line = findNodes(tree, (n) => n.props?.key === 'line')[0] // 不随内容滚动的 2px 状态线（画在滚动容器之外）
+  expect(line.props.style.background).toBe('var(--dsw-alias-state-success-primary, rgb(34, 197, 94))')
   const body = findNodes(tree, (n) => n.props?.key === 'body')[0]
-  expect(body.props.style.boxShadow).toBe('inset 0 2px 0 var(--dsw-alias-state-success-primary, rgb(34, 197, 94))')
+  expect(body.props.style.boxShadow).toBeUndefined()
   expect(body.props.style.background).toBeUndefined() // 画布色在根上
   expect(tree.props.style.background).toContain('color-mix')
   const flat = JSON.stringify(tree)
@@ -473,13 +479,13 @@ test('㉖ 0.9.1 结构（2026-12-11 视觉重做修订）：面板根 className=
 
 test('㉚ 评审修复：空态左轨用 idle 色（不读成「运行健康」）；warn 文字用 ink 而非琥珀（亮色 2.1:1 不达标）；触发词用 accentText（color-mix 提对比）', async () => {
   const { loaderCalls } = await loadBundle()
-  const railOf = (tree) => findNodes(tree, (n) => n.props?.key === 'body')[0] // 状态色轨已移除：改查画布顶部的 2px 线
+  const railOf = (tree) => findNodes(tree, (n) => n.props?.key === 'line')[0] // 状态色轨已移除：改查面板顶部不滚动的 2px 线
   const idle = seedPanel(loaderCalls, snapPayload({
     summary: { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 0, manual: 0 } },
     detail: { primary: null, modes: [] },
     modeCatalog: [{ mode: 'autopilot', label: '自动驾驶', hint: 'autopilot <你的任务>' }],
   }))
-  expect(railOf(idle.tree).props.style.boxShadow).toContain('--dsw-alias-state-idle-primary')
+  expect(railOf(idle.tree).props.style.background).toContain('--dsw-alias-state-idle-primary')
   expect(idle.tree.props['data-tier']).toBe('ok') // data-tier 仍按 tier 落
   const hintSpan = findNodes(idle.tree, (n) => n.type === 'span' && n.children?.[0] === 'autopilot <你的任务>')[0]
   expect(hintSpan.props.style.color).toContain('color-mix')
@@ -492,7 +498,7 @@ test('㉚ 评审修复：空态左轨用 idle 色（不读成「运行健康」�
   const stale = findNodes(warn.tree, (n) => n.type === 'div' && typeof n.children?.[0] === 'string' && n.children[0].includes('未更新'))[0]
   expect(stale.props.style.color).toContain('--dsw-alias-label-primary')
   // 顶部状态线仍带 warn 色相（色相留在点与线上）
-  expect(railOf(warn.tree).props.style.boxShadow).toContain('--dsw-alias-state-warn-primary')
+  expect(railOf(warn.tree).props.style.background).toContain('--dsw-alias-state-warn-primary')
 })
 
 test('㉗ 0.9.1 空态启动列表：渲染下发 hint（触发词为主体，accent 色）+ 右侧中文名；无 hint 回落 mode id', async () => {
@@ -690,7 +696,7 @@ test('㉙ H-B 口径如实：窗口未知→只出构成不出占用率；只有
   expect(noWin.flat).toContain('占用未知')
   expect(noWin.flat).not.toContain('≈ 90k /')
   expect(noWin.flat).toContain('相对占比，非占窗') // 窗口未知：只能是满宽构成条，标签点明
-  expect(kids(byKey(noWin.tree, 'ctx-bar')[0]).map(c => c.props.style.width)).toEqual(['33.33%', '27.78%', '38.89%'])
+  expect(kids(byKey(noWin.tree, 'ctx-bar')[0]).map(c => c.props.style.width)).toEqual(['33%', '28%', '39%']) // 与图例同一组整数占比（评审 LOW：此前条用两位小数、图例用整数）
   const onlyPressure = seedPanel(loaderCalls, snapPayload({ preset: 'focused' }), null, liveProps({ contextWindow: 200000, pressureTokens: 88000 }, undefined))
   expect(onlyPressure.flat).toContain('44%')
   expect(onlyPressure.flat).toContain('≈ 88k / 200k')
