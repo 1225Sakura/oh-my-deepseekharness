@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+// scripts/hud-preview.mjs
+// HUD 面板可视化预览——没有 GUI 凭证时的「镜子」（2026-12-11，维护者：「整体 HUD 不如 dsh-context 精致」）。
+//
+// 做什么：用 tests/lib/client-bundle.test.js 同款的假 React 把 lib/client.js 的 HudPanel 渲染成静态 HTML
+//（内联样式逐条序列化），链接宿主 design-platform 令牌样式表，交给无头浏览器截图或直接用浏览器打开。
+// 只读仓库与宿主，不改任何受版本控制的文件；产物写到 --out 目录（缺省 .omd/tmp/hud-preview——
+// 在工作区内且被 .gitignore 的 `.omd/*` 忽略：无头截图工具只接受工作区内的页面）。
+//
+// 为什么要有它：面板是手工维护的客户端 bundle，沙箱测试只能断言结构与文案；「精致」是视觉事实，
+// 必须渲染出来看。场景夹具与 hud.json 数据面契约同形；新增面板元素时在此加场景。
+// 局限（如实）：静态渲染——悬停、过渡、原生 title 气泡、真实滚动都不呈现；字体取本机系统字体；面板高度随内容
+// 撑开（真实 GUI 里是定高滚动）。
+//
+// 用法：node scripts/hud-preview.mjs [--out <dir>] [--width 380]
+// 产物：<out>/index.html（全部场景纵向排列，亮色）+ <out>/<scene>.html 与 <scene>.dark.html（单场景亮/暗，适合截图与 DOM 量测）
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import vm from 'node:vm'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const argv = process.argv.slice(2)
+const arg = (name, dflt) => { const i = argv.indexOf(name); return i >= 0 && argv[i + 1] ? argv[i + 1] : dflt }
+const OUT = arg('--out', join(ROOT, '.omd', 'tmp', 'hud-preview'))
+const WIDTH = Number(arg('--width', '380'))
+
+// 宿主令牌样式表：DSH_HOST_ROOT → 全局 npm 前缀下 @deepseek-ai/dsh（与 tests/helpers/host-oracle.mjs 同序）
+const THEME_DIR = (() => {
+  const roots = [process.env.DSH_HOST_ROOT, process.env.APPDATA && join(process.env.APPDATA, 'npm', 'node_modules', '@deepseek-ai', 'dsh')].filter(Boolean)
+  for (const r of roots) { try { const d = join(r, 'node_modules', '@deepseek-ai', 'dsh-client-ui-theme', 'src', 'styles'); readFileSync(join(d, 'design-platform.css')); return d } catch { /* 下一个候选 */ } }
+  throw new Error('找不到宿主主题样式表（design-platform.css）：可用 DSH_HOST_ROOT 指定 @deepseek-ai/dsh 目录')
+})()
+// 样式表内联进页面：无头截图工具会拦截 file:// 外链（2026-12-11 实测——外链时全部 --dsw-* 令牌都不解析，
+// 渲染出来的是面板代码里的兜底色，评审会被带偏）
+const inlineCss = (files) => files.map((f) => readFileSync(join(THEME_DIR, f), 'utf8')).join('\n')
+
+// ---- 假 React（与 tests/lib/client-bundle.test.js 同款：useState 按调用序注入种子，useEffect 不执行）----
+function fakeReact(seeds) {
+  let i = 0
+  return {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    useState: (init) => { const v = i < seeds.length ? seeds[i] : init; i++; return [v, () => {}] },
+    useEffect: () => {},
+  }
+}
+
+function loadBundle(react) {
+  const rows = []
+  const sandbox = { window: { __ModuleLoader__: { load: (row) => rows.push(row) } }, console }
+  vm.createContext(sandbox)
+  vm.runInContext(readFileSync(join(ROOT, 'lib', 'client.js'), 'utf8'), sandbox)
+  return rows[0].factory((name) => { if (name === 'react') return react; throw new Error('unexpected require: ' + name) })
+}
+
+// ---- 元素树 → HTML（内联样式：数字默认 px，无单位属性白名单）----
+const VOID = new Set(['br', 'hr', 'img', 'input', 'meta', 'link'])
+const UNITLESS = new Set(['lineHeight', 'fontWeight', 'opacity', 'zIndex', 'WebkitLineClamp', 'order', 'flexGrow', 'flexShrink'])
+const kebab = (k) => k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
+function styleText(style) {
+  return Object.entries(style || {}).filter(([, v]) => v != null && v !== false && v !== '').map(([k, v]) => {
+    const name = k.startsWith('Webkit') ? '-webkit-' + kebab(k.slice(6)) : kebab(k)
+    const val = typeof v === 'number' ? (UNITLESS.has(k) ? String(v) : v + 'px') : String(v)
+    return name + ':' + val
+  }).join(';')
+}
+function toHtml(n) {
+  if (n == null || n === false || n === true) return ''
+  if (typeof n === 'string' || typeof n === 'number') return esc(n)
+  if (Array.isArray(n)) return n.map(toHtml).join('')
+  if (typeof n.type !== 'string') return toHtml(n.children)
+  let attrs = ''
+  for (const [k, v] of Object.entries(n.props || {})) {
+    if (k === 'key' || k === 'children' || v == null || v === false) continue
+    if (k === 'style') { const s = styleText(v); if (s) attrs += ' style="' + esc(s) + '"'; continue }
+    const name = k === 'className' ? 'class' : k === 'tabIndex' ? 'tabindex' : k === 'htmlFor' ? 'for' : k
+    attrs += ' ' + name + '="' + esc(v === true ? '' : v) + '"'
+  }
+  return VOID.has(n.type) ? '<' + n.type + attrs + '>' : '<' + n.type + attrs + '>' + toHtml(n.children) + '</' + n.type + '>'
+}
+
+// ---- 场景（hud.json 契约形状；数值取 2026-12-11 实况量级）----
+const CX = { protocolChars: 2729, catalogChars: 2296, core: 13, extension: 37, skills: 50 }
+const PRESSURE = { contextWindow: 128000, projectedTokens: 51700, pressureTokens: 49800 }
+const BREAKDOWN = { systemTokens: 17400, toolsTokens: 14300, messageTokens: 20100 }
+const COUNTS = { scope: 'session', sessions: 1, toolCalls: 37, toolErrors: 2, subagents: 3, skillLoads: 4 }
+const EFFORT = { map: { low: 'high', medium: 'high', high: 'max' }, last: { tier: 'medium', effort: 'high', at: '2026-12-11T09:40:00.000Z' } }
+const NOW = '2026-12-11T10:00:05.000Z'
+const idleSummary = { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 2, priority: 9, manual: 0 } }
+const ralph = { mode: 'ralph', label: 'Ralph 循环', sessionId: 's1', state: 'active', iteration: 3, current_story: 'S2 评审修复', current_phase: 'verify', active_agents: [{ id: 'w-1' }, { id: 'w-2' }], updatedAt: '2026-12-11T09:58:00.000Z', stale: false, prompt_echo: '把评审发现逐条修掉并补测试' }
+const minor = { mode: 'autopilot', label: '自动驾驶', sessionId: 's1', state: 'active', iteration: 1, current_story: 'S-1', current_phase: 'execute', active_agents: [], updatedAt: '2026-12-11T09:30:00.000Z', stale: false }
+const liveProps = () => ({
+  sessionId: 's1',
+  useSessions: (sel) => sel({ byId: { s1: { cwd: 'D:/omd' } } }),
+  useProjection: (key) => ({ contextPressure: PRESSURE, contextBreakdown: BREAKDOWN })[key],
+})
+const noLiveProps = () => ({ sessionId: 's1', useSessions: (sel) => sel({ byId: { s1: { cwd: 'D:/omd' } } }) })
+const snap = (over) => ({ ok: true, cwd: 'D:/omd', at: NOW, summary: idleSummary, card: '[omd] 编排状态', preset: 'focused', detail: { primary: null, modes: [], tier: 'ok' }, modeCatalog: [{ mode: 'autopilot', label: '自动驾驶', hint: 'autopilot <你的任务>' }, { mode: 'ralph', label: 'Ralph 循环', hint: 'ralph: <任务>' }, { mode: 'team', label: '团队', hint: '用 team 做 <任务>' }, { mode: 'ralplan', label: '共识规划', hint: '用 ralplan 规划 <主题>' }, { mode: 'deep-interview', label: '深度访谈', hint: '用 deep-interview 访谈 <主题>' }], ...over })
+const idleDetail = (over) => ({ primary: null, modes: [], tier: 'ok', lastActivity: { mode: 'ralph', updatedAt: '2026-12-11T08:10:00.000Z' }, ...over })
+const activeDetail = (over) => ({ primary: 'ralph', modes: [ralph, minor], tier: 'ok', prd: { total: 6, done: 3, current: 'S2 评审修复' }, ...over })
+const fullDetail = (base) => base({ counts: COUNTS, effort: EFFORT, context: CX })
+const SCENES = [
+  { id: 'idle-focused', title: '空闲 · focused（默认预设）· 有投影', snap: snap({ detail: idleDetail({ counts: COUNTS, context: CX }) }), props: liveProps },
+  { id: 'idle-focused-nolive', title: '空闲 · focused · 无投影（退回静态字符面）', snap: snap({ detail: idleDetail({ counts: COUNTS, context: CX }) }), props: noLiveProps },
+  { id: 'idle-full', title: '空闲 · full', snap: snap({ preset: 'full', detail: fullDetail(idleDetail) }), props: liveProps },
+  { id: 'active-focused', title: '活跃 · focused', snap: snap({ summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 1, priority: 2, manual: 0 } }, detail: activeDetail({ counts: COUNTS, context: CX }) }), props: liveProps },
+  { id: 'active-full', title: '活跃 · full', snap: snap({ preset: 'full', summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 2, priority: 4, manual: 1 } }, detail: fullDetail(activeDetail), toolCalls: { total: 12, byTier: { low: 6, medium: 4, high: 2, explicit: 0 }, fallbackCount: 1 } }), props: liveProps },
+  { id: 'active-full-stale', title: '活跃 · full · stale + 干预信号', snap: snap({ preset: 'full', summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 1, priority: 2, manual: 0 } }, detail: fullDetail(activeDetail).modes ? { ...fullDetail(activeDetail), modes: [{ ...ralph, stale: true, staleAfterMs: 7200000, state: 'failed' }, minor], tier: 'danger', interventions: [{ code: 'repeated-error', message: '同错误 3 次：vitest 解析失败' }] } : {} }), props: liveProps },
+  { id: 'loading', title: '加载中', snap: null, props: liveProps },
+  { id: 'error', title: '数据面不可用', snap: null, err: 'HTTP 404', props: liveProps },
+]
+
+const page = (title, body, dark) => '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>' + esc(title) + '</title>' +
+  '<style>' + inlineCss(['base.css', 'design-platform.css', 'focus.css']) + '</style>' +
+  '<style>body{margin:0;background:var(--dsw-alias-bg-layer-2,#f6f8fa);font-family:var(--dsw-font-family);}' + (dark ? 'body[data-ds-dark-theme]' : '') + '</style></head><body' + (dark ? ' data-ds-dark-theme=""' : '') + '>' + body + '</body></html>'
+const pane = (s, html, i) => '<section class="scene"><h1>' + i + '. ' + esc(s.title) + ' <code>' + s.id + '</code></h1><div class="pane">' + html + '</div></section>'
+
+mkdirSync(OUT, { recursive: true })
+let index = ''
+SCENES.forEach((s, i) => {
+  const exports = loadBundle(fakeReact([s.snap, s.err ?? null]))
+  const html = toHtml(exports.HudPanel(typeof s.props === 'function' ? s.props() : s.props)) // 场景 props 是工厂：每个场景各自一份
+  const css = '.scene{margin:24px}.scene>h1{font-size:13px;font-weight:600;color:#57606a;margin:0 0 8px}.scene>h1 code{font-weight:400;opacity:.7}.pane{width:' + WIDTH + 'px;min-height:' + (s.id === 'active-full' || s.id === 'active-full-stale' ? 980 : 720) + 'px;border:1px solid #d0d7de;border-radius:8px;background:var(--dsw-alias-bg-layer-1)}'
+  writeFileSync(join(OUT, s.id + '.html'), page('omd HUD · ' + s.title, '<style>' + css + '</style>' + pane(s, html, i + 1)))
+  writeFileSync(join(OUT, s.id + '.dark.html'), page('omd HUD · ' + s.title, '<style>' + css + '</style>' + pane(s, html, i + 1), true))
+  index += pane(s, html, i + 1)
+})
+const indexCss = '.scene{margin:24px}.scene>h1{font-size:13px;font-weight:600;color:#57606a;margin:0 0 8px}.scene>h1 code{font-weight:400;opacity:.7}.pane{width:' + WIDTH + 'px;min-height:760px;border:1px solid #d0d7de;border-radius:8px;background:var(--dsw-alias-bg-layer-1)}'
+writeFileSync(join(OUT, 'index.html'), page('omd HUD 预览', '<style>' + indexCss + '</style>' + index))
+console.log('wrote ' + (SCENES.length + 1) + ' pages to ' + OUT + ' (width ' + WIDTH + 'px, theme sheets from ' + THEME_DIR + ')')

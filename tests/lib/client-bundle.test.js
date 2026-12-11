@@ -453,17 +453,19 @@ test('㉕ 0.9.1 token 纪律：只用宿主 --dsw-* token；禁止不存在的 -
   expect(code).not.toMatch(/#2a7|#d90|#d33/)
 })
 
-test('㉖ 0.9.1 结构：面板根 className=omd-hud + role=status + 左侧 3px 状态色轨（tier 色）；标签不再用 opacity 压层级', async () => {
+test('㉖ 0.9.1 结构（2026-12-11 视觉重做修订）：面板根 className=omd-hud + role=status；3px 状态色轨已移除，tier 色落在画布顶部的 2px 线；标签不用 opacity 压层级', async () => {
   const { loaderCalls } = await loadBundle()
   const { tree } = seedPanel(loaderCalls, snapPayload({}))
   expect(tree.type).toBe('div')
   expect(tree.props.className).toBe('omd-hud')
   expect(tree.props.role).toBe('status')
   expect(tree.props['data-tier']).toBe('ok')
-  const rail = findNodes(tree, (n) => n.props?.['aria-hidden'] === 'true')[0] // fake React 不展平 children，按属性定位
-  expect(rail.type).toBe('div')
-  expect(rail.props.style.flex).toBe('0 0 3px')
-  expect(rail.props.style.background).toContain('--dsw-alias-state-success-primary')
+  // 状态色轨移除（卡片体系下读作无语义装饰）：状态由状态卡里的色点 + 文字承载，画布顶部留一条 2px 线
+  expect(findNodes(tree, (n) => n.props?.key === 'rail')).toHaveLength(0)
+  const body = findNodes(tree, (n) => n.props?.key === 'body')[0]
+  expect(body.props.style.boxShadow).toBe('inset 0 2px 0 var(--dsw-alias-state-success-primary, rgb(34, 197, 94))')
+  expect(body.props.style.background).toBeUndefined() // 画布色在根上
+  expect(tree.props.style.background).toContain('color-mix')
   const flat = JSON.stringify(tree)
   expect(flat).not.toContain('"opacity"') // 标签层级走 label-secondary token，不再 opacity
   expect(flat).toContain('fontVariantNumeric') // 数字 tabular
@@ -471,13 +473,13 @@ test('㉖ 0.9.1 结构：面板根 className=omd-hud + role=status + 左侧 3px 
 
 test('㉚ 评审修复：空态左轨用 idle 色（不读成「运行健康」）；warn 文字用 ink 而非琥珀（亮色 2.1:1 不达标）；触发词用 accentText（color-mix 提对比）', async () => {
   const { loaderCalls } = await loadBundle()
-  const railOf = (tree) => findNodes(tree, (n) => n.props?.['aria-hidden'] === 'true')[0]
+  const railOf = (tree) => findNodes(tree, (n) => n.props?.key === 'body')[0] // 状态色轨已移除：改查画布顶部的 2px 线
   const idle = seedPanel(loaderCalls, snapPayload({
     summary: { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 0, manual: 0 } },
     detail: { primary: null, modes: [] },
     modeCatalog: [{ mode: 'autopilot', label: '自动驾驶', hint: 'autopilot <你的任务>' }],
   }))
-  expect(railOf(idle.tree).props.style.background).toContain('--dsw-alias-state-idle-primary')
+  expect(railOf(idle.tree).props.style.boxShadow).toContain('--dsw-alias-state-idle-primary')
   expect(idle.tree.props['data-tier']).toBe('ok') // data-tier 仍按 tier 落
   const hintSpan = findNodes(idle.tree, (n) => n.type === 'span' && n.children?.[0] === 'autopilot <你的任务>')[0]
   expect(hintSpan.props.style.color).toContain('color-mix')
@@ -489,8 +491,8 @@ test('㉚ 评审修复：空态左轨用 idle 色（不读成「运行健康」�
   expect(warnText.props.style.color).toContain('--dsw-alias-label-primary')
   const stale = findNodes(warn.tree, (n) => n.type === 'div' && typeof n.children?.[0] === 'string' && n.children[0].includes('未更新'))[0]
   expect(stale.props.style.color).toContain('--dsw-alias-label-primary')
-  // 轨仍带 warn 色相（色相留在点/轨）
-  expect(railOf(warn.tree).props.style.background).toContain('--dsw-alias-state-warn-primary')
+  // 顶部状态线仍带 warn 色相（色相留在点与线上）
+  expect(railOf(warn.tree).props.style.boxShadow).toContain('--dsw-alias-state-warn-primary')
 })
 
 test('㉗ 0.9.1 空态启动列表：渲染下发 hint（触发词为主体，accent 色）+ 右侧中文名；无 hint 回落 mode id', async () => {
@@ -549,14 +551,14 @@ test('㉓ N2 全程计数（上游 #5185）：fetch 带 &session=（座注入 se
   const withCounts = (preset, c) => snapPayload({ preset, detail: { ...base.detail, counts: c } })
   const full = seedPanel(loaderCalls, withCounts('full', counts))
   expect(full.flat).toContain('本会话计数')
-  // H-A（2026-12-11）：计数改为统计瓦片（dsh-context 同款语法）——标签|值|副注
-  expect(nodeText(byKey(full.tree, 't-tools')[0])).toBe('工具调用|12|错 2')
-  expect(nodeText(byKey(full.tree, 't-sub')[0])).toBe('子代理|3|含已结束')
-  expect(nodeText(byKey(full.tree, 't-skill')[0])).toBe('技能加载|4|skill 工具')
+  // 视觉重做（2026-12-11）：KPI 瓦片照 dsh-context 的 Context Stats——数值在上、标签在下，无单位
+  expect(nodeText(byKey(full.tree, 't-tools')[0])).toBe('12|错 2|工具调用')
+  expect(nodeText(byKey(full.tree, 't-sub')[0])).toBe('3|子代理')
+  expect(nodeText(byKey(full.tree, 't-skill')[0])).toBe('4|技能加载')
   expect(full.flat).not.toContain('12 次（错 2）') // 旧的句子式写法退场
   const foc = seedPanel(loaderCalls, withCounts('focused', counts))
   expect(foc.flat).toContain('本会话计数')
-  expect(nodeText(byKey(foc.tree, 't-tools')[0])).toBe('工具调用|12|错 2') // focused 也是瓦片，不再挤在一句里
+  expect(nodeText(byKey(foc.tree, 't-tools')[0])).toBe('12|错 2|工具调用') // focused 也是瓦片，不再挤在一句里
   expect(foc.flat).not.toContain('子代理 / 技能加载')
   const min = seedPanel(loaderCalls, withCounts('minimal', counts))
   expect(min.flat).not.toContain('本会话计数')
@@ -581,7 +583,7 @@ test('㉔ tierEffort：full 预设渲染「推理档位」区（映射 + 最近�
   expect(foc.flat).not.toContain('tierEffort')
 })
 
-test('㉕ 上下文固定负载：full 出「上下文（固定负载）」区（协议段已注入 + 技能目录分层），focused 出单行，minimal 不出；detail.context 缺席不出', async () => {
+test('㉕ 上下文固定负载：无投影时 full 与 focused 都出「上下文（固定负载）」卡（协议段已注入 + 技能目录分层两行），minimal 不出；detail.context 缺席不出', async () => {
   const { loaderCalls } = await loadBundle()
   const base = snapPayload()
   const cx = { protocolChars: 2729, catalogChars: 2136, core: 13, extension: 37, skills: 50 }
@@ -591,7 +593,10 @@ test('㉕ 上下文固定负载：full 出「上下文（固定负载）」区�
   expect(full.flat).toContain('2729 字符（已注入）')
   expect(full.flat).toContain('2136 字符 · core 13 / ext 37（共 50）')
   const foc = seedPanel(loaderCalls, withCtx('focused', { ...base.detail, context: cx }))
-  expect(foc.flat).toContain('协议段 2729 字符 · 技能目录 2136（core 13 / ext 37）')
+  // 视觉重做：无投影时两种预设都是同一张「上下文（固定负载）」卡，两行键值
+  expect(foc.flat).toContain('上下文（固定负载）')
+  expect(nodeText(byKey(foc.tree, '协议段')[0])).toBe('协议段|2729 字符（已注入）')
+  expect(nodeText(byKey(foc.tree, '技能目录')[0])).toBe('技能目录|2136 字符 · core 13 / ext 37（共 50）')
   const min = seedPanel(loaderCalls, withCtx('minimal', { ...base.detail, context: cx }))
   expect(min.flat).not.toContain('协议段')
   const none = seedPanel(loaderCalls, withCtx('full', base.detail))
@@ -606,11 +611,18 @@ test('㉖ 空闲态也显示计数 / 上下文（2026-12-11 修复：这三块�
   const idleDetail = { primary: null, modes: [], tier: 'ok', counts, context: cx, effort: { map: { low: 'high' }, last: { effort: 'high', tier: 'low' } } }
   const idleCard = '[omd] 编排状态\n当前没有运行中的 omd 模式。'
   const foc = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: idleDetail, preset: 'focused', card: idleCard }))
+  // 视觉重做（2026-12-11）：空闲态首卡合并了「待命」状态行与「在会话里说」（单行状态独占一张卡显得空洞）
+  expect(byKey(foc.tree, 'status')).toHaveLength(0)
+  expect(nodeText(byKey(foc.tree, 'say')[0])).toContain('待命')
+  expect(nodeText(byKey(foc.tree, 'say')[0])).toContain('在会话里说')
+  // 记忆是 KPI 瓦片：保留策略作第三行小字（塞进标签在 320px 窄栏会被省略号截断——DOM 量测）
+  expect(nodeText(byKey(foc.tree, 'm-work')[0])).toBe('0|工作区|7 天过期')
+  expect(nodeText(byKey(foc.tree, 'm-prio')[0])).toBe('9|优先区|永久保留')
   // scope=cwd（刚重启、会话未进台账）时 focused 的标签也必须是工作区口径，不得写死「本会话计数」
   expect(foc.flat).toContain('本工作区计数（1 会话）')
   expect(foc.flat).not.toContain('本会话计数')
-  expect(nodeText(byKey(foc.tree, 't-tools')[0])).toBe('工具调用|3|错 0')
-  expect(foc.flat).toContain('协议段 2729 字符')
+  expect(nodeText(byKey(foc.tree, 't-tools')[0])).toBe('3|错 0|工具调用')
+  expect(nodeText(byKey(foc.tree, '协议段')[0])).toBe('协议段|2729 字符（已注入）')
   const full = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: idleDetail, preset: 'full', card: idleCard }))
   expect(full.flat).toContain('本工作区计数（1 会话）')
   expect(full.flat).toContain('上下文（固定负载）')
@@ -620,7 +632,7 @@ test('㉖ 空闲态也显示计数 / 上下文（2026-12-11 修复：这三块�
   expect(bySession.flat).toContain('本会话计数') // scope=session 才叫本会话
   // modes 为空数组也算空闲（isIdle 第二判据）——同样要显示
   const byModes = seedPanel(loaderCalls, snapPayload({ detail: idleDetail, preset: 'focused', card: idleCard }))
-  expect(byModes.flat).toContain('协议段 2729 字符')
+  expect(nodeText(byKey(byModes.tree, '协议段')[0])).toBe('协议段|2729 字符（已注入）')
   // 数据缺席仍不出（不画空壳）
   const bare = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: { primary: null, modes: [], tier: 'ok' }, preset: 'focused', card: idleCard }))
   expect(bare.flat).not.toContain('协议段')
@@ -647,10 +659,13 @@ test('㉗ H-B 实时上下文：座注入 useProjection → 占用率（与第�
   expect(foc.flat).not.toContain('协议段 2729') // focused 有实时数据时不再重复静态行
   expect(foc.flat).toContain('contextPressure') // 口径提示
   const full = seedPanel(loaderCalls, withCtx('full'), null, liveProps(PRESSURE, BREAKDOWN))
-  for (const s of ['系统提示', '工具定义', '消息', '≈ 30k · 33%', '≈ 25k · 28%', '≈ 35k · 39%']) expect(full.flat).toContain(s)
+  for (const s of ['系统提示', '工具定义', '消息']) expect(full.flat).toContain(s)
+  const legend = kids(byKey(full.tree, 'ctx-legend')[0]).map((row) => nodeText(row).split('|'))
+  expect(legend.map((r) => r[0] + '|' + r[1])).toEqual(['系统提示|≈ 30k', '工具定义|≈ 25k', '消息|≈ 35k'])
+  expect(legend.reduce((a, r) => a + Number(r[2].replace('%', '')), 0)).toBe(100) // 最大余数法：占比和恰为 100
   expect(full.flat).toContain('contextBreakdown')
   expect(full.flat).toContain('omd 固定负载') // 静态字符面降为明细
-  expect(full.flat).toContain('协议段 2729 字符')
+  expect(nodeText(byKey(full.tree, '协议段')[0])).toBe('协议段|2729 字符')
 })
 
 test('㉘ H-B 投影缺席：座未注入 useProjection / 两键皆 undefined / 抛错 → 不画实时条，退回 omd 静态字符面（原行为不变，不炸）', async () => {
@@ -689,7 +704,7 @@ test('㉙ H-B 口径如实：窗口未知→只出构成不出占用率；只有
   expect(empty.flat).not.toContain('上下文')
 })
 
-test('㉚ H-A 统计瓦片：标签/值/副注三行，值 tabular-nums；有错时值着 danger 色；标题与瓦片带口径 title；工作区口径点明「尚未进入台账」', async () => {
+test('㉚ H-A→视觉重做的 KPI 瓦片：数值行（tabular-nums，值保持主文字色）+ 紧邻同基线的彩色备注 + 标签行；标题与瓦片带口径 title；工作区口径点明「尚未进入台账」', async () => {
   const { loaderCalls } = await loadBundle()
   const base = snapPayload()
   const withCounts = (preset, c) => snapPayload({ preset, detail: { ...base.detail, counts: c } })
@@ -697,12 +712,14 @@ test('㉚ H-A 统计瓦片：标签/值/副注三行，值 tabular-nums；有错
   const tools = byKey(seedPanel(loaderCalls, bad).tree, 't-tools')[0]
   expect(tools.props.title).toContain('进程内累计')
   expect(tools.props.title).not.toContain('路由判定') // 评审 M1：瓦片值是台账按 tools/result 计的数，口径不得贴路由判定规则
-  expect(kids(tools)[1].props.style.fontVariantNumeric).toBe('tabular-nums')
-  expect(kids(tools)[1].props.style.color).toContain('--dsw-alias-label-primary') // 值保持主文字色（评审 L2：异常色落在负向量本身）
-  expect(kids(tools)[2].props.style.color).toContain('--dsw-alias-state-error-primary') // 「错 2」着 danger
+  const vrow = kids(kids(tools)[0]).filter(Boolean) // 数值行：[数值, (单位 null), 备注]；标签行在 kids(tools)[1]
+  expect(vrow[0].props.style.fontVariantNumeric).toBe('tabular-nums')
+  expect(vrow[0].props.style.color).toContain('--dsw-alias-label-primary') // 值保持主文字色（评审 L2：异常色落在负向量本身）
+  expect(vrow[1].props.style.color).toContain('--dsw-alias-state-error-primary') // 「错 2」着 danger
+  expect(vrow[1].props.style.marginLeft).toBe(6) // 紧邻数值、同一基线（视觉实测：推到瓦片右端像贴歪的角标）
   const okCounts = { scope: 'session', toolCalls: 5, toolErrors: 0, subagents: 0, skillLoads: 0 }
   const okTile = byKey(seedPanel(loaderCalls, withCounts('focused', okCounts)).tree, 't-tools')[0]
-  expect(kids(okTile)[2].props.style.color).toContain('--dsw-alias-label-secondary') // 无错：副注是次级色，不着状态色
+  expect(kids(kids(okTile)[0]).filter(Boolean)[1].props.style.color).toContain('--dsw-alias-label-secondary') // 无错：备注是次级色，不着状态色
   const cwd = seedPanel(loaderCalls, withCounts('focused', { ...okCounts, scope: 'cwd', sessions: 2 }))
   expect(cwd.flat).toContain('本工作区计数（2 会话）')
   expect(byKey(cwd.tree, 'q-cnt')[0].props.title).toContain('工作区口径')
