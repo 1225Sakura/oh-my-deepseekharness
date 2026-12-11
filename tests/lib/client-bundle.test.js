@@ -713,7 +713,8 @@ test('㉛ H-A tier 构成条（full 专属）：四个 tier 按占比成条 + �
   const tc = { total: 8, byTier: { low: 4, medium: 2, high: 2, explicit: 0 }, fallbackCount: 1 }
   const full = seedPanel(loaderCalls, snapPayload({ preset: 'full', toolCalls: tc }))
   // tier-bar → [构成条, 图例]；构成条的子节点才是四个段
-  expect(kids(kids(byKey(full.tree, 'tier-bar')[0])[0]).map(c => c.props.style.width)).toEqual(['50%', '25%', '25%', '0%'])
+  expect(kids(kids(byKey(full.tree, 'tier-bar')[0])[0]).map(c => c.props.style.width)).toEqual(['50%', '25%', '25%']) // 舍入为 0% 的 explicit 段不渲染，图例仍列出
+  expect(full.flat).toContain('explicit') // 图例保留 explicit 0
   expect(full.flat).toContain('fallback 异常')
   expect(full.flat).not.toContain('tier 分布')
   const zero = seedPanel(loaderCalls, snapPayload({ preset: 'full', toolCalls: { total: 0, byTier: {}, fallbackCount: 0 } }))
