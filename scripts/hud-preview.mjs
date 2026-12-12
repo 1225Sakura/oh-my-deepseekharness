@@ -87,12 +87,23 @@ const NOW = '2026-12-11T10:00:05.000Z'
 const idleSummary = { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 2, priority: 9, manual: 0 } }
 const ralph = { mode: 'ralph', label: 'Ralph 循环', sessionId: 's1', state: 'active', iteration: 3, current_story: 'S2 评审修复', current_phase: 'verify', active_agents: [{ id: 'w-1' }, { id: 'w-2' }], updatedAt: '2026-12-11T09:58:00.000Z', stale: false, prompt_echo: '把评审发现逐条修掉并补测试' }
 const minor = { mode: 'autopilot', label: '自动驾驶', sessionId: 's1', state: 'active', iteration: 1, current_story: 'S-1', current_phase: 'execute', active_agents: [], updatedAt: '2026-12-11T09:30:00.000Z', stale: false }
-const liveProps = () => ({
+// 宿主投影面（P1，hud-cockpit）：目标 / 任务清单 / 待回答的提问 / 子代理身份与计时 / token 用量 / 模型
+const GOAL = { goal: { objective: '把评审发现逐条修掉并补测试，然后请独立评审签字', phase: 'active', maxGoalRounds: 10 }, roundsStarted: 3, createdAt: 1, updatedAt: 2 }
+const TODOS = [{ content: '修 M1：瓦片口径贴错规则', status: 'in_progress' }, { content: '重钉 ㉓–㉛ 测试', status: 'pending' }, { content: '镜子加宿主投影场景', status: 'pending' }, { content: '调研 dsh-context 根源', status: 'completed' }]
+const QUESTIONS = { active: [{ callId: 'c1', questions: [{ header: '确认', question: 'D1 顺序选 A（内容优先）吗？' }, { header: '重启', question: 'P3 需要重启一次，现在方便吗？' }], state: 'pending' }], settled: [] }
+const USAGE = { uncachedInputTokens: 18400, outputTokens: 9600, cacheReadTokens: 1250000, cacheWriteTokens: 31000 }
+const MODEL = { lastUsed: { provider: 'sakura', model: 'glm-5.4', reasoningEffort: 'high' }, next: null }
+const SUBAGENT = { mode: 'one-shot', label: 'smoke-1' }
+const SUBAGENT_TIMING = { settledMs: 75000, active: { since: Date.now() - 91000, through: Date.now() - 1000 } }
+/** 座注入 props 工厂：live=上下文投影；faces=宿主投影面（按需挑选）。 */
+const propsWith = (live, faces = {}) => ({
   sessionId: 's1',
   useSessions: (sel) => sel({ byId: { s1: { cwd: 'D:/omd' } } }),
-  useProjection: (key) => ({ contextPressure: PRESSURE, contextBreakdown: BREAKDOWN })[key],
+  useProjection: (key) => ({ contextPressure: live ? PRESSURE : undefined, contextBreakdown: live ? BREAKDOWN : undefined, ...faces })[key],
 })
-const noLiveProps = () => ({ sessionId: 's1', useSessions: (sel) => sel({ byId: { s1: { cwd: 'D:/omd' } } }) })
+const liveProps = () => propsWith(true)
+const noLiveProps = () => propsWith(false)
+const ALL_FACES = { goal: GOAL, todos: TODOS, userQuestions: QUESTIONS, subagent: null, subagentTiming: null, tokenUsage: USAGE, modelSelection: MODEL }
 const snap = (over) => ({ ok: true, cwd: 'D:/omd', at: NOW, summary: idleSummary, card: '[omd] 编排状态', preset: 'focused', detail: { primary: null, modes: [], tier: 'ok' }, modeCatalog: [{ mode: 'autopilot', label: '自动驾驶', hint: 'autopilot <你的任务>' }, { mode: 'ralph', label: 'Ralph 循环', hint: 'ralph: <任务>' }, { mode: 'team', label: '团队', hint: '用 team 做 <任务>' }, { mode: 'ralplan', label: '共识规划', hint: '用 ralplan 规划 <主题>' }, { mode: 'deep-interview', label: '深度访谈', hint: '用 deep-interview 访谈 <主题>' }], ...over })
 const idleDetail = (over) => ({ primary: null, modes: [], tier: 'ok', lastActivity: { mode: 'ralph', updatedAt: '2026-12-11T08:10:00.000Z' }, ...over })
 const activeDetail = (over) => ({ primary: 'ralph', modes: [ralph, minor], tier: 'ok', prd: { total: 6, done: 3, current: 'S2 评审修复' }, ...over })
@@ -104,6 +115,10 @@ const SCENES = [
   { id: 'active-focused', title: '活跃 · focused', snap: snap({ summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 1, priority: 2, manual: 0 } }, detail: activeDetail({ counts: COUNTS, context: CX }) }), props: liveProps },
   { id: 'active-full', title: '活跃 · full', snap: snap({ preset: 'full', summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 2, priority: 4, manual: 1 } }, detail: fullDetail(activeDetail), toolCalls: { total: 12, byTier: { low: 6, medium: 4, high: 2, explicit: 0 }, fallbackCount: 1 } }), props: liveProps },
   { id: 'active-full-stale', title: '活跃 · full · stale + 干预信号', snap: snap({ preset: 'full', summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 1, priority: 2, manual: 0 } }, detail: fullDetail(activeDetail).modes ? { ...fullDetail(activeDetail), modes: [{ ...ralph, stale: true, staleAfterMs: 7200000, state: 'failed' }, minor], tier: 'danger', interventions: [{ code: 'repeated-error', message: '同错误 3 次：vitest 解析失败' }] } : {} }), props: liveProps },
+  { id: 'cockpit-idle', title: '驾驶舱 · 空闲 · focused · 有目标/任务/用量/模型（P1）', snap: snap({ detail: idleDetail({ counts: COUNTS, context: CX }) }), props: () => propsWith(true, { goal: GOAL, todos: TODOS, tokenUsage: USAGE, modelSelection: MODEL }) },
+  { id: 'cockpit-active', title: '驾驶舱 · 活跃 · full · 全部宿主投影 + 干预信号（P1）', snap: snap({ preset: 'full', summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 2, priority: 4, manual: 1 } }, detail: { ...fullDetail(activeDetail), interventions: [{ code: 'repeated-error', severity: 'high', message: '同错误 3 次：vitest 解析失败' }] }, toolCalls: { total: 12, byTier: { low: 6, medium: 4, high: 2, explicit: 0 }, fallbackCount: 1 } }), props: () => propsWith(true, ALL_FACES) },
+  { id: 'cockpit-needs', title: '驾驶舱 · 活跃 · focused · 待回答的提问 + 干预信号（P1）', snap: snap({ summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 1, priority: 2, manual: 0 } }, detail: { ...activeDetail({ counts: COUNTS, context: CX }), interventions: [{ code: 'repeated-error', severity: 'high', message: '同错误 3 次：vitest 解析失败' }] } }), props: () => propsWith(true, { goal: GOAL, todos: TODOS, userQuestions: QUESTIONS }) },
+  { id: 'subagent-session', title: '驾驶舱 · 子代理会话 · focused · 身份与计时（P1）', snap: snap({ summary: { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 0, manual: 0 } }, detail: { primary: null, modes: [], tier: 'ok', counts: COUNTS, context: CX } }), props: () => propsWith(true, { subagent: SUBAGENT, subagentTiming: SUBAGENT_TIMING, tokenUsage: USAGE }) },
   { id: 'loading', title: '加载中', snap: null, props: liveProps },
   { id: 'error', title: '数据面不可用', snap: null, err: 'HTTP 404', props: liveProps },
 ]

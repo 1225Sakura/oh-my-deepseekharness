@@ -743,3 +743,109 @@ test('㉛ H-A tier 构成条（full 专属）：四个 tier 按占比成条 + �
   const zero = seedPanel(loaderCalls, snapPayload({ preset: 'full', toolCalls: { total: 0, byTier: {}, fallbackCount: 0 } }))
   expect(byKey(zero.tree, 'tier-bar')).toHaveLength(0) // 无派发不画空条
 })
+
+// ---- P1（hud-cockpit，2026-12-12）：宿主投影卡——目标/任务、需要你、谁在干活、代价 ----
+/** 假的座注入 useProjection：记录调用序列（hook 纪律断言用）。 */
+function hostProps(faces = {}, live = null) {
+  const table = { contextPressure: live && live.pressure, contextBreakdown: live && live.breakdown, ...faces }
+  const calls = []
+  return { calls, props: { sessionId: 's1', useSessions: (sel) => sel({ byId: { s1: { cwd: 'D:/omd' } } }), useProjection: (key) => { calls.push(key); return table[key] } } }
+}
+const GOAL = { goal: { objective: '把评审发现逐条修掉并补测试', phase: 'active', maxGoalRounds: 10 }, roundsStarted: 3 }
+const TODOS = [{ content: '修 M1：瓦片口径', status: 'in_progress' }, { content: '写回归测试', status: 'pending' }, { content: '调研 dsh-context', status: 'completed' }]
+const QUESTIONS = { active: [{ callId: 'c1', questions: [{ header: '确认', question: '用哪个方案？' }], state: 'pending' }], settled: [] }
+const USAGE = { uncachedInputTokens: 1200, outputTokens: 800, cacheReadTokens: 250000, cacheWriteTokens: 3000 }
+const MODEL = { lastUsed: { provider: 'sakura', model: 'glm-5.4', reasoningEffort: 'high' }, next: null }
+const idlePayload = (over = {}) => snapPayload({
+  summary: { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 0, manual: 0 } },
+  detail: { primary: null, modes: [], tier: 'ok', ...over },
+})
+const bodyKeys = (tree) => kids(findNodes(tree, (n) => n.props?.key === 'body')[0]).map((c) => c && c.props?.key) // fake React 的 children 多包一层
+
+test('㉜ P1 hook 纪律：useProjection 调用序列固定（上下文 2 键 + 宿主投影面 7 键），不随数据增减；任一抛错 → 宿主面整面缺席而面板不炸', async () => {
+  const { loaderCalls } = await loadBundle()
+  const h = hostProps({ goal: GOAL, todos: TODOS, tokenUsage: USAGE })
+  const a = seedPanel(loaderCalls, idlePayload(), null, h.props)
+  const hb = hostProps({})
+  seedPanel(loaderCalls, snapPayload(), null, hb.props)
+  expect(h.calls).toEqual(['contextPressure', 'contextBreakdown', 'goal', 'todos', 'userQuestions', 'subagent', 'subagentTiming', 'tokenUsage', 'modelSelection'])
+  expect(hb.calls).toHaveLength(9) // 没有任何数据时调用数相同——hook 数量与数据无关
+  const throwing = seedPanel(loaderCalls, idlePayload(), null, { sessionId: 's1', useProjection: (key) => { if (key === 'goal') throw new Error('projection gone'); return undefined } })
+  expect(throwing.flat).toContain('在会话里说') // 面板照常渲染
+  expect(byKey(throwing.tree, 'h-goal')).toHaveLength(0)
+})
+
+test('㉝ P1 目标与任务：独立成卡（卡头右=轮次；目标句；色点+阶段文字；● 进行中 / ○ 待办；已完成折叠成计数）；无目标且空清单 → 不出', async () => {
+  const { loaderCalls } = await loadBundle()
+  const on = seedPanel(loaderCalls, idlePayload(), null, hostProps({ goal: GOAL, todos: TODOS }).props)
+  const quest = byKey(on.tree, 'quest')[0]
+  expect(nodeText(quest)).toContain('把评审发现逐条修掉并补测试')
+  expect(nodeText(byKey(on.tree, 'h-goal')[0])).toBe('目标|?|第 3 / 10 轮') // 卡头右=轮次（等宽读数）；nodeText 以 | 连接文本节点
+  expect(nodeText(byKey(on.tree, 'goal-phase')[0])).toBe('进行中') // 阶段必带文字，不只靠色点
+  expect(nodeText(byKey(on.tree, 'h-todos')[0])).toBe('任务|?|已完成 1') // 计数跟着小标题走，不在卡底另起一行
+  expect(on.flat.indexOf('修 M1：瓦片口径')).toBeLessThan(on.flat.indexOf('写回归测试'))
+  expect(on.flat).not.toContain('调研 dsh-context') // 已完成的折叠，不逐条列
+  // 不挤在状态卡里：空闲态首卡（say）只有状态与触发词，quest 紧跟在「需要你」之后
+  expect(nodeText(byKey(on.tree, 'say')[0])).not.toContain('目标')
+  const keys = bodyKeys(on.tree)
+  expect(keys.indexOf('quest')).toBe(keys.indexOf('needs') === -1 ? keys.indexOf('say') + 1 : keys.indexOf('needs') + 1)
+  // 只有清单没有目标 → 仍出卡，但不出目标小节
+  const todoOnly = seedPanel(loaderCalls, idlePayload(), null, hostProps({ todos: TODOS }).props)
+  expect(byKey(todoOnly.tree, 'h-goal')).toHaveLength(0)
+  expect(nodeText(byKey(todoOnly.tree, 'h-todos')[0])).toBe('任务|?|已完成 1')
+  const off = seedPanel(loaderCalls, idlePayload(), null, hostProps({ goal: null, todos: null }).props)
+  expect(byKey(off.tree, 'quest')).toHaveLength(0)
+  const blocked = seedPanel(loaderCalls, snapPayload(), null, hostProps({ goal: { goal: { objective: 'x', phase: 'blocked', maxGoalRounds: 5, blockedReason: { code: 'rounds', message: '已达轮次上限' } }, roundsStarted: 5 } }).props)
+  expect(nodeText(byKey(blocked.tree, 'goal-phase')[0])).toBe('受阻|已达轮次上限') // 色点是 aria-hidden，不计入文本
+})
+
+test('㉞ P1 「需要你」：待回答的提问 + 干预信号逐条显示并计数；紧跟首卡；两者皆空 → 不出卡', async () => {
+  const { loaderCalls } = await loadBundle()
+  const iv = [{ code: 'repeated-error', severity: 'high', message: '同错误 3 次：vitest 解析失败' }]
+  const on = seedPanel(loaderCalls, idlePayload({ interventions: iv }), null, hostProps({ userQuestions: QUESTIONS }).props)
+  const keys = bodyKeys(on.tree)
+  expect(keys.indexOf('needs')).toBe(keys.indexOf('say') + 1)
+  expect(on.flat).toContain('确认：用哪个方案？')
+  expect(on.flat).toContain('同错误 3 次：vitest 解析失败')
+  expect(nodeText(byKey(on.tree, 'h-need')[0])).toContain('2 项')
+  const onlyIv = seedPanel(loaderCalls, snapPayload({ detail: { ...snapPayload().detail, interventions: iv } }))
+  expect(byKey(onlyIv.tree, 'needs')).toHaveLength(1) // 干预信号是 omd 现成数据：没有宿主投影也出
+  const off = seedPanel(loaderCalls, idlePayload(), null, hostProps({ userQuestions: { active: [], settled: [] } }).props)
+  expect(byKey(off.tree, 'needs')).toHaveLength(0)
+})
+
+test('㉟ P1 「谁在干活」：子代理会话 → 身份 + 计时；非子代理但有模式代理 → 只出代理数；都没有 → 不出', async () => {
+  const { loaderCalls } = await loadBundle()
+  const child = seedPanel(loaderCalls, idlePayload(), null, hostProps({ subagent: { mode: 'one-shot', label: 'smoke-1' }, subagentTiming: { settledMs: 75000, active: { since: 1000, through: 91000 } } }).props)
+  expect(nodeText(byKey(child.tree, 'h-crew')[0])).toContain('谁在干活')
+  expect(child.flat).toContain('子代理 · smoke-1')
+  expect(child.flat).toContain('进行中 · 已用 1 分 30 秒')
+  const parent = seedPanel(loaderCalls, snapPayload()) // 活跃 ralph，2 个代理
+  expect(parent.flat).toContain('模式代理')
+  expect(parent.flat).not.toContain('子代理 ·')
+  const none = seedPanel(loaderCalls, idlePayload())
+  expect(byKey(none.tree, 'crew')).toHaveLength(0)
+})
+
+test('㊱ P1 「代价」：token 四桶 KPI（缓存读/未缓存输入/缓存写/输出）+ 模型行；皆缺 → 不出；不出现成本估算', async () => {
+  const { loaderCalls } = await loadBundle()
+  const on = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: USAGE, modelSelection: MODEL }).props)
+  for (const k of ['c-cr', 'c-in', 'c-cw', 'c-out']) expect(byKey(on.tree, k), k).toHaveLength(1)
+  expect(nodeText(byKey(on.tree, 'c-cr')[0])).toBe('250k|缓存读')
+  expect(nodeText(byKey(on.tree, 'c-in')[0])).toBe('1.2k|未缓存输入') // 第一方 formatTokens 同规则：<1M 用 k
+  expect(on.flat).toContain('glm-5.4 · high')
+  // D3=A：只显示用量、不估算成本——不出现货币符号；「成本」二字只出现在口径气泡那句否认里
+  expect(on.flat).not.toMatch(/\$|￥|¥|美元|人民币|成本估算/)
+  // 口径气泡在卡头与四个瓦片的 title 上各出现一次：每一处「成本」都必须是那句否认
+  expect((on.flat.match(/成本/g) || []).length).toBeGreaterThan(0)
+  expect((on.flat.match(/成本/g) || []).length).toBe((on.flat.match(/不估算成本/g) || []).length)
+  const usageOnly = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: USAGE }).props)
+  // 四桶两列换行：一行挤四个会把「未缓存输入」截成省略号（DOM 量测 2026-12-12）
+  const row = byKey(on.tree, 'tiles-cost')[0]
+  expect(row.props.style.flexWrap).toBe('wrap')
+  for (const tile of kids(row)) expect(tile.props.style.flex).toBe('1 1 calc(50% - 4px)')
+  expect(byKey(usageOnly.tree, 'tiles-cost')).toHaveLength(1)
+  expect(usageOnly.flat).not.toContain('glm-5.4')
+  const off = seedPanel(loaderCalls, idlePayload())
+  expect(byKey(off.tree, 'cost')).toHaveLength(0)
+})

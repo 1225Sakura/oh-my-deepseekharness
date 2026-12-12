@@ -379,6 +379,7 @@
 | `omd:scripts/preflight-host.mjs` | D16 |
 | `omd:scripts/hud-preview.mjs` | D16 |
 | `omd:scripts/verify-projection-e2e.mjs` | D16 |
+| `omd:scripts/hud-audit.mjs` | D16 |
 | `omd:scripts/lib/throwaway-profile.mjs` | D16 |
 | `omd:bin/graph-runner.mjs` | D14 |
 | `ref:oh-my-claudecode/.claude-plugin` | D8 |

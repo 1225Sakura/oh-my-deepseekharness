@@ -136,6 +136,7 @@ const MAP = {
   'omd:scripts/preflight-host.mjs': ['D16'], // 新宿主线的预飞行（临时安装 → oracle + 三脚本 → 先证明再纳入）
   'omd:scripts/hud-preview.mjs': ['D16'], // HUD 面板的「镜子」：真实 bundle → 亮/暗页面，供截图与 DOM 量测（改面板先照镜子）
   'omd:scripts/verify-projection-e2e.mjs': ['D16'], // 插件自注册会话投影的真实宿主验证（hud-cockpit P0 放行门；P3 后作注册守卫）
+  'omd:scripts/hud-audit.mjs': ['D16'], // HUD 预览页的真实浏览器量测（溢出/截断/裁切/对比度）——镜子的尺子
   'omd:scripts/lib/throwaway-profile.mjs': ['D16'], // 三验证脚本共用的一次性 profile 纪律（守卫/清理，可测）
   'omd:bin/graph-runner.mjs': ['D14'],
   // reference/oh-my-claudecode 顶层（按名取仓；快照 v5.7.0 实测 32 目录，逐目录规则）
