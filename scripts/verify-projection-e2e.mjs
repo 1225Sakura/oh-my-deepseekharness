@@ -48,18 +48,34 @@ let failures = 0, child = null, work = null;
 const junctions = [];
 function check(name, ok, detail) { if (ok) console.log('PASS  ' + name + (detail ? ' — ' + detail : '')); else { failures++; console.log('FAIL  ' + name + (detail ? ' — ' + detail : '')); } }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+function rmdirLink(p) { // 只删链接本身；返回是否已不存在
+  try {
+    if (!lstatSync(p).isSymbolicLink()) return false;
+    const r = spawnSync('cmd', ['/c', 'rmdir', p], { encoding: 'utf8' });
+    return r.status === 0 && !existsSync(p);
+  } catch { return true; /* 已不存在 */ }
+}
+function stopOwnInstance() { // 摘 junction 之前先停自己起的实例：链接删不掉往往正是因为实例还开着句柄（独立评审 2026-12-12 LOW）
+  if (!child || child.exitCode !== null) return;
+  killTree(child.pid);
+  const cell = new Int32Array(new SharedArrayBuffer(4));
+  for (let i = 0; i < 40 && child.exitCode === null; i++) Atomics.wait(cell, 0, 0, 250); // 同步等待至多 10s
+}
 function removeOwnJunctions() { // 先 rmdir 自己建的 junction（只删链接，不穿透）——清理纪律③；删不掉的留在名单里，交给 assertNoReparse
   const stuck = [];
-  for (const j of junctions) {
-    try { if (lstatSync(j).isSymbolicLink()) { const r = spawnSync('cmd', ['/c', 'rmdir', j], { encoding: 'utf8' }); if (r.status !== 0 || existsSync(j)) stuck.push(j); } } catch { /* 已不存在 */ }
-  }
+  for (const j of junctions) if (!rmdirLink(j)) stuck.push(j);
   junctions.length = 0;
   junctions.push(...stuck);
+}
+function clearStaleProfile() { // 启动时清上次（可能被硬杀）留下的 profile：先摘 node_modules 顶层的链接，再过同一道闸，才允许递归删
+  const nm = join(TEST, 'node_modules');
+  if (existsSync(nm)) for (const e of readdirSync(nm)) rmdirLink(join(nm, e.name));
+  assertNoReparse();
 }
 function assertNoReparse() { // 任何递归删除之前的同一道闸：目录里若还有重解析点就拒绝（不清理、硬退出）
   const nm = join(TEST, 'node_modules');
   const left = existsSync(nm) ? reparsePointsUnder(nm) : [];
-  if (left.length) { console.error('FATAL 清理前仍发现重解析点，拒绝递归删除（不清理、硬退出）：' + left.slice(0, 5).join(', ')); process.exit(2) }
+  if (left.length) { stopOwnInstance(); console.error('FATAL 清理前仍发现重解析点，拒绝递归删除（不清理、硬退出；实例已按精确 PID 停掉）：' + left.slice(0, 5).join(', ')); process.exit(2) }
 }
 function reparsePointsUnder(dir) { // 目录下是否还有重解析点（junction/symlink）——有就不许递归删
   const out = [];
@@ -70,9 +86,9 @@ function reparsePointsUnder(dir) { // 目录下是否还有重解析点（juncti
   return out;
 }
 const cleanupArgs = () => ({ sourceDir: WEB, testDir: TEST, workDir: work, pid: child && child.exitCode === null ? child.pid : undefined }); // 已退出的 PID 不 taskkill（PID 复用窗口）
-function die(msg) { removeOwnJunctions(); assertNoReparse(); fatal(msg, cleanupArgs()) } // 致命退出：同一道重解析点复查
-process.on('uncaughtException', (e) => { console.error('FATAL uncaught:', e); removeOwnJunctions(); assertNoReparse(); cleanupThrowaway(cleanupArgs()); process.exit(2) })
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { removeOwnJunctions(); assertNoReparse(); cleanupThrowaway(cleanupArgs()); process.exit(130) })
+function die(msg) { stopOwnInstance(); removeOwnJunctions(); assertNoReparse(); fatal(msg, cleanupArgs()) } // 致命退出：先停实例，再摘链接，过同一道重解析点复查
+process.on('uncaughtException', (e) => { console.error('FATAL uncaught:', e); stopOwnInstance(); removeOwnJunctions(); assertNoReparse(); cleanupThrowaway(cleanupArgs()); process.exit(2) })
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopOwnInstance(); removeOwnJunctions(); assertNoReparse(); cleanupThrowaway(cleanupArgs()); process.exit(130) })
 // 守卫：一次性 profile 绝不能是源 profile——在任何文件系统改动之前；命中 → 不清理、硬退出。
 try { assertDistinctProfiles({ sourceName: SRC_PROFILE, testName: TEST_PROFILE, sourceDir: WEB, testDir: TEST }) }
 catch (e) { if (e instanceof FatalError) { console.error('FATAL ' + e.message); process.exit(2) } throw e }
@@ -80,7 +96,8 @@ if (!existsSync(DSH_BIN)) die('宿主 bin 不存在：' + DSH_BIN + '（可用 D
 if (!existsSync(WEB)) die('源 profile 不存在：' + WEB);
 
 // ---- 1. 一次性 profile：patch 层 + 自带 node_modules（源 profile 各顶层条目的 junction + 探针包）----
-cleanupThrowaway({ sourceDir: WEB, testDir: TEST, workDir: null }) // 清残留（junction 先删链接）
+clearStaleProfile(); // 清残留：先摘链接、过重解析点闸，再删
+cleanupThrowaway({ sourceDir: WEB, testDir: TEST, workDir: null })
 mkdirSync(TEST, { recursive: true });
 for (const f of ['cordis.patch.yml', 'cordis.yml', 'pnpm-workspace.yaml', 'compatibility.json']) if (existsSync(join(WEB, f))) writeFileSync(join(TEST, f), readFileSync(join(WEB, f)));
 const pkg = JSON.parse(readFileSync(join(WEB, 'package.json'), 'utf8'));

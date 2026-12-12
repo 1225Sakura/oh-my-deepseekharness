@@ -860,6 +860,8 @@ test('㊱ P1 「代价」：token 四桶 KPI（缓存读/未缓存输入/缓存�
   expect(hollow.flat).not.toContain('undefined')
   const oneBucket = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: { cacheReadTokens: 1200, outputTokens: 'n/a' } }).props)
   expect(kids(byKey(oneBucket.tree, 'tiles-cost')[0]).map((t) => t.props.key)).toEqual(['c-cr'])
+  const nullish = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: { cacheReadTokens: null, outputTokens: '' } }).props) // null / '' 不是 0
+  expect(byKey(nullish.tree, 'cost')).toHaveLength(0)
   const namedOnly = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: { cacheReadTokens: 0 }, modelSelection: { lastUsed: { provider: 'sakura', model: 'glm-5.4' } } }).props)
   expect(nodeText(byKey(namedOnly.tree, 'c-cr')[0])).toBe('0|缓存读') // 0 是有限数值，照常显示
   expect(namedOnly.flat).toContain('glm-5.4')
