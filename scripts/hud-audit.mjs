@@ -10,7 +10,9 @@
 // 浏览器用本机 ms-playwright 缓存里的 Chromium（或 PUPPETEER_EXECUTABLE_PATH / --browser 指定）。
 //
 // 用法：node scripts/hud-audit.mjs [--dir <预览目录>]... [--browser <chrome 路径>] [--min-contrast 4.5]
-//   缺省量 .omd/tmp/hud-preview 与 .omd/tmp/hud-preview-320（先用 scripts/hud-preview.mjs 生成）。
+//   ⑤ 同级重复卡（滚动容器直接子卡的卡头文本相同）
+//   ⑥ 意外折行（短标签/标题被折成多行）
+// 缺省量 .omd/tmp/hud-preview、hud-preview-320、hud-preview-480（先用 scripts/hud-preview.mjs --out … --width 320/480 生成）。
 // 退出码：0 全部干净；1 有问题；2 环境/启动致命。
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, basename } from 'node:path';
@@ -23,7 +25,7 @@ const flag = (name, dflt) => { const i = argv.indexOf('--' + name); return i >= 
 const flags = (name) => argv.flatMap((a, i) => (a === '--' + name && argv[i + 1] && !argv[i + 1].startsWith('--') ? [argv[i + 1]] : []));
 const HOME = process.env.USERPROFILE || process.env.HOME;
 const ROOT = join(import.meta.dirname, '..');
-const DIRS = flags('dir').length ? flags('dir') : [join(ROOT, '.omd', 'tmp', 'hud-preview'), join(ROOT, '.omd', 'tmp', 'hud-preview-320')];
+const DIRS = flags('dir').length ? flags('dir') : [join(ROOT, '.omd', 'tmp', 'hud-preview'), join(ROOT, '.omd', 'tmp', 'hud-preview-320'), join(ROOT, '.omd', 'tmp', 'hud-preview-480')]; // 380 / 320 / 480（计划 AC-4）
 const MIN = Number(flag('min-contrast', '4.5'));
 
 /** 在页面里执行的量测函数（序列化后经 page.evaluate 注入）。 */
@@ -66,6 +68,26 @@ function auditPage(minContrast) {
       if (ratio < minContrast) low.add((el.textContent || '').trim().slice(0, 16) + '=' + ratio.toFixed(2));
     }
     for (const t of low) problems.push('contrast < ' + minContrast + ': ' + t);
+    // 同级重复卡：滚动容器的直接子卡里卡头文本相同即重复（React key 不进 HTML，按卡头认）。
+    // 这把尺子第一版漏掉了它，而镜像页面当时已经照出了重复的「谁在干活」卡（独立评审 2026-12-12 HIGH）。
+    const body = [...hud.children].find((n) => getComputedStyle(n).overflowY === 'auto') || hud.lastElementChild;
+    if (body) {
+      const heads = new Map();
+      for (const card of body.children) {
+        const h = (card.firstElementChild?.textContent || '').replace(/\s+/g, '').slice(0, 40);
+        if (h) heads.set(h, (heads.get(h) || 0) + 1);
+      }
+      for (const [h, n] of heads) if (n > 1) problems.push('duplicate card head x' + n + ': ' + h);
+    }
+    // 意外折行：短标签/标题（≤ 24 字、字重 ≥ 600、未禁止换行）被折成多行
+    for (const el of hud.querySelectorAll('*')) {
+      if (el.children.length) continue;
+      const txt = (el.textContent || '').trim();
+      if (!txt || txt.length > 24) continue;
+      const st = getComputedStyle(el);
+      if (Number(st.fontWeight) < 600 || st.whiteSpace === 'nowrap') continue;
+      if (el.getClientRects().length > 1) problems.push('wrapped: ' + txt);
+    }
     out.push({ scene: (sc.querySelector('h1')?.textContent || '').trim().replace(/^\d+\.\s*/, '').slice(0, 40), dark, problems });
   }
   return out;

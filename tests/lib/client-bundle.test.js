@@ -823,6 +823,12 @@ test('㉟ P1 「谁在干活」：子代理会话 → 身份 + 计时；非子�
   const parent = seedPanel(loaderCalls, snapPayload()) // 活跃 ralph，2 个代理
   expect(parent.flat).toContain('模式代理')
   expect(parent.flat).not.toContain('子代理 ·')
+  // 每个预设在默认路径下都恰好一张「谁在干活」卡（focused 分支曾重复入列——独立评审 2026-12-12 HIGH）
+  for (const preset of ['focused', 'full']) {
+    const p = seedPanel(loaderCalls, snapPayload({ preset }))
+    expect(byKey(p.tree, 'crew'), preset).toHaveLength(1)
+    expect(bodyKeys(p.tree).filter((k) => k === 'crew'), preset).toHaveLength(1)
+  }
   const none = seedPanel(loaderCalls, idlePayload())
   expect(byKey(none.tree, 'crew')).toHaveLength(0)
 })
@@ -848,4 +854,13 @@ test('㊱ P1 「代价」：token 四桶 KPI（缓存读/未缓存输入/缓存�
   expect(usageOnly.flat).not.toContain('glm-5.4')
   const off = seedPanel(loaderCalls, idlePayload())
   expect(byKey(off.tree, 'cost')).toHaveLength(0)
+  // 空态不出空壳：空对象 / 无有限数值的桶 → 不出卡；只有一个桶 → 只出一个瓦片；无模型名 → 不出「模型 undefined」
+  const hollow = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: {}, modelSelection: { lastUsed: {} } }).props)
+  expect(byKey(hollow.tree, 'cost')).toHaveLength(0)
+  expect(hollow.flat).not.toContain('undefined')
+  const oneBucket = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: { cacheReadTokens: 1200, outputTokens: 'n/a' } }).props)
+  expect(kids(byKey(oneBucket.tree, 'tiles-cost')[0]).map((t) => t.props.key)).toEqual(['c-cr'])
+  const namedOnly = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: { cacheReadTokens: 0 }, modelSelection: { lastUsed: { provider: 'sakura', model: 'glm-5.4' } } }).props)
+  expect(nodeText(byKey(namedOnly.tree, 'c-cr')[0])).toBe('0|缓存读') // 0 是有限数值，照常显示
+  expect(namedOnly.flat).toContain('glm-5.4')
 })

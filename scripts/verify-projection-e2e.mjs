@@ -11,6 +11,11 @@
 // PID 树 → 先 rmdir 自己建的每个 junction（并确认无重解析点残留）再删目录（scripts/lib/throwaway-profile.mjs）。
 // 不跑模型轮次、不读凭据。启动/RPC 契约见 verify-cancel-e2e.mjs 头注。
 //
+// 收尾纪律：所有退出路径（成功 / die / 信号 / uncaught）都先删自己建的 junction，再确认一次性 profile 的 node_modules
+// 下没有重解析点，才允许递归删除——否则硬退出、不清理。被硬杀（SIGKILL，如 taskkill /F）时清理代码不会运行：会留下指向
+// 源 profile node_modules 的 junction（只是链接），下次运行只删链接本身。--keep 保留 profile 目录、日志与工作目录以便排查，
+// 但依赖 junction 已全部摘除——留下的 profile 不可直接运行。
+//
 // 用法：node scripts/verify-projection-e2e.mjs [--profile web] [--test-profile webprobe] [--keep] [--ready-timeout-ms 120000]
 // 退出码：0 全部 PASS；1 有 FAIL；2 启动致命（已清理）。日志 ~/.dsh/cache/omd-projection-e2e-<时间戳>.{out,err}.log。
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync, lstatSync, mkdtempSync, openSync, appendFileSync } from 'node:fs';
@@ -43,9 +48,18 @@ let failures = 0, child = null, work = null;
 const junctions = [];
 function check(name, ok, detail) { if (ok) console.log('PASS  ' + name + (detail ? ' — ' + detail : '')); else { failures++; console.log('FAIL  ' + name + (detail ? ' — ' + detail : '')); } }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-function removeOwnJunctions() { // 先 rmdir 自己建的 junction（只删链接，不穿透）——清理纪律③
-  for (const j of junctions) { try { if (lstatSync(j).isSymbolicLink()) spawnSync('cmd', ['/c', 'rmdir', j], { encoding: 'utf8' }); } catch { /* 已不存在 */ } }
+function removeOwnJunctions() { // 先 rmdir 自己建的 junction（只删链接，不穿透）——清理纪律③；删不掉的留在名单里，交给 assertNoReparse
+  const stuck = [];
+  for (const j of junctions) {
+    try { if (lstatSync(j).isSymbolicLink()) { const r = spawnSync('cmd', ['/c', 'rmdir', j], { encoding: 'utf8' }); if (r.status !== 0 || existsSync(j)) stuck.push(j); } } catch { /* 已不存在 */ }
+  }
   junctions.length = 0;
+  junctions.push(...stuck);
+}
+function assertNoReparse() { // 任何递归删除之前的同一道闸：目录里若还有重解析点就拒绝（不清理、硬退出）
+  const nm = join(TEST, 'node_modules');
+  const left = existsSync(nm) ? reparsePointsUnder(nm) : [];
+  if (left.length) { console.error('FATAL 清理前仍发现重解析点，拒绝递归删除（不清理、硬退出）：' + left.slice(0, 5).join(', ')); process.exit(2) }
 }
 function reparsePointsUnder(dir) { // 目录下是否还有重解析点（junction/symlink）——有就不许递归删
   const out = [];
@@ -56,9 +70,9 @@ function reparsePointsUnder(dir) { // 目录下是否还有重解析点（juncti
   return out;
 }
 const cleanupArgs = () => ({ sourceDir: WEB, testDir: TEST, workDir: work, pid: child && child.exitCode === null ? child.pid : undefined }); // 已退出的 PID 不 taskkill（PID 复用窗口）
-function die(msg) { removeOwnJunctions(); fatal(msg, cleanupArgs()) } // 致命退出先清一次性 profile
-process.on('uncaughtException', (e) => { console.error('FATAL uncaught:', e); removeOwnJunctions(); cleanupThrowaway(cleanupArgs()); process.exit(2) })
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { removeOwnJunctions(); cleanupThrowaway(cleanupArgs()); process.exit(130) })
+function die(msg) { removeOwnJunctions(); assertNoReparse(); fatal(msg, cleanupArgs()) } // 致命退出：同一道重解析点复查
+process.on('uncaughtException', (e) => { console.error('FATAL uncaught:', e); removeOwnJunctions(); assertNoReparse(); cleanupThrowaway(cleanupArgs()); process.exit(2) })
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { removeOwnJunctions(); assertNoReparse(); cleanupThrowaway(cleanupArgs()); process.exit(130) })
 // 守卫：一次性 profile 绝不能是源 profile——在任何文件系统改动之前；命中 → 不清理、硬退出。
 try { assertDistinctProfiles({ sourceName: SRC_PROFILE, testName: TEST_PROFILE, sourceDir: WEB, testDir: TEST }) }
 catch (e) { if (e instanceof FatalError) { console.error('FATAL ' + e.message); process.exit(2) } throw e }
@@ -147,9 +161,8 @@ check('投影注册在会话创建后仍存活（未被框架移除）', ev2.reg
 killTree(child.pid);
 for (let i = 0; i < 40 && child.exitCode === null; i++) await sleep(250);
 removeOwnJunctions();
+assertNoReparse();
 const nm = join(TEST, 'node_modules');
-const left = existsSync(nm) ? reparsePointsUnder(nm) : [];
-if (left.length) { console.error('FATAL 清理前仍发现重解析点，拒绝递归删除（不清理、硬退出）：' + left.slice(0, 5).join(', ')); process.exit(2) }
 if (!KEEP) { rmSync(nm, { recursive: true, force: true }); cleanupThrowaway({ sourceDir: WEB, testDir: TEST, workDir: work }); }
 if (work && !KEEP) { try { rmSync(work, { recursive: true, force: true }); } catch { /* 工作目录清理失败不阻断结论 */ } }
 console.log(failures ? ('RESULT  ' + failures + ' FAIL') : 'RESULT  ALL PASS');
