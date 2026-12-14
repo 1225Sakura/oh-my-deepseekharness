@@ -7,7 +7,7 @@ import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setup, Config } from '../../lib/index.js'
-import { registerActivityProjection } from '../../lib/projection/register.js'
+import { registerActivityProjection, SETTLE_TIMEOUT_MS } from '../../lib/projection/register.js'
 import { apply, initialState } from '../../lib/projection/activity.js'
 
 function fakeRegistry(opts = {}) {
@@ -81,6 +81,16 @@ test('调用方不等 settle() 也不留下未处理拒绝（拒绝处理器在�
     await new Promise((r) => setTimeout(r, 30)) // 给迟到的拒绝留出窗口
   } finally { process.off('unhandledRejection', onUnhandled) }
   expect(seen).toEqual([])
+})
+
+test('注册表永不落定 → settle(timeoutMs) 按失败返回并如实说明「未落定」（调用方不会无限等）', async () => {
+  const registry = { register: () => new Promise(() => {}) } // 永不落定
+  const { ctx } = mockCtx({ sessionProjections: registry })
+  const r = registerActivityProjection(ctx)
+  const t0 = Date.now()
+  expect(await r.settle(20)).toEqual({ status: 'failure', detail: 'omdActivity 注册在 20ms 内未落定' })
+  expect(Date.now() - t0).toBeLessThan(2000)
+  expect(SETTLE_TIMEOUT_MS).toBeGreaterThan(0) // 入口用的默认上限
 })
 
 test('注册表缺席 → unavailable，不抛、不注册任何 effect（非会话宿主里 omd 照常加载）', () => {

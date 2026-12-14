@@ -103,7 +103,8 @@ describe('注册表契约', () => {
     const long = 'x'.repeat(60_000)
     const s = fold([
       ev('tool/call', { turn: 1, step: 1, callId: 'c1', name: 'omd_delegate', arguments: JSON.stringify({ role: long, tier: 'high', name: long }) }),
-      ev('tool/call', { turn: 1, step: 1, callId: 'c2', name: long, arguments: '{}' }),
+      ev('tool/call', { turn: 1, step: 1, callId: long, name: long, arguments: '{}' }), // callId 也超长：关联账本按截断后的 id 存
+      ev('tool/result', { turn: 1, step: 1, message: { toolCallId: long, isError: true } }),
       ev('tool/call', { turn: 1, step: 1, callId: 'c3', name: 'skill', arguments: JSON.stringify({ name: long }) }),
       ev('tool/result', { turn: 1, step: 1, message: { toolCallId: 'c2', isError: true } }),
     ])
@@ -113,7 +114,8 @@ describe('注册表契约', () => {
     expect(d.label).toHaveLength(120)
     expect(v.recent.find((r) => r.t === 'error').name).toHaveLength(120)
     expect(v.skills[0].name).toHaveLength(120)
-    expect(JSON.stringify(s).length).toBeLessThan(5000) // 4 个事件的状态远小于 60KB×3 的载荷
+    expect(s.pending.map((p) => p[0].length).every((n) => n <= 120)).toBe(true) // callId 截断后照样能对上结果
+    expect(JSON.stringify(s).length).toBeLessThan(5000) // 事件载荷 60KB×4，状态远小于它
     expect(() => activityStateSchema.parse(s)).not.toThrow()
   })
 

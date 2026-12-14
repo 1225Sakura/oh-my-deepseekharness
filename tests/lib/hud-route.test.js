@@ -139,12 +139,12 @@ test('hud-cockpit P3.4 队员名单：hudSnapshot 携 teammates → detail.teamm
     const cwdTeam = { scope: 'cwd', sessions: 2, items: team.items, extra: 'dropped' }
     const s2 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, teammates: cwdTeam })
     expect(s2.detail.teammates).toEqual({ scope: 'cwd', sessions: 2, items: team.items }) // 形状收口：不透传未知键
-    for (const bad of [undefined, null, { scope: 'none', items: [] }, { scope: 'session', items: [] }, { scope: 'session', items: 'x' }, { items: team.items }, { scope: 'session', items: [null, 'junk', 42] }]) {
+    for (const bad of [undefined, null, { scope: 'none', items: [] }, { scope: 'session', items: [] }, { scope: 'session', items: 'x' }, { items: team.items }, { scope: 'session', items: [null, 'junk', 42, { running: true, seconds: 1 }] }]) { // 既无 name 也无 id 的对象项同样不注入
       const s = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, teammates: bad })
       expect(s.detail.teammates).toBeUndefined()
     }
     // 逐字段收口：不是字符串的名字/收尾原因 → null；running 必须是 true 才算；秒数取非负整数；超长截断
-    const dirty = { scope: 'session', items: [{ name: 7, id: 'ok', running: 'yes', seconds: -3.6, stopReason: { o: 1 } }, { name: 'x'.repeat(200), running: true, seconds: 2.4, stopReason: 'completed' }, 'junk'] }
+    const dirty = { scope: 'session', items: [{ name: 7, id: 'ok', running: 'yes', seconds: -3.6, stopReason: { o: 1 } }, { name: 'x'.repeat(200), running: true, seconds: 2.4, stopReason: 'completed' }, 'junk', { running: true, seconds: 9 }] }
     const sd = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, teammates: dirty })
     expect(sd.detail.teammates).toEqual({ scope: 'session', items: [
       { name: null, id: 'ok', running: false, seconds: 0, stopReason: null },
