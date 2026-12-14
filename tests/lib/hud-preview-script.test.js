@@ -25,6 +25,8 @@ test('hud-preview：产出亮/暗两套页面；宿主令牌样式表已内联�
     expect(page).toContain('--dsw-alias-label-primary:') // 宿主样式表内联
     expect(page).not.toMatch(/<link[^>]+stylesheet/) // 外链会被无头浏览器拦截
     expect(page).toContain('class="omd-hud"')
+    expect(page).toContain('.omd-hud .omd-tip{') // 面板自己的作用域样式（exports.HUD_CSS）已内联——「?」标记的样式只在这里
+    expect(page).toContain('.omd-hud .omd-skel{')
     expect(page).toContain('aria-label="窗口占用与构成"') // 实时上下文的条（React key 不进 HTML，按 aria-label 认）；场景 props 是工厂，必须被调用——否则没有投影数据
     expect(page).toContain('窗口占用')
     const dark = await readFile(join(out, 'idle-focused.dark.html'), 'utf8')

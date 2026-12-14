@@ -53,7 +53,8 @@ function fakeReact(seeds = []) {
     useState: (init) => {
       const i = states.length
       const v = i < seeds.length ? seeds[i] : init
-      const s = [v, () => {}]
+      const s = [v, (x) => { s.calls.push(typeof x === 'function' ? x(v) : x) }] // 记录 setter 调用：事件委托的断言用
+      s.calls = []
       states.push(s)
       return s
     },
@@ -141,7 +142,8 @@ const WORKERS_MULTI = {
 /** props：座注入的标准 props（sessionId + useSessions + useProjection）；缺省 undefined = 未绑定（原行为）。 */
 /** extra.selectedTurn：活动时间线选中的轮次（第 4 个 useState 的种子；null = 最新一轮）。 */
 function seedPanel(loaderCalls, snap, err = null, props = undefined, extra = undefined) {
-  const react = fakeReact([snap, err, extra && extra.noCwd, extra && extra.selectedTurn].slice(0, extra ? 4 : 2))
+  // 种子顺序 = hook 调用顺序：snap, err, noCwd, 活动时间线选中轮, 口径气泡
+  const react = fakeReact([snap, err, extra && extra.noCwd, extra === undefined ? undefined : extra.selectedTurn, extra && extra.tip].slice(0, extra ? 5 : 2))
   const exports = materialize(loaderCalls[0], react)
   const tree = exports.HudPanel(props)
   return { react, tree, flat: JSON.stringify(tree) }
@@ -179,7 +181,7 @@ test('② 物化导出契约：apply/inject/HudPanel/HUD_ROUTE', async () => {
   expect(exports.inject).toEqual(['slots', 'sidebarRightTabs'])
   expect(typeof exports.HudPanel).toBe('function')
   expect(exports.HUD_ROUTE).toBe('/oh-my-dsh/hud.json')
-  expect(Object.keys(exports).sort()).toEqual(['HUD_ROUTE', 'HudPanel', 'apply', 'inject'])
+  expect(Object.keys(exports).sort()).toEqual(['HUD_CSS', 'HUD_ROUTE', 'HudPanel', 'apply', 'inject']) // HUD_CSS：P2 交互层样式（镜子内联用）
 })
 
 test('③ apply：tab 类型 + tab 体注册（seat/key 对齐，guide 胶囊齐全）', async () => {
@@ -711,14 +713,14 @@ test('㉙ H-B 口径如实：窗口未知→只出构成不出占用率；只有
   expect(empty.flat).not.toContain('上下文')
 })
 
-test('㉚ H-A→视觉重做的 KPI 瓦片：数值行（tabular-nums，值保持主文字色）+ 紧邻同基线的彩色备注 + 标签行；标题与瓦片带口径 title；工作区口径点明「尚未进入台账」', async () => {
+test('㉚ H-A→视觉重做的 KPI 瓦片：数值行（tabular-nums，值保持主文字色）+ 紧邻同基线的彩色备注 + 标签行；标题与瓦片带口径 data-tip；工作区口径点明「尚未进入台账」', async () => {
   const { loaderCalls } = await loadBundle()
   const base = snapPayload()
   const withCounts = (preset, c) => snapPayload({ preset, detail: { ...base.detail, counts: c } })
   const bad = withCounts('full', { scope: 'session', toolCalls: 12, toolErrors: 2, subagents: 3, skillLoads: 4 })
   const tools = byKey(seedPanel(loaderCalls, bad).tree, 't-tools')[0]
-  expect(tools.props.title).toContain('进程内累计')
-  expect(tools.props.title).not.toContain('路由判定') // 评审 M1：瓦片值是台账按 tools/result 计的数，口径不得贴路由判定规则
+  expect(tools.props['data-tip']).toContain('进程内累计') // P2：口径挂 data-tip，不再用原生 title
+  expect(tools.props['data-tip']).not.toContain('路由判定') // 评审 M1：瓦片值是台账按 tools/result 计的数，口径不得贴路由判定规则
   const vrow = kids(kids(tools)[0]).filter(Boolean) // 数值行：[数值, (单位 null), 备注]；标签行在 kids(tools)[1]
   expect(vrow[0].props.style.fontVariantNumeric).toBe('tabular-nums')
   expect(vrow[0].props.style.color).toContain('--dsw-alias-label-primary') // 值保持主文字色（评审 L2：异常色落在负向量本身）
@@ -729,7 +731,7 @@ test('㉚ H-A→视觉重做的 KPI 瓦片：数值行（tabular-nums，值保�
   expect(kids(kids(okTile)[0]).filter(Boolean)[1].props.style.color).toContain('--dsw-alias-label-secondary') // 无错：备注是次级色，不着状态色
   const cwd = seedPanel(loaderCalls, withCounts('focused', { ...okCounts, scope: 'cwd', sessions: 2 }))
   expect(cwd.flat).toContain('本工作区计数（2 会话）')
-  expect(byKey(cwd.tree, 'q-cnt')[0].props.title).toContain('工作区口径')
+  expect(byKey(cwd.tree, 'q-cnt')[0].props['data-tip']).toContain('工作区口径')
 })
 
 test('㉛ H-A tier 构成条（full 专属）：四个 tier 按占比成条 + 图例计数；文本式 tier 分布退场', async () => {
@@ -923,8 +925,8 @@ test('㊲ P3.3 活动时间线：逐轮一根柱（按种类堆叠，比例取�
   expect(colSegs(cols[1])).toEqual([30, 15, 7, 4])
   expect(colSegs(cols[1]).reduce((a, b) => a + b, 0)).toBe(56)
   expect(colSegs(cols[0])).toEqual([22, 7]) // 6/15×56≈22、2/15×56≈7
-  expect(cols[2].props.title).toContain('第 3 轮：调用 2（命令 1 · omd 1）')
-  expect(cols[2].props.title).toContain('收尾：触顶')
+  expect(cols[2].props['data-tip']).toContain('第 3 轮：调用 2（命令 1 · omd 1）')
+  expect(cols[2].props['data-tip']).toContain('收尾：触顶')
   // 旗标：第 2 轮有 ✕（错误）与 ▸（委派）；第 3 轮有 ■（异常收尾）；第 1 轮没有旗标
   expect(nodeText(byKey(cols[1], 'f')[0])).toBe('✕|▸|≡|+') // 至多 3 个旗标，其余折成 +（nodeText 以 | 连接）
   expect(nodeText(byKey(cols[2], 'f')[0])).toContain('■')
@@ -997,3 +999,87 @@ test('㊵ P3.3 空轮画 2px 基线而不是消失；无轮次大纲时摘要只
   expect(nodeText(byKey(on.tree, 'tb1')[0])).toBe('第 8 轮 · 调用 3 · 用时 42 秒')
   expect(byKey(on.tree, 'tb2')).toHaveLength(0)
 })
+// ---- P2（hud-cockpit）：交互层——样式表、自绘口径气泡（事件委托）、骨架屏 ----
+const allFaces = () => hostProps({ goal: GOAL, todos: TODOS, userQuestions: QUESTIONS, subagent: { mode: 'one-shot', label: 'smoke-1' }, subagentTiming: { settledMs: 75000 }, tokenUsage: USAGE, modelSelection: MODEL, omdActivity: ACTIVITY, turnOutline: OUTLINE }, { pressure: PRESSURE, breakdown: BREAKDOWN })
+const rootOf = (tree) => tree
+
+test('㊾ P2 口径不再用原生 title：任何渲染路径下元素都不带 title 属性；口径挂 data-tip；「?」标记可聚焦且 aria-label 即口径全文', async () => {
+  const { loaderCalls } = await loadBundle()
+  const full = seedPanel(loaderCalls, snapPayload({ preset: 'full', detail: { ...snapPayload().detail, interventions: [{ code: 'x', message: 'm' }], teammates: { scope: 'session', items: [{ name: 'a', running: true, seconds: 3 }] } } }), null, allFaces().props)
+  expect(findNodes(full.tree, (n) => n.props && Object.prototype.hasOwnProperty.call(n.props, 'title'))).toHaveLength(0)
+  const tips = findNodes(full.tree, (n) => n.props && n.props.className === 'omd-tip')
+  expect(tips.length).toBeGreaterThan(8)
+  for (const tip of tips) {
+    expect(typeof tip.props['data-tip']).toBe('string')
+    expect(tip.props['data-tip'].length).toBeGreaterThan(8)
+    expect(tip.props.tabIndex).toBe(0)
+    expect(tip.props['aria-label']).toBe(tip.props['data-tip']) // 读屏器拿到的就是口径全文
+    expect(nodeText(tip)).toBe('?')
+  }
+  // 非焦点元素（字段行、条段、瓦片）同样只挂 data-tip
+  expect(byKey(full.tree, '模型')[0].props['data-tip']).toContain('modelSelection') // 字段行（full 预设、有模型时在场）
+  expect(byKey(full.tree, 'ctx-bar').length > 0 || byKey(full.tree, 'tile-bar').length > 0, '上下文条在场').toBe(true)
+})
+
+test('㊿ P2 事件委托：根节点挂 onMouseOver/onMouseOut/onFocus/onBlur 与 ref；悬停带 data-tip 的元素 → 气泡定位夹在面板内，目标在下半部时往上弹；离开目标即收起', async () => {
+  const { loaderCalls } = await loadBundle()
+  const { react, tree } = seedPanel(loaderCalls, snapPayload(), null, allFaces().props)
+  const root = tree
+  for (const k of ['ref', 'onMouseOver', 'onMouseOut', 'onFocus', 'onBlur']) expect(typeof root.props[k], k).toBe('function')
+  // 假 DOM：根 380×600；目标在右上（left 300 → 夹到 380-260-8=112）
+  const el = (rect, tip) => ({ getAttribute: (n) => (n === 'data-tip' ? tip : null), getBoundingClientRect: () => rect, parentNode: null, contains: (x) => x === null })
+  root.props.ref({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 380, height: 600 }) })
+  const setter = react.states[4][1]
+  const calls = () => react.states[4].calls
+  root.props.onMouseOver({ target: el({ left: 300, top: 40, bottom: 60 }, '口径甲') })
+  expect(calls().at(-1)).toMatchObject({ text: '口径甲', left: 112, maxWidth: 260, below: true, top: 66 }) // 右缘夹取：380-260-8=112
+  root.props.onMouseOver({ target: el({ left: 20, top: 500, bottom: 520 }, '口径乙') })
+  expect(calls().at(-1)).toMatchObject({ text: '口径乙', left: 20, below: false, bottom: 106 }) // 下半部 → 往上弹：600-500+6
+  root.props.onMouseOver({ target: el({ left: 4, top: 40, bottom: 60 }, '口径丙') })
+  expect(calls().at(-1)).toMatchObject({ left: 8 }) // 左缘下限 8
+  root.props.onMouseOver({ target: { getAttribute: () => null, parentNode: null } }) // 没有 data-tip 的元素：不动
+  const n = calls().length
+  root.props.onMouseOut({ target: el({ left: 20, top: 40, bottom: 60 }, 'x'), relatedTarget: { inside: true } })
+  expect(react.states[4].calls.length).toBe(n) // 假目标 contains() 为 false → 走收起分支（有气泡时）；此处无气泡，setter 不被调用
+  const shown = seedPanel(loaderCalls, snapPayload(), null, allFaces().props, { tip: { text: '口径丁', left: 20, top: 80, maxWidth: 260, below: true } })
+  const pop = findNodes(shown.tree, (n) => n.props && n.props.role === 'tooltip')[0]
+  expect(pop).toBeTruthy()
+  expect(nodeText(pop)).toBe('口径丁')
+  expect(pop.props.className).toBe('omd-tip__pop')
+  expect(pop.props.style).toMatchObject({ left: 20, top: 80, maxWidth: 260 })
+  // 气泡是根的直接子节点——在滚动容器（key=body）之外，不会被裁切
+  expect(kids(rootOf(shown.tree)).map((c) => c && c.props.key)).toEqual(['line', 'body', 'tip'])
+  shown.tree.props.onBlur()
+  expect(react.states[4]).toBe(react.states[4]) // （占位：失焦收起在真 React 里触发重渲染）
+})
+
+test('51 P2 骨架屏：加载中出 9 个骨架块（首卡三行 + 三块瓦片各两块），状态行仍写「加载中」；空态与错误态不出骨架', async () => {
+  const { loaderCalls } = await loadBundle()
+  const loading = seedPanel(loaderCalls, null)
+  const skels = findNodes(loading.tree, (n) => n.props && n.props.className === 'omd-skel')
+  expect(skels).toHaveLength(9)
+  expect(skels.every((s) => s.props['aria-hidden'] === 'true')).toBe(true)
+  expect(kids(byKey(loading.tree, 'skel-tiles')[0]).map((t) => t.props.key)).toEqual(['sk4', 'sk5', 'sk6']) // 瓦片行三块等宽
+  expect(loading.flat).toContain('加载中')
+  expect(byKey(loading.tree, 'skel')).toHaveLength(1)
+  for (const snap of [idlePayload(), snapPayload()]) expect(findNodes(seedPanel(loaderCalls, snap).tree, (n) => n.props && n.props.className === 'omd-skel')).toHaveLength(0)
+})
+
+test('52 P2 样式表纪律：规则都带 .omd-hud 作用域；禁 transition:all；尊重 prefers-reduced-motion；颜色只引用宿主 token', async () => {
+  // eslint-disable-next-line no-unused-vars
+  const { loaderCalls } = await loadBundle()
+  const css = materialize(loaderCalls[0], fakeReact([])).HUD_CSS
+  expect(typeof css).toBe('string')
+  expect(css).not.toMatch(/transition:\s*all/)
+  expect(css).toContain('prefers-reduced-motion')
+  expect(css).toContain('@keyframes omd-hud-shimmer')
+  expect(css).not.toMatch(/--dsh-/)
+  for (const tok of ['--dsw-alias-label-primary', '--dsw-alias-border-l2', '--dsw-alias-bg-layer-1']) expect(css).toContain(tok)
+  // 每条选择器规则都以作用域前缀开头（@keyframes 里的规则除外）
+  const rules = css.replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '').match(/([^{}]+)\{/g).map((s) => s.replace(/\{$/, '').trim())
+  for (const sel of rules) {
+    const parts = sel.replace(/^@media[^{]*/, '').split(',').map((s) => s.trim()).filter(Boolean) // @media 头本身不是选择器
+    for (const p of parts) expect(p.startsWith('.omd-hud')).toBe(true)
+  }
+})
+

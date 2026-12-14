@@ -49,6 +49,7 @@ function loadBundle(react) {
   vm.runInContext(readFileSync(join(ROOT, 'lib', 'client.js'), 'utf8'), sandbox)
   return rows[0].factory((name) => { if (name === 'react') return react; throw new Error('unexpected require: ' + name) })
 }
+let BUNDLE_CSS = '' // 面板自己注入的作用域样式（exports.HUD_CSS）：「?」标记、气泡、骨架屏的样式只在这里，预览页必须内联
 
 // ---- 元素树 → HTML（内联样式：数字默认 px，无单位属性白名单）----
 const VOID = new Set(['br', 'hr', 'img', 'input', 'meta', 'link'])
@@ -69,7 +70,7 @@ function toHtml(n) {
   if (typeof n.type !== 'string') return toHtml(n.children)
   let attrs = ''
   for (const [k, v] of Object.entries(n.props || {})) {
-    if (k === 'key' || k === 'children' || v == null || v === false) continue
+    if (k === 'key' || k === 'children' || k === 'ref' || v == null || v === false || typeof v === 'function') continue // 事件处理器与 ref 不进 HTML
     if (k === 'style') { const s = styleText(v); if (s) attrs += ' style="' + esc(s) + '"'; continue }
     const name = k === 'className' ? 'class' : k === 'tabIndex' ? 'tabindex' : k === 'htmlFor' ? 'for' : k
     attrs += ' ' + name + '="' + esc(v === true ? '' : v) + '"'
@@ -149,7 +150,7 @@ const SCENES = [
 ]
 
 const page = (title, body, dark) => '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>' + esc(title) + '</title>' +
-  '<style>' + inlineCss(['base.css', 'design-platform.css', 'focus.css']) + '</style>' +
+  '<style>' + inlineCss(['base.css', 'design-platform.css', 'focus.css']) + '\n' + BUNDLE_CSS + '</style>' +
   '<style>body{margin:0;background:var(--dsw-alias-bg-layer-2,#f6f8fa);font-family:var(--dsw-font-family);}</style></head><body' + (dark ? ' data-ds-dark-theme=""' : '') + '>' + body + '</body></html>'
 const pane = (s, html, i) => '<section class="scene"><h1>' + i + '. ' + esc(s.title) + ' <code>' + s.id + '</code></h1><div class="pane">' + html + '</div></section>'
 
@@ -157,6 +158,7 @@ mkdirSync(OUT, { recursive: true })
 let index = ''
 SCENES.forEach((s, i) => {
   const exports = loadBundle(fakeReact([s.snap, s.err ?? null]))
+  if (exports.HUD_CSS) BUNDLE_CSS = exports.HUD_CSS
   const html = toHtml(exports.HudPanel(typeof s.props === 'function' ? s.props() : s.props)) // 场景 props 是工厂：每个场景各自一份
   const css = '.scene{margin:24px}.scene>h1{font-size:13px;font-weight:600;color:#57606a;margin:0 0 8px}.scene>h1 code{font-weight:400;opacity:.7}.pane{width:' + WIDTH + 'px;min-height:' + (s.id === 'active-full' || s.id === 'active-full-stale' ? 980 : 720) + 'px;border:1px solid #d0d7de;border-radius:8px;background:var(--dsw-alias-bg-layer-1)}'
   writeFileSync(join(OUT, s.id + '.html'), page('omd HUD · ' + s.title, '<style>' + css + '</style>' + pane(s, html, i + 1)))
