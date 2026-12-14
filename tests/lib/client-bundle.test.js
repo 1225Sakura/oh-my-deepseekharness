@@ -759,7 +759,8 @@ const TODOS = [{ content: '修 M1：瓦片口径', status: 'in_progress' }, { co
 const QUESTIONS = { active: [{ callId: 'c1', questions: [{ header: '确认', question: '用哪个方案？' }], state: 'pending' }], settled: [] }
 const USAGE = { uncachedInputTokens: 1200, outputTokens: 800, cacheReadTokens: 250000, cacheWriteTokens: 3000 }
 const MODEL = { lastUsed: { provider: 'sakura', model: 'glm-5.4', reasoningEffort: 'high' }, next: null }
-const idlePayload = (over = {}) => snapPayload({
+const idlePayload = (over = {}, preset) => snapPayload({
+  ...(preset ? { preset } : {}),
   summary: { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 0, manual: 0 } },
   detail: { primary: null, modes: [], tier: 'ok', ...over },
 })
@@ -817,40 +818,55 @@ test('㉞ P1 「需要你」：待回答的提问 + 干预信号逐条显示并�
   expect(byKey(off.tree, 'needs')).toHaveLength(0)
 })
 
-test('㉟ P1 「谁在干活」：子代理会话 → 身份 + 计时；非子代理但有模式代理 → 只出代理数；都没有 → 不出', async () => {
+test('㉟ P1「谁在干活」（P2.6 起为 full 专属）：子代理会话 → 身份 + 计时；非子代理但有模式代理 → 只出代理数；都没有 → 不出；focused 不出', async () => {
   const { loaderCalls } = await loadBundle()
-  const child = seedPanel(loaderCalls, idlePayload(), null, hostProps({ subagent: { mode: 'one-shot', label: 'smoke-1' }, subagentTiming: { settledMs: 75000, active: { since: 1000, through: 91000 } } }).props)
+  const childProps = { subagent: { mode: 'one-shot', label: 'smoke-1' }, subagentTiming: { settledMs: 75000, active: { since: 1000, through: 91000 } } }
+  const child = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps(childProps).props)
   expect(nodeText(byKey(child.tree, 'h-crew')[0])).toContain('谁在干活')
   expect(child.flat).toContain('子代理 · smoke-1')
   expect(child.flat).toContain('进行中 · 已用 1 分 30 秒')
-  const parent = seedPanel(loaderCalls, snapPayload()) // 活跃 ralph，2 个代理
+  const parent = seedPanel(loaderCalls, snapPayload({ preset: 'full' })) // 活跃 ralph，2 个代理
   expect(parent.flat).toContain('模式代理')
   expect(parent.flat).not.toContain('子代理 ·')
-  // P3.4 代理名单：full 逐个列出（运行中在前、名字等宽、右侧时长与收尾原因；工作区合计时卡头标注）；focused 只出一行计数
-  // （0.9.0 的 U8/AC11：队员明细区不在 focused 出场）；有名单时不再出「模式代理」行
+  const none = seedPanel(loaderCalls, idlePayload({}, 'full'))
+  expect(byKey(none.tree, 'crew')).toHaveLength(0)
+  // P3.4 代理名单：full 逐个列出（运行中在前、名字等宽、右侧时长与收尾原因；工作区合计时卡头标注）；有名单时不再出「模式代理」行
   const team = { scope: 'cwd', items: [{ name: 'smoke-1', id: 'c1', running: false, seconds: 75, stopReason: 'completed' }, { name: 'inventory', id: 'c2', running: true, seconds: 200 }] }
   const fullTeam = seedPanel(loaderCalls, snapPayload({ preset: 'full', detail: { ...snapPayload().detail, teammates: team } }))
   expect(nodeText(byKey(fullTeam.tree, 'h-crew')[0])).toBe('谁在干活|?|2 个代理（工作区合计）')
   expect(nodeText(byKey(fullTeam.tree, 'tm0')[0])).toBe('●|inventory|运行中 · 3 分 20 秒')
   expect(nodeText(byKey(fullTeam.tree, 'tm1')[0])).toBe('○|smoke-1|已结束 · 1 分 15 秒 · completed')
   expect(byKey(fullTeam.tree, '模式代理')).toHaveLength(0) // 「模式代理」字段行不再出（口径气泡的文字里仍会提到它，故按字段键判）
+  // P2.6 预设重排：下钻类的「谁在干活」在 focused 不出——有名单也只字不提
   const focTeam = seedPanel(loaderCalls, snapPayload({ detail: { ...snapPayload().detail, teammates: team } }))
-  expect(byKey(focTeam.tree, 'tm0')).toHaveLength(0)
-  expect(nodeText(byKey(focTeam.tree, 'h-crew')[0])).toBe('谁在干活|?')
-  expect(focTeam.flat).toContain('2 个（工作区合计）')
-  // 每个预设在默认路径下都恰好一张「谁在干活」卡（focused 分支曾重复入列——独立评审 2026-12-12 HIGH）
-  for (const preset of ['focused', 'full']) {
-    const p = seedPanel(loaderCalls, snapPayload({ preset }))
-    expect(byKey(p.tree, 'crew'), preset).toHaveLength(1)
-    expect(bodyKeys(p.tree).filter((k) => k === 'crew'), preset).toHaveLength(1)
+  expect(byKey(focTeam.tree, 'crew')).toHaveLength(0)
+  expect(focTeam.flat).not.toContain('工作区合计')
+  // P2.6 的卡序（full，活跃）：首卡 → 需要你 → 目标与任务 → 主模式 → 其他模式 → 谁在干活 → 上下文 → 活动 → 技能 → 计数 → 记忆 → 工具调用 → 推理档位 → 代价 → 数据面
+  // 夹具带齐每张卡的数据（上下文投影、计数、工具调用、推理档位、第二个模式），断言才覆盖完整卡序
+  const richDetail = {
+    ...snapPayload().detail,
+    modes: [modeEntry(), modeEntry({ mode: 'autopilot', sessionId: 's1' })],
+    interventions: [{ code: 'x', message: 'm' }],
+    counts: { scope: 'session', toolCalls: 3, toolErrors: 0, subagents: 0, skillLoads: 0 },
+    effort: { map: { low: 'high' }, last: null },
   }
-  const none = seedPanel(loaderCalls, idlePayload())
-  expect(byKey(none.tree, 'crew')).toHaveLength(0)
+  const toolCalls = { total: 3, byTier: { low: 1, medium: 1, high: 1, explicit: 0 }, fallbackCount: 0 }
+  const richProps = hostProps({ goal: GOAL, todos: TODOS, tokenUsage: USAGE, omdActivity: ACTIVITY }, { pressure: PRESSURE, breakdown: BREAKDOWN }).props
+  const ordered = bodyKeys(seedPanel(loaderCalls, snapPayload({ preset: 'full', detail: richDetail, toolCalls }), null, richProps).tree)
+  const want = ['status', 'needs', 'quest', 'main', 'm0', 'crew', 'card-context', 'activity', 'skills', 'counts', 'mem', 'tools', 'effort', 'cost', 'meta']
+  expect(ordered.filter((k) => want.includes(k))).toEqual(want)
+  // focused（活跃）：状态 → 需要你 → 目标与任务 → 主模式 → （其他模式小注）→ 上下文 → 活动 → 计数 → 记忆 → 脚注；下钻类一张不出
+  const foc = bodyKeys(seedPanel(loaderCalls, snapPayload({ detail: richDetail, toolCalls }), null, richProps).tree)
+  expect(foc.filter((k) => want.includes(k) || k === 'more' || k === 'fn')).toEqual(['status', 'needs', 'quest', 'main', 'more', 'card-context', 'activity', 'counts', 'mem', 'fn'])
+  // 空闲（focused）：待命 → 需要你 → 目标与任务 → 上下文 → 活动 → 计数 → 记忆 → 脚注
+  const idleOrder = bodyKeys(seedPanel(loaderCalls, idlePayload({ interventions: [{ code: 'x', message: 'm' }], counts: richDetail.counts }), null, richProps).tree)
+  expect(idleOrder.filter((k) => ['say', 'needs', 'quest', 'card-context', 'activity', 'counts', 'mem', 'fn'].includes(k))).toEqual(['say', 'needs', 'quest', 'card-context', 'activity', 'counts', 'mem', 'fn'])
 })
 
-test('㊱ P1 「代价」：token 四桶 KPI（缓存读/未缓存输入/缓存写/输出）+ 模型行；皆缺 → 不出；不出现成本估算', async () => {
+test('㊱ P1 「代价」（P2.6 起为 full 专属）：token 四桶 KPI（缓存读/未缓存输入/缓存写/输出）+ 模型行；皆缺 → 不出；不出现成本估算；focused 不出', async () => {
   const { loaderCalls } = await loadBundle()
-  const on = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: USAGE, modelSelection: MODEL }).props)
+  const faces = hostProps({ tokenUsage: USAGE, modelSelection: MODEL }).props
+  const on = seedPanel(loaderCalls, idlePayload({}, 'full'), null, faces)
   for (const k of ['c-cr', 'c-in', 'c-cw', 'c-out']) expect(byKey(on.tree, k), k).toHaveLength(1)
   expect(nodeText(byKey(on.tree, 'c-cr')[0])).toBe('250k|缓存读')
   expect(nodeText(byKey(on.tree, 'c-in')[0])).toBe('1.2k|未缓存输入') // 第一方 formatTokens 同规则：<1M 用 k
@@ -860,7 +876,6 @@ test('㊱ P1 「代价」：token 四桶 KPI（缓存读/未缓存输入/缓存�
   // 口径气泡在卡头与四个瓦片的 title 上各出现一次：每一处「成本」都必须是那句否认
   expect((on.flat.match(/成本/g) || []).length).toBeGreaterThan(0)
   expect((on.flat.match(/成本/g) || []).length).toBe((on.flat.match(/不估算成本/g) || []).length)
-  const usageOnly = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: USAGE }).props)
   // 四桶两列：一行挤四个会把「未缓存输入」截成省略号（DOM 量测 2026-12-12）；必须是网格——flex 换行按内容盒算 basis，
   // 加上内边距后两块超出一行，曾实际排成四行一列（放大图评审 2026-12-14）
   const row = byKey(on.tree, 'tiles-cost')[0]
@@ -868,21 +883,22 @@ test('㊱ P1 「代价」：token 四桶 KPI（缓存读/未缓存输入/缓存�
   expect(row.props.style.display).toBe('grid')
   expect(row.props.style.gridTemplateColumns).toBe('minmax(0, 1fr) minmax(0, 1fr)')
   for (const tile of kids(row)) expect(tile.props.style.flex).toBe('none')
+  const usageOnly = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ tokenUsage: USAGE }).props)
   expect(byKey(usageOnly.tree, 'tiles-cost')).toHaveLength(1)
   expect(usageOnly.flat).not.toContain('glm-5.4')
-  const off = seedPanel(loaderCalls, idlePayload())
+  const off = seedPanel(loaderCalls, idlePayload({}, 'full'))
   expect(byKey(off.tree, 'cost')).toHaveLength(0)
   // 空态不出空壳：空对象 / 无有限数值的桶 → 不出卡；只有一个桶 → 只出一个瓦片；无模型名 → 不出「模型 undefined」
-  const hollow = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: {}, modelSelection: { lastUsed: {} } }).props)
+  const hollow = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ tokenUsage: {}, modelSelection: { lastUsed: {} } }).props)
   expect(byKey(hollow.tree, 'cost')).toHaveLength(0)
   expect(hollow.flat).not.toContain('undefined')
-  const oneBucket = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: { cacheReadTokens: 1200, outputTokens: 'n/a' } }).props)
+  const oneBucket = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ tokenUsage: { cacheReadTokens: 1200, outputTokens: 'n/a' } }).props)
   expect(kids(byKey(oneBucket.tree, 'tiles-cost')[0]).map((t) => t.props.key)).toEqual(['c-cr'])
-  const nullish = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: { cacheReadTokens: null, outputTokens: '' } }).props) // null / '' 不是 0
-  expect(byKey(nullish.tree, 'cost')).toHaveLength(0)
-  const namedOnly = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: { cacheReadTokens: 0 }, modelSelection: { lastUsed: { provider: 'sakura', model: 'glm-5.4' } } }).props)
-  expect(nodeText(byKey(namedOnly.tree, 'c-cr')[0])).toBe('0|缓存读') // 0 是有限数值，照常显示
+  const namedOnly = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ tokenUsage: { cacheReadTokens: null, outputTokens: '' }, modelSelection: { lastUsed: { provider: 'sakura', model: 'glm-5.4' } } }).props)
+  expect(byKey(namedOnly.tree, 'tiles-cost')).toHaveLength(0) // null / '' 不是 0：没有有限数值的桶就不出瓦片行
   expect(namedOnly.flat).toContain('glm-5.4')
+  // P2.6：代价是下钻类卡——focused 即使有数据也不出
+  expect(byKey(seedPanel(loaderCalls, idlePayload(), null, faces).tree, 'cost')).toHaveLength(0)
 })
 
 // ---- P3.3（hud-cockpit）：活动时间线与已加载技能——数据来自 omd 自注册的 omdActivity 投影 ----
@@ -966,21 +982,25 @@ test('㊳ P3.3 full 预设的加料：种类图例 + 最近事件（派发带名
   expect(byKey(foc.tree, 'h-recent')).toHaveLength(0)
 })
 
-test('㊴ P3.3 已加载技能卡：按最近使用（lastAt）倒序列出、右侧次数、卡头右侧总次数；超过 8 个折成「另有 N 个」；空 → 不出', async () => {
+test('㊴ P3.3 已加载技能卡（P2.6 起为 full 专属）：按最近使用（lastAt）倒序列出、右侧次数、卡头右侧总次数；超过 8 个折成「另有 N 个」；空 → 不出', async () => {
   const { loaderCalls } = await loadBundle()
-  const on = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: ACTIVITY }).props)
+  const on = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ omdActivity: ACTIVITY }).props)
   expect(nodeText(byKey(on.tree, 'h-skills')[0])).toBe('已加载技能|?|4 次')
   const names = kids(byKey(on.tree, 'skills')[0]).filter((c) => c && c.props && /^sk\d+$/.test(c.props.key || '')).map((c) => nodeText(c))
   expect(names).toEqual(['debug|1 次', 'tdd|1 次', 'hud|2 次']) // lastAt 12 / 9 / 3
   // 早加载但最近又用 → 排最前（按数组倒序会把它排在后面——独立评审 2026-12-14 LOW）
   const reused = { ...ACTIVITY, skills: [{ name: 'hud', n: 5, lastAt: 99 }, { name: 'debug', n: 1, lastAt: 12 }, { name: 'tdd', n: 1, lastAt: 9 }] }
-  const on2 = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: reused }).props)
+  const on2 = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ omdActivity: reused }).props)
   expect(kids(byKey(on2.tree, 'skills')[0]).filter((c) => c && c.props && /^sk\d+$/.test(c.props.key || '')).map((c) => nodeText(c))).toEqual(['hud|5 次', 'debug|1 次', 'tdd|1 次'])
   const many = { ...ACTIVITY, skills: Array.from({ length: 11 }, (_, i) => ({ name: 's' + i, n: 1, lastAt: i })) }
-  const on3 = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: many }).props)
+  const on3 = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ omdActivity: many }).props)
   expect(nodeText(byKey(on3.tree, 'sk0')[0])).toBe('s10|1 次')
   expect(nodeText(byKey(on3.tree, 'sk-more')[0])).toBe('另有 3 个')
-  const off = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: { turns: [], recent: [], skills: [], totals: { calls: 0, errors: 0, dispatches: 0 } } }).props)
+  // P2.6：focused 不出技能卡，但活动时间线照出
+  const foc = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: ACTIVITY }).props)
+  expect(byKey(foc.tree, 'skills')).toHaveLength(0)
+  expect(byKey(foc.tree, 'activity')).toHaveLength(1)
+  const off = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ omdActivity: { turns: [], recent: [], skills: [], totals: { calls: 0, errors: 0, dispatches: 0 } } }).props)
   expect(byKey(off.tree, 'activity')).toHaveLength(0)
   expect(byKey(off.tree, 'skills')).toHaveLength(0)
   // 只有事件没有轮次（理论上不该出现）→ 仍出活动卡，不出柱状图
