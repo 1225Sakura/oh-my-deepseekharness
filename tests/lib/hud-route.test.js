@@ -129,6 +129,35 @@ test('N2 全程计数（上游 #5185）：?session= 合法 → countsOf(sessionI
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
 
+test('hud-cockpit P3.4 队员名单：hudSnapshot 携 teammates → detail.teammates（只透传 scope/sessions/items）；空名单与非法形状不注入；handler 经 teammatesOf(sessionId, cwd) 取数，抛错按缺席；顶层键集不变', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
+  try {
+    const team = { scope: 'session', items: [{ name: 'a', id: 'c-a', running: true, seconds: 3, stopReason: null }] }
+    const s1 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, teammates: team })
+    expect(s1.detail.teammates).toEqual(team)
+    expect(Object.keys(s1).sort()).toEqual(['at', 'card', 'cwd', 'detail', 'lastActivity', 'modeCatalog', 'ok', 'preset', 'summary', 'toolCalls']) // teammates 只进 detail
+    const cwdTeam = { scope: 'cwd', sessions: 2, items: team.items, extra: 'dropped' }
+    const s2 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, teammates: cwdTeam })
+    expect(s2.detail.teammates).toEqual({ scope: 'cwd', sessions: 2, items: team.items }) // 形状收口：不透传未知键
+    for (const bad of [undefined, null, { scope: 'none', items: [] }, { scope: 'session', items: [] }, { scope: 'session', items: 'x' }, { items: team.items }]) {
+      const s = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, teammates: bad })
+      expect(s.detail.teammates).toBeUndefined()
+    }
+    const calls = []
+    const h = makeHudHandler({ stateDir: '.omd', stateTable: MOCK_TABLE, teammatesOf: async (sid, c) => { calls.push([sid, c]); return team } })
+    const res = mockRes()
+    await h({ method: 'GET', url: '/oh-my-dsh/hud.json?cwd=' + encodeURIComponent(cwd) + '&session=session-abc_123' }, res)
+    expect(res.status).toBe(200)
+    expect(JSON.parse(res.body).detail.teammates).toEqual(team)
+    expect(calls).toEqual([['session-abc_123', cwd]]) // sessionId 原样下传，由台账决定按会话还是按工作区聚合
+    const h2 = makeHudHandler({ stateDir: '.omd', stateTable: MOCK_TABLE, teammatesOf: async () => { throw new Error('ledger gone') } })
+    const res2 = mockRes()
+    await h2({ method: 'GET', url: '/oh-my-dsh/hud.json?cwd=' + encodeURIComponent(cwd) }, res2)
+    expect(res2.status).toBe(200)
+    expect(JSON.parse(res2.body).detail.teammates).toBeUndefined()
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
 test('tierEffort：hudSnapshot 携 Config.tierEffort → detail.effort.map；events 尾部带 effort 的最近一条 → detail.effort.last；两者皆无 → 不注入；顶层键集不变', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
   try {

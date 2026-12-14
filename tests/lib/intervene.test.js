@@ -1,7 +1,7 @@
 // tests/lib/intervene.test.js
 // 0.9.0 干页面：台账记录 + 签名聚合 + 三条规则 + 快照/渲染 + 事件订阅（监听器不抛）+ 工具注册
 import { test, expect } from 'vitest'
-import { countsFor, createLedger, errorSignature, detectInterventions, snapshot, renderInterventions, registerInterventions, REPEATED_ERROR_THRESHOLD } from '../../lib/intervene.js'
+import { countsFor, createLedger, errorSignature, detectInterventions, snapshot, renderInterventions, registerInterventions, teammatesFor, REPEATED_ERROR_THRESHOLD } from '../../lib/intervene.js'
 
 test('errorSignature：数字/路径/引号归一，同源错误同桶；空→unknown', () => {
   const a = errorSignature(new Error('ENOENT: no such file, open \'C:\\x\\y\\a.ts\' line 42'))
@@ -133,4 +133,26 @@ test('N2 全程计数 countsFor（上游 OMC #5185）：会话优先 / 工作区
   expect(countsFor(l, 's1', 'C:/w')).toEqual({ scope: 'session', toolCalls: 3, toolErrors: 1, subagents: 1, skillLoads: 2 })
   expect(countsFor(l, 'not-tracked', 'C:/w')).toEqual({ scope: 'cwd', sessions: 2, toolCalls: 4, toolErrors: 1, subagents: 1, skillLoads: 2 })
   expect(countsFor(l, null, 'C:/elsewhere')).toEqual({ scope: 'none', toolCalls: 0, toolErrors: 0, subagents: 0, skillLoads: 0 })
+})
+
+test('hud-cockpit P3.4 队员名单 teammatesFor：会话优先 / 工作区合并（带 sessions）/ none；运行中在前、各自按开始时间倒序；秒数与收尾原因的口径同 snapshot().teammates', () => {
+  const l = createLedger()
+  l.recordToolResult('s1', { isError: false, cwd: 'C:/w', name: 'read' })
+  l.recordToolResult('s2', { isError: false, cwd: 'C:/w', name: 'read' })
+  l.recordSubagentStart({ parentSessionId: 's1', id: 'c-a', name: 'a' }, 1000)
+  l.recordSubagentStart({ parentSessionId: 's2', id: 'c-b', name: 'b' }, 3000)
+  l.recordSubagentStart({ parentSessionId: 's1', id: 'c-c', name: 'c' }, 5000)
+  l.recordSubagentEnd({ parentSessionId: 's1', id: 'c-a', name: 'a', stopReason: 'completed' }, 4000)
+  const a = { name: 'a', id: 'c-a', running: false, seconds: 3, stopReason: 'completed' }
+  const b = { name: 'b', id: 'c-b', running: true, seconds: 7, stopReason: null }
+  const c = { name: 'c', id: 'c-c', running: true, seconds: 5, stopReason: null }
+  expect(teammatesFor(l, 's1', 'C:/w', 10000)).toEqual({ scope: 'session', items: [c, a] }) // 运行中在前；b 属于 s2，不串台
+  expect(teammatesFor(l, 'nope', 'C:/w', 10000)).toEqual({ scope: 'cwd', sessions: 2, items: [c, b, a] }) // 运行中按开始时间倒序
+  expect(teammatesFor(l, null, 'C:/elsewhere', 10000)).toEqual({ scope: 'none', items: [] })
+  // 与快照口径同源：同一个会话里两处给出的名字/运行状态/收尾原因一致；秒数都用真实时钟（snapshot 不收 now），相差不超过 1 秒
+  const byName = (xs) => [...xs].sort((x, y) => String(x.name).localeCompare(String(y.name)))
+  const live = byName(teammatesFor(l, 's1', 'C:/w').items) // teammatesFor 把运行中排前；snapshot 保持入账顺序——按名字对齐后再比
+  const snapT = byName(snapshot(l, 's1').teammates)
+  expect(live.map(t => [t.name, t.running, t.stopReason])).toEqual(snapT.map(t => [t.name, t.running, t.stopReason]))
+  for (let i = 0; i < live.length; i++) expect(Math.abs(live[i].seconds - snapT[i].seconds)).toBeLessThanOrEqual(1)
 })

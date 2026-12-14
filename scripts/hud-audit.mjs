@@ -12,6 +12,7 @@
 // 用法：node scripts/hud-audit.mjs [--dir <预览目录>]... [--browser <chrome 路径>] [--min-contrast 4.5]
 //   ⑤ 同级重复卡（滚动容器直接子卡的卡头文本相同）
 //   ⑥ 意外折行（短标签/标题被折成多行）
+//   ⑦ 声明两列的 KPI 行（data-omd-cols="2"）在真实布局里是否真是两列
 // 缺省量 .omd/tmp/hud-preview、hud-preview-320、hud-preview-480（先用 scripts/hud-preview.mjs --out … --width 320/480 生成）。
 // 退出码：0 全部干净；1 有问题；2 环境/启动致命。
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
@@ -78,6 +79,12 @@ function auditPage(minContrast) {
         if (h) heads.set(h, (heads.get(h) || 0) + 1);
       }
       for (const [h, n] of heads) if (n > 1) problems.push('duplicate card head x' + n + ': ' + h);
+    }
+    // 声明两列的 KPI 行必须真是两列：子项的顶边去重后应为 ⌈n/2⌉ 行（flex 换行按内容盒算 basis 时曾排成四行一列，
+    // 溢出/截断类检查都量不出来——放大图评审 2026-12-14 才发现）
+    for (const row of hud.querySelectorAll('[data-omd-cols="2"]')) {
+      const tops = new Set([...row.children].map((c) => Math.round(c.getBoundingClientRect().top)));
+      if (tops.size !== Math.ceil(row.children.length / 2)) problems.push('two-column row rendered as ' + tops.size + ' rows: ' + (row.textContent || '').trim().slice(0, 24));
     }
     // 意外折行：短标签/标题（≤ 24 字、字重 ≥ 600、未禁止换行）被折成多行
     for (const el of hud.querySelectorAll('*')) {

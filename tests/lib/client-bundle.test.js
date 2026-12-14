@@ -139,8 +139,9 @@ const WORKERS_MULTI = {
 /** 种子注入渲染：snap 为第 1 个 useState、err 为第 2 个。
  *  HudPanel 闭包绑定 materialize 时的 react——故必须在此用种子 react 物化工厂。 */
 /** props：座注入的标准 props（sessionId + useSessions + useProjection）；缺省 undefined = 未绑定（原行为）。 */
-function seedPanel(loaderCalls, snap, err = null, props = undefined) {
-  const react = fakeReact([snap, err])
+/** extra.selectedTurn：活动时间线选中的轮次（第 4 个 useState 的种子；null = 最新一轮）。 */
+function seedPanel(loaderCalls, snap, err = null, props = undefined, extra = undefined) {
+  const react = fakeReact([snap, err, extra && extra.noCwd, extra && extra.selectedTurn].slice(0, extra ? 4 : 2))
   const exports = materialize(loaderCalls[0], react)
   const tree = exports.HudPanel(props)
   return { react, tree, flat: JSON.stringify(tree) }
@@ -762,14 +763,14 @@ const idlePayload = (over = {}) => snapPayload({
 })
 const bodyKeys = (tree) => kids(findNodes(tree, (n) => n.props?.key === 'body')[0]).map((c) => c && c.props?.key) // fake React 的 children 多包一层
 
-test('㉜ P1 hook 纪律：useProjection 调用序列固定（上下文 2 键 + 宿主投影面 7 键），不随数据增减；任一抛错 → 宿主面整面缺席而面板不炸', async () => {
+test('㉜ P1/P3 hook 纪律：useProjection 调用序列固定（上下文 2 键 + 宿主投影面 7 键 + omd 自有投影与轮次大纲 2 键），不随数据增减；任一抛错 → 宿主面整面缺席而面板不炸', async () => {
   const { loaderCalls } = await loadBundle()
   const h = hostProps({ goal: GOAL, todos: TODOS, tokenUsage: USAGE })
   const a = seedPanel(loaderCalls, idlePayload(), null, h.props)
   const hb = hostProps({})
   seedPanel(loaderCalls, snapPayload(), null, hb.props)
-  expect(h.calls).toEqual(['contextPressure', 'contextBreakdown', 'goal', 'todos', 'userQuestions', 'subagent', 'subagentTiming', 'tokenUsage', 'modelSelection'])
-  expect(hb.calls).toHaveLength(9) // 没有任何数据时调用数相同——hook 数量与数据无关
+  expect(h.calls).toEqual(['contextPressure', 'contextBreakdown', 'goal', 'todos', 'userQuestions', 'subagent', 'subagentTiming', 'tokenUsage', 'modelSelection', 'omdActivity', 'turnOutline'])
+  expect(hb.calls).toHaveLength(11) // 没有任何数据时调用数相同——hook 数量与数据无关
   const throwing = seedPanel(loaderCalls, idlePayload(), null, { sessionId: 's1', useProjection: (key) => { if (key === 'goal') throw new Error('projection gone'); return undefined } })
   expect(throwing.flat).toContain('在会话里说') // 面板照常渲染
   expect(byKey(throwing.tree, 'h-goal')).toHaveLength(0)
@@ -823,6 +824,18 @@ test('㉟ P1 「谁在干活」：子代理会话 → 身份 + 计时；非子�
   const parent = seedPanel(loaderCalls, snapPayload()) // 活跃 ralph，2 个代理
   expect(parent.flat).toContain('模式代理')
   expect(parent.flat).not.toContain('子代理 ·')
+  // P3.4 代理名单：full 逐个列出（运行中在前、名字等宽、右侧时长与收尾原因；工作区合计时卡头标注）；focused 只出一行计数
+  // （0.9.0 的 U8/AC11：队员明细区不在 focused 出场）；有名单时不再出「模式代理」行
+  const team = { scope: 'cwd', items: [{ name: 'smoke-1', id: 'c1', running: false, seconds: 75, stopReason: 'completed' }, { name: 'inventory', id: 'c2', running: true, seconds: 200 }] }
+  const fullTeam = seedPanel(loaderCalls, snapPayload({ preset: 'full', detail: { ...snapPayload().detail, teammates: team } }))
+  expect(nodeText(byKey(fullTeam.tree, 'h-crew')[0])).toBe('谁在干活|?|2 个代理（工作区合计）')
+  expect(nodeText(byKey(fullTeam.tree, 'tm0')[0])).toBe('●|inventory|运行中 · 3 分 20 秒')
+  expect(nodeText(byKey(fullTeam.tree, 'tm1')[0])).toBe('○|smoke-1|已结束 · 1 分 15 秒 · completed')
+  expect(byKey(fullTeam.tree, '模式代理')).toHaveLength(0) // 「模式代理」字段行不再出（口径气泡的文字里仍会提到它，故按字段键判）
+  const focTeam = seedPanel(loaderCalls, snapPayload({ detail: { ...snapPayload().detail, teammates: team } }))
+  expect(byKey(focTeam.tree, 'tm0')).toHaveLength(0)
+  expect(nodeText(byKey(focTeam.tree, 'h-crew')[0])).toBe('谁在干活|?')
+  expect(focTeam.flat).toContain('2 个（工作区合计）')
   // 每个预设在默认路径下都恰好一张「谁在干活」卡（focused 分支曾重复入列——独立评审 2026-12-12 HIGH）
   for (const preset of ['focused', 'full']) {
     const p = seedPanel(loaderCalls, snapPayload({ preset }))
@@ -846,10 +859,13 @@ test('㊱ P1 「代价」：token 四桶 KPI（缓存读/未缓存输入/缓存�
   expect((on.flat.match(/成本/g) || []).length).toBeGreaterThan(0)
   expect((on.flat.match(/成本/g) || []).length).toBe((on.flat.match(/不估算成本/g) || []).length)
   const usageOnly = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: USAGE }).props)
-  // 四桶两列换行：一行挤四个会把「未缓存输入」截成省略号（DOM 量测 2026-12-12）
+  // 四桶两列：一行挤四个会把「未缓存输入」截成省略号（DOM 量测 2026-12-12）；必须是网格——flex 换行按内容盒算 basis，
+  // 加上内边距后两块超出一行，曾实际排成四行一列（放大图评审 2026-12-14）
   const row = byKey(on.tree, 'tiles-cost')[0]
-  expect(row.props.style.flexWrap).toBe('wrap')
-  for (const tile of kids(row)) expect(tile.props.style.flex).toBe('1 1 calc(50% - 4px)')
+  expect(row.props['data-omd-cols']).toBe('2') // hud-audit 据此在真实浏览器里复核列数
+  expect(row.props.style.display).toBe('grid')
+  expect(row.props.style.gridTemplateColumns).toBe('minmax(0, 1fr) minmax(0, 1fr)')
+  for (const tile of kids(row)) expect(tile.props.style.flex).toBe('none')
   expect(byKey(usageOnly.tree, 'tiles-cost')).toHaveLength(1)
   expect(usageOnly.flat).not.toContain('glm-5.4')
   const off = seedPanel(loaderCalls, idlePayload())
@@ -865,4 +881,111 @@ test('㊱ P1 「代价」：token 四桶 KPI（缓存读/未缓存输入/缓存�
   const namedOnly = seedPanel(loaderCalls, idlePayload(), null, hostProps({ tokenUsage: { cacheReadTokens: 0 }, modelSelection: { lastUsed: { provider: 'sakura', model: 'glm-5.4' } } }).props)
   expect(nodeText(byKey(namedOnly.tree, 'c-cr')[0])).toBe('0|缓存读') // 0 是有限数值，照常显示
   expect(namedOnly.flat).toContain('glm-5.4')
+})
+
+// ---- P3.3（hud-cockpit）：活动时间线与已加载技能——数据来自 omd 自注册的 omdActivity 投影 ----
+const bucket = (turn, calls, over = {}) => ({ turn, start: turn * 1000, end: turn * 1000 + 42000, endKind: 'completed', steps: 2, calls: { files: 0, shell: 0, omd: 0, web: 0, other: 0, ...calls }, errors: 0, dispatches: 0, compactions: 0, approvals: 0, retries: 0, skills: 0, ...over })
+const ACTIVITY = {
+  turns: [
+    bucket(1, { files: 6, shell: 2 }, { end: 130000 }),
+    bucket(2, { files: 8, shell: 4, omd: 2, web: 1 }, { errors: 1, dispatches: 2, compactions: 1, approvals: 1, retries: 1, skills: 1 }),
+    bucket(3, { shell: 1, omd: 1 }, { errors: 0, endKind: 'max-tokens' }),
+  ],
+  recent: [
+    { t: 'error', at: 1, turn: 2, step: 1, name: 'pwsh', kind: null, tier: null, role: null, label: null, n: null },
+    { t: 'retry', at: 2, turn: 2, step: 1, name: null, kind: null, tier: null, role: null, label: null, n: 2 },
+    { t: 'skill', at: 3, turn: 2, step: 1, name: 'hud', kind: null, tier: null, role: null, label: null, n: null },
+    { t: 'approval', at: 4, turn: 2, step: 1, name: 'pwsh', kind: null, tier: null, role: null, label: null, n: null },
+    { t: 'dispatch', at: 5, turn: 2, step: 1, name: null, kind: null, tier: 'low', role: 'omd-agent-explore', label: 'smoke-1', n: null },
+    { t: 'compaction', at: 6, turn: 2, step: null, name: null, kind: null, tier: null, role: null, label: null, n: null },
+    { t: 'cmd', at: 7, turn: 3, step: null, name: 'omd-doctor', kind: null, tier: null, role: null, label: null, n: null },
+    { t: 'end', at: 8, turn: 3, step: null, name: null, kind: 'max-tokens', tier: null, role: null, label: null, n: null },
+  ],
+  skills: [{ name: 'hud', n: 2, lastAt: 3 }, { name: 'tdd', n: 1, lastAt: 9 }, { name: 'debug', n: 1, lastAt: 12 }],
+  totals: { calls: 25, errors: 1, dispatches: 2 },
+}
+const OUTLINE = [
+  { turn: 1, seq: 1, prompt: '第一轮的提问', response: '第一轮的回答' },
+  { turn: 2, seq: 5, prompt: '把评审发现修掉', response: '已修完并补了测试' },
+  { turn: 3, seq: 9, prompt: '继续', response: '' },
+]
+const colSegs = (col) => kids(byKey(col, 'bar')[0]).map((s) => s.props.style.height) // 自底向上的段高
+
+test('㊲ P3.3 活动时间线：逐轮一根柱（按种类堆叠，比例取最大轮）、旗标、默认摘要=最新一轮、点柱切换、种入选中轮显示该轮摘要', async () => {
+  const { loaderCalls } = await loadBundle()
+  const on = seedPanel(loaderCalls, snapPayload(), null, hostProps({ omdActivity: ACTIVITY, turnOutline: OUTLINE }).props)
+  const plot = byKey(on.tree, 'tl-plot')[0]
+  const cols = kids(plot)
+  expect(cols.map((c) => c.props.key)).toEqual(['t1', 't2', 't3'])
+  expect(nodeText(byKey(on.tree, 'h-act')[0])).toBe('活动|?|3 轮 · 调用 25| · 错 1') // 只有「· 错 1」单独成节点着危险色
+  expect(nodeText(byKey(on.tree, 'act-err')[0])).toBe(' · 错 1')
+  // 各段独立按比例取整（相对最大轮）：第 2 轮 15 次调用 → 8/4/2/1 次 → 30/15/7/4，整柱合计 56px
+  expect(colSegs(cols[1])).toEqual([30, 15, 7, 4])
+  expect(colSegs(cols[1]).reduce((a, b) => a + b, 0)).toBe(56)
+  expect(colSegs(cols[0])).toEqual([22, 7]) // 6/15×56≈22、2/15×56≈7
+  expect(cols[2].props.title).toContain('第 3 轮：调用 2（命令 1 · omd 1）')
+  expect(cols[2].props.title).toContain('收尾：触顶')
+  // 旗标：第 2 轮有 ✕（错误）与 ▸（委派）；第 3 轮有 ■（异常收尾）；第 1 轮没有旗标
+  expect(nodeText(byKey(cols[1], 'f')[0])).toBe('✕|▸|≡|+') // 至多 3 个旗标，其余折成 +（nodeText 以 | 连接）
+  expect(nodeText(byKey(cols[2], 'f')[0])).toContain('■')
+  expect(nodeText(byKey(cols[0], 'f')[0])).toBe('')
+  // 默认摘要 = 最新一轮（focused 也出）
+  expect(nodeText(byKey(on.tree, 'tb1')[0])).toBe('第 3 轮 · 调用 2 · 用时 42 秒 · 收尾：触顶') // 用时与异常收尾并列
+  expect(on.flat).not.toContain('第一轮的提问')
+  // 种入选中轮（第 4 个 hook 的种子）→ 该轮摘要 + 轮次大纲的问答
+  const sel = seedPanel(loaderCalls, snapPayload(), null, hostProps({ omdActivity: ACTIVITY, turnOutline: OUTLINE }).props, { selectedTurn: 2 })
+  expect(nodeText(byKey(sel.tree, 'tb1')[0])).toBe('第 2 轮 · 调用 15 · 错误 1 · 派发 2 · 压缩 1 · 用时 42 秒')
+  expect(nodeText(byKey(sel.tree, 'tb2')[0])).toBe('你：把评审发现修掉')
+  expect(nodeText(byKey(sel.tree, 'tb3')[0])).toBe('答：已修完并补了测试')
+  // 点柱 = 调用 setSelected(该轮)；选中的轮已不在数据里 → 回落最新一轮
+  expect(typeof cols[0].props.onClick).toBe('function')
+  expect(() => cols[0].props.onClick()).not.toThrow()
+  const gone = seedPanel(loaderCalls, snapPayload(), null, hostProps({ omdActivity: ACTIVITY, turnOutline: OUTLINE }).props, { selectedTurn: 99 })
+  expect(nodeText(byKey(gone.tree, 'tb1')[0])).toContain('第 3 轮')
+  // 轴标：首末轮
+  expect(nodeText(byKey(on.tree, 'ax0')[0])).toBe('第 1 轮')
+  expect(nodeText(byKey(on.tree, 'ax1')[0])).toBe('第 3 轮')
+})
+
+test('㊳ P3.3 full 预设的加料：种类图例 + 最近事件（派发带名字/角色/档位、错误带工具名、异常收尾带原因）；focused 不出', async () => {
+  const { loaderCalls } = await loadBundle()
+  const full = seedPanel(loaderCalls, snapPayload({ preset: 'full' }), null, hostProps({ omdActivity: ACTIVITY, turnOutline: OUTLINE }).props)
+  expect(byKey(full.tree, 'tl-legend')).toHaveLength(1)
+  expect(full.flat).toContain('文件')
+  expect(nodeText(byKey(full.tree, 'h-recent')[0])).toContain('最近的事件')
+  // 只列最新 6 条：最早的两条（错误 pwsh、重试）不在卡上
+  for (const s of ['派发 smoke-1 · explore · low', '技能 hud', '等待审批 pwsh', '上下文压缩', '命令 omd-doctor', '第 3 轮触顶']) expect(full.flat, s).toContain(s)
+  expect(full.flat).not.toContain('错误 pwsh')
+  expect(full.flat).not.toContain('模型重试')
+  const order = ['派发 smoke-1 · explore · low', '命令 omd-doctor', '第 3 轮触顶'].map((s) => full.flat.indexOf(s))
+  expect(order[2]).toBeLessThan(order[0]) // 最新的排在最前
+  const foc = seedPanel(loaderCalls, snapPayload(), null, hostProps({ omdActivity: ACTIVITY }).props)
+  expect(byKey(foc.tree, 'tl-legend')).toHaveLength(0)
+  expect(byKey(foc.tree, 'h-recent')).toHaveLength(0)
+})
+
+test('㊴ P3.3 已加载技能卡：按最近使用倒序列出、右侧次数、卡头右侧总次数；空 → 不出', async () => {
+  const { loaderCalls } = await loadBundle()
+  const on = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: ACTIVITY }).props)
+  expect(nodeText(byKey(on.tree, 'h-skills')[0])).toBe('已加载技能|?|4 次')
+  const names = kids(byKey(on.tree, 'skills')[0]).filter((c) => c && c.props && /^sk\d+$/.test(c.props.key || '')).map((c) => nodeText(c))
+  expect(names).toEqual(['debug|1 次', 'tdd|1 次', 'hud|2 次'])
+  const off = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: { turns: [], recent: [], skills: [], totals: { calls: 0, errors: 0, dispatches: 0 } } }).props)
+  expect(byKey(off.tree, 'activity')).toHaveLength(0)
+  expect(byKey(off.tree, 'skills')).toHaveLength(0)
+  // 只有事件没有轮次（理论上不该出现）→ 仍出活动卡，不出柱状图
+  const onlyRecent = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: { ...ACTIVITY, turns: [] } }).props)
+  expect(byKey(onlyRecent.tree, 'activity')).toHaveLength(1)
+  expect(byKey(onlyRecent.tree, 'tl-plot')).toHaveLength(0)
+})
+
+test('㊵ P3.3 空轮画 2px 基线而不是消失；无轮次大纲时摘要只有统计行', async () => {
+  const { loaderCalls } = await loadBundle()
+  const sparse = { turns: [bucket(7, {}), bucket(8, { files: 3 })], recent: [], skills: [], totals: { calls: 3, errors: 0, dispatches: 0 } }
+  const on = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: sparse }).props)
+  const cols = kids(byKey(on.tree, 'tl-plot')[0])
+  expect(colSegs(cols[0])).toEqual([2])
+  expect(colSegs(cols[1])).toEqual([56]) // 唯一有调用的轮占满
+  expect(nodeText(byKey(on.tree, 'tb1')[0])).toBe('第 8 轮 · 调用 3 · 用时 42 秒')
+  expect(byKey(on.tree, 'tb2')).toHaveLength(0)
 })

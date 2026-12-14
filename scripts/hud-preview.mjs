@@ -103,7 +103,31 @@ const propsWith = (live, faces = {}) => ({
 })
 const liveProps = () => propsWith(true)
 const noLiveProps = () => propsWith(false)
-const ALL_FACES = { goal: GOAL, todos: TODOS, userQuestions: QUESTIONS, subagent: null, subagentTiming: null, tokenUsage: USAGE, modelSelection: MODEL }
+// omd 自有投影 omdActivity（P3.3 活动时间线的原料）：14 轮，调用数有起伏，带错误/派发/压缩旗标
+const T0 = Date.parse('2026-12-14T03:50:00.000Z')
+const ACTIVITY_TURNS = [
+  [2, 0, 0, 0, 0], [5, 1, 0, 0, 0], [9, 2, 1, 0, 0], [4, 0, 0, 1, 0], [12, 3, 2, 1, 0], [7, 1, 0, 0, 1], [15, 5, 3, 1, 0], [3, 0, 0, 0, 0],
+  [10, 4, 1, 2, 0], [6, 2, 0, 0, 0], [11, 3, 2, 0, 1], [8, 1, 0, 1, 0], [13, 6, 4, 2, 0], [5, 2, 1, 0, 0],
+].map((c, i) => ({ turn: i + 1, start: T0 + i * 90000, end: T0 + i * 90000 + 40000 + i * 1500, endKind: i === 4 ? 'blocked' : (i === 10 ? 'max-tokens' : 'completed'), steps: 1 + (i % 4), calls: { files: c[0], shell: c[1], omd: c[2], web: c[3], other: c[4] }, errors: i === 3 || i === 9 ? 1 : 0, dispatches: i === 2 || i === 6 || i === 12 ? (i === 12 ? 2 : 1) : 0, compactions: i === 7 ? 1 : 0, approvals: i === 9 ? 1 : 0, retries: i === 5 ? 1 : 0, skills: i === 1 || i === 12 ? 1 : 0 }))
+const nulls = { step: null, name: null, kind: null, tier: null, role: null, label: null, n: null }
+const ACTIVITY = {
+  turns: ACTIVITY_TURNS,
+  recent: [
+    { t: 'error', at: T0, turn: 9, ...nulls, step: 2, name: 'pwsh' },
+    { t: 'skill', at: T0, turn: 12, ...nulls, step: 1, name: 'tdd' },
+    { t: 'dispatch', at: T0, turn: 12, ...nulls, step: 3, tier: 'low', role: 'omd-agent-explore', label: 'inventory' },
+    { t: 'dispatch', at: T0, turn: 12, ...nulls, step: 3, tier: 'high', role: 'omd-agent-code-reviewer', label: 'batch-reviewer' },
+    { t: 'cmd', at: T0, turn: 13, ...nulls, name: 'omd-doctor' },
+    { t: 'end', at: T0, turn: 10, ...nulls, kind: 'max-tokens' },
+  ],
+  skills: [{ name: 'hud', n: 3, lastAt: T0 }, { name: 'tdd', n: 2, lastAt: T0 }, { name: 'debug', n: 1, lastAt: T0 }, { name: 'plan', n: 1, lastAt: T0 }],
+  totals: { calls: 110, errors: 2, dispatches: 4 },
+}
+const OUTLINE = [
+  { turn: 13, seq: 90, prompt: '继续做 P3：先写折叠的性质测试，再接时间线卡', response: '折叠 13 条测试全绿，八处变异各自变红；接下来把卡接上。' },
+  { turn: 14, seq: 99, prompt: '更新镜子，加带时间线的场景，过一遍尺子', response: '' },
+]
+const ALL_FACES = { goal: GOAL, todos: TODOS, userQuestions: QUESTIONS, subagent: null, subagentTiming: null, tokenUsage: USAGE, modelSelection: MODEL, omdActivity: ACTIVITY, turnOutline: OUTLINE }
 const snap = (over) => ({ ok: true, cwd: 'D:/omd', at: NOW, summary: idleSummary, card: '[omd] 编排状态', preset: 'focused', detail: { primary: null, modes: [], tier: 'ok' }, modeCatalog: [{ mode: 'autopilot', label: '自动驾驶', hint: 'autopilot <你的任务>' }, { mode: 'ralph', label: 'Ralph 循环', hint: 'ralph: <任务>' }, { mode: 'team', label: '团队', hint: '用 team 做 <任务>' }, { mode: 'ralplan', label: '共识规划', hint: '用 ralplan 规划 <主题>' }, { mode: 'deep-interview', label: '深度访谈', hint: '用 deep-interview 访谈 <主题>' }], ...over })
 const idleDetail = (over) => ({ primary: null, modes: [], tier: 'ok', lastActivity: { mode: 'ralph', updatedAt: '2026-12-11T08:10:00.000Z' }, ...over })
 const activeDetail = (over) => ({ primary: 'ralph', modes: [ralph, minor], tier: 'ok', prd: { total: 6, done: 3, current: 'S2 评审修复' }, ...over })
@@ -116,9 +140,10 @@ const SCENES = [
   { id: 'active-full', title: '活跃 · full', snap: snap({ preset: 'full', summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 2, priority: 4, manual: 1 } }, detail: fullDetail(activeDetail), toolCalls: { total: 12, byTier: { low: 6, medium: 4, high: 2, explicit: 0 }, fallbackCount: 1 } }), props: liveProps },
   { id: 'active-full-stale', title: '活跃 · full · stale + 干预信号', snap: snap({ preset: 'full', summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 1, priority: 2, manual: 0 } }, detail: fullDetail(activeDetail).modes ? { ...fullDetail(activeDetail), modes: [{ ...ralph, stale: true, staleAfterMs: 7200000, state: 'failed' }, minor], tier: 'danger', interventions: [{ code: 'repeated-error', message: '同错误 3 次：vitest 解析失败' }] } : {} }), props: liveProps },
   { id: 'cockpit-idle', title: '驾驶舱 · 空闲 · focused · 有目标/任务/用量/模型（P1）', snap: snap({ detail: idleDetail({ counts: COUNTS, context: CX }) }), props: () => propsWith(true, { goal: GOAL, todos: TODOS, tokenUsage: USAGE, modelSelection: MODEL }) },
-  { id: 'cockpit-active', title: '驾驶舱 · 活跃 · full · 全部宿主投影 + 干预信号（P1）', snap: snap({ preset: 'full', summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 2, priority: 4, manual: 1 } }, detail: { ...fullDetail(activeDetail), interventions: [{ code: 'repeated-error', severity: 'high', message: '同错误 3 次：vitest 解析失败' }] }, toolCalls: { total: 12, byTier: { low: 6, medium: 4, high: 2, explicit: 0 }, fallbackCount: 1 } }), props: () => propsWith(true, ALL_FACES) },
+  { id: 'cockpit-active', title: '驾驶舱 · 活跃 · full · 全部宿主投影 + 干预信号（P1）', snap: snap({ preset: 'full', summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 2, priority: 4, manual: 1 } }, detail: { ...fullDetail(activeDetail), interventions: [{ code: 'repeated-error', severity: 'high', message: '同错误 3 次：vitest 解析失败' }], teammates: { scope: 'session', items: [{ name: 'batch-reviewer', id: 'c-1', running: true, seconds: 1240 }, { name: 'inventory', id: 'c-2', running: false, seconds: 312, stopReason: 'completed' }, { name: 'smoke-1', id: 'c-3', running: false, seconds: 75, stopReason: 'completed' }] } }, toolCalls: { total: 12, byTier: { low: 6, medium: 4, high: 2, explicit: 0 }, fallbackCount: 1 } }), props: () => propsWith(true, ALL_FACES) },
   { id: 'cockpit-needs', title: '驾驶舱 · 活跃 · focused · 待回答的提问 + 干预信号（P1）', snap: snap({ summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 1, priority: 2, manual: 0 } }, detail: { ...activeDetail({ counts: COUNTS, context: CX }), interventions: [{ code: 'repeated-error', severity: 'high', message: '同错误 3 次：vitest 解析失败' }] } }), props: () => propsWith(true, { goal: GOAL, todos: TODOS, userQuestions: QUESTIONS }) },
   { id: 'subagent-session', title: '驾驶舱 · 子代理会话 · focused · 身份与计时（P1）', snap: snap({ summary: { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 0, manual: 0 } }, detail: { primary: null, modes: [], tier: 'ok', counts: COUNTS, context: CX } }), props: () => propsWith(true, { subagent: SUBAGENT, subagentTiming: SUBAGENT_TIMING, tokenUsage: USAGE }) },
+  { id: 'timeline-idle', title: '驾驶舱 · 空闲 · focused · 活动时间线 + 已加载技能（P3）', snap: snap({ detail: idleDetail({ counts: COUNTS, context: CX }) }), props: () => propsWith(true, { goal: GOAL, todos: TODOS, tokenUsage: USAGE, omdActivity: ACTIVITY, turnOutline: OUTLINE }) },
   { id: 'loading', title: '加载中', snap: null, props: liveProps },
   { id: 'error', title: '数据面不可用', snap: null, err: 'HTTP 404', props: liveProps },
 ]

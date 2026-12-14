@@ -1,5 +1,6 @@
 // tests/lib/syntax-gate.test.js
-// 全量语法门：对 lib/、bin/、scripts/ 下每个源文件跑 `node --check`，另给手写客户端包钉尾部哨兵。
+// 全量语法门：对 lib/、bin/、scripts/、tests/ 下每个源文件跑 `node --check`，另给手写客户端包钉尾部哨兵。
+// tests/ 也在内（2026-12-14）：测试文件解析失败时 vitest 只会静默少跑——当天一个多敲的右括号让 hud-route 的 10 条测试整文件消失。
 // 起因（2026-12-12）：用读工具整读 900 行的 lib/client.js 再整写，读结果被静默截断，写出的包缺尾（语法错），
 // 且被宿主热推到了在线 GUI。client.js 有 vm 加载测试能抓到这类截断，但 lib/ 与 scripts/ 里没有加载测试的文件
 // 此前无人把关（独立评审建议：先补这道便宜的全量门）。
@@ -22,8 +23,8 @@ function walk(dir, out = []) {
   return out
 }
 
-test('语法门：lib/、bin/、scripts/ 下每个源文件都能通过 node --check', () => {
-  const files = ['lib', 'bin', 'scripts'].flatMap((d) => (existsSync(join(ROOT, d)) ? walk(join(ROOT, d)) : [])) // 目录缺席不算错
+test('语法门：lib/、bin/、scripts/、tests/ 下每个源文件都能通过 node --check', () => {
+  const files = ['lib', 'bin', 'scripts', 'tests'].flatMap((d) => (existsSync(join(ROOT, d)) ? walk(join(ROOT, d)) : [])) // 目录缺席不算错
   expect(files.length).toBeGreaterThan(10)
   const broken = []
   for (const f of files) {
