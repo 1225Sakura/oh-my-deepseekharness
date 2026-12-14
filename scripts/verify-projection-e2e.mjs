@@ -173,6 +173,10 @@ check('官方读面 session/projections 里能读到 ' + PROBE_KEY + '（带 wir
 check('折叠真的跑过会话事件（count ≥ 1）', typeof mine?.count === 'number' && mine.count >= 1, 'count=' + mine?.count + ' types=' + JSON.stringify(mine?.types ?? {}).slice(0, 200));
 const ev2 = await readEvidence('会话创建后');
 check('投影注册在会话创建后仍存活（未被框架移除）', ev2.registered === true && !ev2.disposed, JSON.stringify(ev2));
+// hud-cockpit P3：一次性 profile 里装着 omd（link: 工作树代码）——omd 自己注册的 omdActivity 也必须对客户端可见
+const snapAll = await must('session/projections', { request: { sessionId } });
+const activity = snapAll?.values?.omdActivity;
+check('omd 自身注册的 omdActivity 投影在官方读面可见（HUD 活动时间线的数据源）', activity != null && typeof activity === 'object' && Array.isArray(activity.turns) && Array.isArray(activity.recent), JSON.stringify(activity).slice(0, 200));
 
 // ---- 4. 收尾：杀指定 PID 树 → 先删自己建的 junction → 确认无重解析点 → 删目录 ----
 killTree(child.pid);

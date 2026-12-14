@@ -240,7 +240,7 @@
 | D4 | upstream-gap | `## 45 点逐行重评 › ### D. 状态 / 记忆 / 数据面（9）` | D #18-26 | mcp-server/tools 数据面 5 文件 + lib/memory.js + assets/templates/ |
 | D5 | upstream-gap | `## 45 点逐行重评 › ### E. Hook 矩阵（3）` | E #27-29 | lib/hook.js + lib/keywords.js |
 | D6 | upstream-gap | `## 45 点逐行重评 › ### F. Team 运行时（6）` | F #30-35 | lib/team.js + lib/heartbeat.js + mcp-server/tools/team.mjs |
-| D7 | upstream-gap | `## 45 点逐行重评 › ### G. HUD 与通知（3）` | G #36-38 | mcp-server/tools/hud.mjs + lib/hud.js + lib/hud-route.js + lib/client.js |
+| D7 | upstream-gap | `## 45 点逐行重评 › ### G. HUD 与通知（3）` | G #36-38 | mcp-server/tools/hud.mjs + lib/hud.js + lib/hud-route.js + lib/client.js + lib/projection/ |
 | D8 | upstream-gap | `## 45 点逐行重评 › ### H. CLI 与分发（4）` | H #39-42 | package.json + lib/commands.js + 分发三件套 |
 | D9 | upstream-gap | `## 45 点逐行重评 › ### I. 跨进程 / Rust / 运行时核（3）` | I #43-45 | lib/runstate.js + lib/graph/fence.js |
 | D10 | omd-quality | —（omd 自有质量维，无 45 点对照） | — | lib/index.js + cordis.patch.yml + lib/{runtime,config,probe,protocol}.js |
@@ -311,6 +311,7 @@
 | `omd:lib/graph/` | D14 |
 | `omd:lib/hook.js` | D5 |
 | `omd:lib/hud-route.js` | D7 |
+| `omd:lib/projection/` | D7 |
 | `omd:lib/hud.js` | D7 |
 | `omd:lib/index.js` | D10 |
 | `omd:lib/intervene.js` | D7 |

@@ -55,7 +55,7 @@ const MAP = {
   'omd:assets/overlays/': ['D3'],
   'omd:assets/skills/': ['D2'],
   'omd:assets/templates/': ['D4'],
-  // lib/ 顶层（逐文件规则）+ lib/graph/ 目录级前缀
+  // lib/ 顶层（逐文件规则）+ lib/graph/、lib/projection/ 目录级前缀
   'omd:lib/client.js': ['D7'],
   'omd:lib/cwd-guard.js': ['D11'],
   'omd:lib/commands.js': ['D8'],
@@ -66,6 +66,7 @@ const MAP = {
   'omd:lib/events.js': ['D12'],
   'omd:lib/graph/': ['D14'],
   'omd:lib/hook.js': ['D5'],
+  'omd:lib/projection/': ['D7'], // omdActivity 会话投影（HUD 活动时间线的数据源）
   'omd:lib/hud-route.js': ['D7'],
   'omd:lib/hud.js': ['D7'],
   'omd:lib/index.js': ['D10'],
