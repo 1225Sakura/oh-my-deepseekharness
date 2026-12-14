@@ -964,12 +964,20 @@ test('㊳ P3.3 full 预设的加料：种类图例 + 最近事件（派发带名
   expect(byKey(foc.tree, 'h-recent')).toHaveLength(0)
 })
 
-test('㊴ P3.3 已加载技能卡：按最近使用倒序列出、右侧次数、卡头右侧总次数；空 → 不出', async () => {
+test('㊴ P3.3 已加载技能卡：按最近使用（lastAt）倒序列出、右侧次数、卡头右侧总次数；超过 8 个折成「另有 N 个」；空 → 不出', async () => {
   const { loaderCalls } = await loadBundle()
   const on = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: ACTIVITY }).props)
   expect(nodeText(byKey(on.tree, 'h-skills')[0])).toBe('已加载技能|?|4 次')
   const names = kids(byKey(on.tree, 'skills')[0]).filter((c) => c && c.props && /^sk\d+$/.test(c.props.key || '')).map((c) => nodeText(c))
-  expect(names).toEqual(['debug|1 次', 'tdd|1 次', 'hud|2 次'])
+  expect(names).toEqual(['debug|1 次', 'tdd|1 次', 'hud|2 次']) // lastAt 12 / 9 / 3
+  // 早加载但最近又用 → 排最前（按数组倒序会把它排在后面——独立评审 2026-12-14 LOW）
+  const reused = { ...ACTIVITY, skills: [{ name: 'hud', n: 5, lastAt: 99 }, { name: 'debug', n: 1, lastAt: 12 }, { name: 'tdd', n: 1, lastAt: 9 }] }
+  const on2 = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: reused }).props)
+  expect(kids(byKey(on2.tree, 'skills')[0]).filter((c) => c && c.props && /^sk\d+$/.test(c.props.key || '')).map((c) => nodeText(c))).toEqual(['hud|5 次', 'debug|1 次', 'tdd|1 次'])
+  const many = { ...ACTIVITY, skills: Array.from({ length: 11 }, (_, i) => ({ name: 's' + i, n: 1, lastAt: i })) }
+  const on3 = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: many }).props)
+  expect(nodeText(byKey(on3.tree, 'sk0')[0])).toBe('s10|1 次')
+  expect(nodeText(byKey(on3.tree, 'sk-more')[0])).toBe('另有 3 个')
   const off = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: { turns: [], recent: [], skills: [], totals: { calls: 0, errors: 0, dispatches: 0 } } }).props)
   expect(byKey(off.tree, 'activity')).toHaveLength(0)
   expect(byKey(off.tree, 'skills')).toHaveLength(0)

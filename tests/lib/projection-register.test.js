@@ -70,6 +70,19 @@ test('注册：有注册表 → register 恰好一次；定义的键 / 版本 / 
   expect(registry.disposals).toEqual(['omdActivity'])
 })
 
+test('调用方不等 settle() 也不留下未处理拒绝（拒绝处理器在建 promise 时就挂上——宿主 fail-loud 对未处理拒绝是退出进程）', async () => {
+  const registry = fakeRegistry({ reject: true })
+  const { ctx } = mockCtx({ sessionProjections: registry })
+  const seen = []
+  const onUnhandled = (e) => seen.push(e)
+  process.on('unhandledRejection', onUnhandled)
+  try {
+    registerActivityProjection(ctx) // 故意不 await settle()
+    await new Promise((r) => setTimeout(r, 30)) // 给迟到的拒绝留出窗口
+  } finally { process.off('unhandledRejection', onUnhandled) }
+  expect(seen).toEqual([])
+})
+
 test('注册表缺席 → unavailable，不抛、不注册任何 effect（非会话宿主里 omd 照常加载）', () => {
   const { ctx, reg } = mockCtx()
   const r = registerActivityProjection(ctx)
@@ -92,6 +105,22 @@ test('setup 接线：宿主有注册表 → probeReport.activityProjection=ok，
   const { probeReport } = await setup(ctx, Config.parse({}), { assetsRoot: await assetsRoot(), defineTool: (x) => x })
   expect(probeReport.activityProjection).toEqual({ status: 'ok' })
   expect(registry.calls.map((d) => d.key)).toEqual(['omdActivity'])
+})
+
+test('setup 接线：注册表异步拒绝 → probe 记 failure（不是 ok）并告警，不产生未处理拒绝（宿主 fail-loud 对未处理拒绝是退出进程）', async () => {
+  const registry = fakeRegistry({ reject: true })
+  const warns = []
+  const { ctx } = mockCtx({ sessionProjections: registry, logger: { warn: (m) => warns.push(m) } })
+  const unhandled = []
+  const onUnhandled = (e) => unhandled.push(e)
+  process.on('unhandledRejection', onUnhandled)
+  try {
+    const { probeReport } = await setup(ctx, Config.parse({}), { assetsRoot: await assetsRoot(), defineTool: (x) => x })
+    await new Promise((r) => setTimeout(r, 20)) // 给迟到的拒绝留出窗口
+    expect(probeReport.activityProjection).toEqual({ status: 'failure', detail: 'registry said no' })
+    expect(warns.some((w) => w.includes('omdActivity'))).toBe(true)
+    expect(unhandled).toEqual([])
+  } finally { process.off('unhandledRejection', onUnhandled) }
 })
 
 test('setup 接线：宿主无注册表 → skipped，且运行期协议上下文不把它当降级公告（纯界面能力，模型用不上）', async () => {

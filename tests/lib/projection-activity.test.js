@@ -15,7 +15,7 @@ function rng(seed) {
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 }
 
-const NAMES = ['read', 'write', 'grep', 'pwsh', 'run_code', 'ssh_exec', 'web_search', 'read_page', 'omd_hud_render', 'omd_state_write', 'todo_write', 'vision_describe', 'mcp__playwright__browser_click']
+const NAMES = ['read', 'write', 'grep', 'pwsh', 'run_code', 'ssh_exec', 'web_search', 'read_page', 'omd_hud_render', 'omd_state_write', 'todo_write', 'vision_describe', 'mcp__playwright__browser_click', 'omd_delegate'] // 含委派：守恒里的 dispatches 项要有随机覆盖（独立评审 2026-12-14 LOW）
 const ROLES = ['omd-agent-explore', 'omd-agent-executor', 'omd-agent-code-reviewer']
 const END_KINDS = ['completed', 'completed', 'completed', 'aborted', 'blocked', 'error', 'max-tokens', 'interrupted']
 
@@ -32,7 +32,8 @@ function randomSequence(rand, n) {
     else if (r < 0.5) {
       const name = NAMES[Math.floor(rand() * NAMES.length)]
       const callId = 'c' + (++callSeq)
-      out.push(ev('tool/call', { turn, step: 1, callId, name, arguments: rand() < 0.3 ? JSON.stringify({ role: ROLES[Math.floor(rand() * 3)], tier: ['low', 'medium', 'high'][Math.floor(rand() * 3)], name: 'job-' + callSeq }) : '{}' }, time))
+      const dispatchArgs = JSON.stringify({ role: ROLES[Math.floor(rand() * 3)], tier: ['low', 'medium', 'high'][Math.floor(rand() * 3)], name: 'job-' + callSeq })
+      out.push(ev('tool/call', { turn, step: 1, callId, name, arguments: name === 'omd_delegate' ? dispatchArgs : (rand() < 0.3 ? dispatchArgs : '{}') }, time)) // 委派必带派发参数；其他工具偶尔带（不得被误认成委派）
       if (name !== 'omd_delegate' && name !== 'skill') open.push(callId)
     }
     else if (r < 0.5) out.push(ev('never', {})) // 不会被选中的死分支（保持阈值与下方对齐）
@@ -87,7 +88,36 @@ describe('注册表契约', () => {
     }
   })
 
-  test('view 对同一状态返回同一对象（否则每个事件都会向客户端重发），且不带内部账本 pending', () => {
+  test('view 对同一状态返回同一对象；只动 pending 的事件（成功的 tool/result）不换视图对象；不带内部账本 pending', () => {
+    // 注册表按 Object.is 比较本单元相邻两次发布的视图：四个数组引用都没变就必须复用上一个视图对象（独立评审 2026-12-14 LOW）
+    const a = fold([ev('turn/start', { turn: 1 }), ev('tool/call', { turn: 1, step: 1, callId: 'c1', name: 'read', arguments: '{}' })])
+    const va = view(a)
+    const b = apply(a, ev('tool/result', { turn: 1, step: 1, message: { toolCallId: 'c1' } }))
+    expect(b).not.toBe(a) // 状态变了（pending 销账）
+    expect(view(b)).toBe(va) // 视图对象不变 → 不重发
+    const c = apply(b, ev('step/start', { turn: 1, step: 2 }))
+    expect(view(c)).not.toBe(va) // turns 数组换了 → 新视图
+  })
+
+  test('字符串字段截到 120 字：事件落在模型校验之前，超长载荷不能原样进要落盘、要下发的状态', () => {
+    const long = 'x'.repeat(60_000)
+    const s = fold([
+      ev('tool/call', { turn: 1, step: 1, callId: 'c1', name: 'omd_delegate', arguments: JSON.stringify({ role: long, tier: 'high', name: long }) }),
+      ev('tool/call', { turn: 1, step: 1, callId: 'c2', name: long, arguments: '{}' }),
+      ev('tool/call', { turn: 1, step: 1, callId: 'c3', name: 'skill', arguments: JSON.stringify({ name: long }) }),
+      ev('tool/result', { turn: 1, step: 1, message: { toolCallId: 'c2', isError: true } }),
+    ])
+    const v = view(s)
+    const d = v.recent.find((r) => r.t === 'dispatch')
+    expect(d.role).toHaveLength(120)
+    expect(d.label).toHaveLength(120)
+    expect(v.recent.find((r) => r.t === 'error').name).toHaveLength(120)
+    expect(v.skills[0].name).toHaveLength(120)
+    expect(JSON.stringify(s).length).toBeLessThan(5000) // 4 个事件的状态远小于 60KB×3 的载荷
+    expect(() => activityStateSchema.parse(s)).not.toThrow()
+  })
+
+  test('view（旧）：同一状态同一对象', () => {
     const s = fold([ev('turn/start', { turn: 1 }), ev('tool/call', { turn: 1, step: 1, callId: 'c1', name: 'read', arguments: '{}' })])
     const v1 = view(s)
     expect(view(s)).toBe(v1)
@@ -206,7 +236,7 @@ describe('性质：随机事件序列', () => {
   test('守恒：桶内调用 + 委派 + 技能之和 = tool/call 事件数；总账的调用数不含委派；错误数 = 失败结果数', () => {
     const rand = rng(4242)
     for (let k = 0; k < 1000; k++) {
-      const seq = randomSequence(rand, 150).filter((e) => e.type !== 'turn/start' || true)
+      const seq = randomSequence(rand, 150)
       // 轮次不超过 24（否则最老的桶被裁掉，守恒只在不裁剪时成立）
       const turns = seq.filter((e) => e.type === 'turn/start').length
       if (turns > LIMITS.turns - 2) continue
