@@ -165,6 +165,24 @@ test('hud-cockpit P3.4 队员名单：hudSnapshot 携 teammates → detail.teamm
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
 
+test('hud-cockpit P2.5：Config.language=en → hud.json 的 modeCatalog 与 detail.modes[].label 为英文；zh / both 保持中文；顶层键集不变（目录单源自服务端，客户端只渲染）', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
+  try {
+    const env = { stateDir: '.omd', table: MOCK_TABLE }
+    await makeStateTools(env).write({ cwd, sessionId: 's1', mode: 'ralph', state: { active: true, current_phase: 'execution', iteration: 2, active_agents: [] } })
+    const en = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, config: { language: 'en', hudPreset: 'full' } })
+    expect(en.modeCatalog.map((m) => m.label)).toEqual(['Autopilot', 'Ralph loop', 'Team', 'Ralplan', 'Deep interview'])
+    expect(en.modeCatalog.every((m) => /^[\x20-\x7e<>]+$/.test(m.hint))).toBe(true) // 触发提示也是纯 ASCII 英文
+    expect(en.detail.modes[0].label).toBe('Ralph loop')
+    for (const language of ['zh', 'both', undefined]) {
+      const s = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, config: { language, hudPreset: 'full' } })
+      expect(s.modeCatalog[0].label).toBe('自动驾驶')
+      expect(s.detail.modes[0].label).toBe('Ralph 循环')
+    }
+    expect(Object.keys(en).sort()).toEqual(['at', 'card', 'cwd', 'detail', 'lastActivity', 'modeCatalog', 'ok', 'preset', 'summary', 'toolCalls'])
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
 test('tierEffort：hudSnapshot 携 Config.tierEffort → detail.effort.map；events 尾部带 effort 的最近一条 → detail.effort.last；两者皆无 → 不注入；顶层键集不变', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
   try {

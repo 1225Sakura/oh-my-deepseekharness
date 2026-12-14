@@ -13,7 +13,8 @@
 //   ⑤ 同级重复卡（滚动容器直接子卡的卡头文本相同）
 //   ⑥ 意外折行（短标签/标题被折成多行）
 //   ⑦ 声明两列的 KPI 行（data-omd-cols="2"）在真实布局里是否真是两列
-// 缺省量 .omd/tmp/hud-preview、hud-preview-320、hud-preview-480（先用 scripts/hud-preview.mjs --out … --width 320/480 生成）。
+// 缺省量六个目录：.omd/tmp/hud-preview{,-320,-480}（中文）与 hud-preview-en{,-320,-480}（英文，hud-cockpit P2.5 起——
+// 英文更长，溢出/省略号是真实风险）。先用 scripts/hud-preview.mjs --out … --width 320/480 [--lang en] 生成。
 // 退出码：0 全部干净；1 有问题；2 环境/启动致命。
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, basename } from 'node:path';
@@ -26,7 +27,7 @@ const flag = (name, dflt) => { const i = argv.indexOf('--' + name); return i >= 
 const flags = (name) => argv.flatMap((a, i) => (a === '--' + name && argv[i + 1] && !argv[i + 1].startsWith('--') ? [argv[i + 1]] : []));
 const HOME = process.env.USERPROFILE || process.env.HOME;
 const ROOT = join(import.meta.dirname, '..');
-const DIRS = flags('dir').length ? flags('dir') : [join(ROOT, '.omd', 'tmp', 'hud-preview'), join(ROOT, '.omd', 'tmp', 'hud-preview-320'), join(ROOT, '.omd', 'tmp', 'hud-preview-480')]; // 380 / 320 / 480（计划 AC-4）
+const DIRS = flags('dir').length ? flags('dir') : ['hud-preview', 'hud-preview-320', 'hud-preview-480', 'hud-preview-en', 'hud-preview-en-320', 'hud-preview-en-480'].map((d) => join(ROOT, '.omd', 'tmp', d)); // 380 / 320 / 480（计划 AC-4）
 const MIN = Number(flag('min-contrast', '4.5'));
 
 /** 在页面里执行的量测函数（序列化后经 page.evaluate 注入）。 */

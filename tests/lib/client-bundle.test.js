@@ -142,8 +142,8 @@ const WORKERS_MULTI = {
 /** props：座注入的标准 props（sessionId + useSessions + useProjection）；缺省 undefined = 未绑定（原行为）。 */
 /** extra.selectedTurn：活动时间线选中的轮次（第 4 个 useState 的种子；null = 最新一轮）。 */
 function seedPanel(loaderCalls, snap, err = null, props = undefined, extra = undefined) {
-  // 种子顺序 = hook 调用顺序：snap, err, noCwd, 活动时间线选中轮, 口径气泡
-  const react = fakeReact([snap, err, extra && extra.noCwd, extra === undefined ? undefined : extra.selectedTurn, extra && extra.tip].slice(0, extra ? 5 : 2))
+  // 种子顺序 = hook 调用顺序：snap, err, noCwd, 活动时间线选中轮, 口径气泡, 展开状态
+  const react = fakeReact([snap, err, extra && extra.noCwd, extra === undefined ? undefined : extra.selectedTurn, extra && extra.tip, extra && extra.expanded].slice(0, extra ? 6 : 2))
   const exports = materialize(loaderCalls[0], react)
   const tree = exports.HudPanel(props)
   return { react, tree, flat: JSON.stringify(tree) }
@@ -181,7 +181,7 @@ test('② 物化导出契约：apply/inject/HudPanel/HUD_ROUTE', async () => {
   expect(exports.inject).toEqual(['slots', 'sidebarRightTabs'])
   expect(typeof exports.HudPanel).toBe('function')
   expect(exports.HUD_ROUTE).toBe('/oh-my-dsh/hud.json')
-  expect(Object.keys(exports).sort()).toEqual(['HUD_CSS', 'HUD_ROUTE', 'HudPanel', 'apply', 'inject']) // HUD_CSS：P2 交互层样式（镜子内联用）
+  expect(Object.keys(exports).sort()).toEqual(['HUD_CSS', 'HUD_ROUTE', 'HudPanel', '__i18n', 'apply', 'bindLocale', 'inject']) // HUD_CSS：P2 交互层样式；bindLocale/__i18n：P2.5 双语接线面
 })
 
 test('③ apply：tab 类型 + tab 体注册（seat/key 对齐，guide 胶囊齐全）', async () => {
@@ -236,7 +236,7 @@ test('⑤ HudPanel 初始渲染：加载中分支（effect 注册轮询）', asy
   const flat = JSON.stringify(tree)
   expect(flat).toContain('omd 编排状态') // B3′：面板标题随 HudPanel 重写同步
   expect(flat).toContain('加载中') // NB-a：加载中分支断言原样保留
-  expect(react.effects).toHaveLength(1) // NB-a：轮询 effect 已注册（fetch/setInterval 在 effect 内，沙箱不执行）
+  expect(react.effects).toHaveLength(2) // NB-a：轮询 effect 已注册（fetch/setInterval 在 effect 内，沙箱不执行）；第 2 个是 P2.5 的语言订阅（运行时缺席时不订阅）
 })
 
 test('⑥ AC7 idle：渲染下发 modeCatalog（模式名+中文名同现）+ 空态引导 + 记忆中文标签', async () => {
@@ -995,7 +995,7 @@ test('㊴ P3.3 已加载技能卡（P2.6 起为 full 专属）：按最近使用
   const many = { ...ACTIVITY, skills: Array.from({ length: 11 }, (_, i) => ({ name: 's' + i, n: 1, lastAt: i })) }
   const on3 = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ omdActivity: many }).props)
   expect(nodeText(byKey(on3.tree, 'sk0')[0])).toBe('s10|1 次')
-  expect(nodeText(byKey(on3.tree, 'sk-more')[0])).toBe('另有 3 个')
+  expect(nodeText(byKey(on3.tree, 'sk-more')[0])).toBe('展开全部（11）') // P2.3：超过 8 个给展开按钮，不再是一句干巴巴的「另有 N 个」
   // P2.6：focused 不出技能卡，但活动时间线照出
   const foc = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: ACTIVITY }).props)
   expect(byKey(foc.tree, 'skills')).toHaveLength(0)
@@ -1095,11 +1095,236 @@ test('52 P2 样式表纪律：规则都带 .omd-hud 作用域；禁 transition:a
   expect(css).toContain('@keyframes omd-hud-shimmer')
   expect(css).not.toMatch(/--dsh-/)
   for (const tok of ['--dsw-alias-label-primary', '--dsw-alias-border-l2', '--dsw-alias-bg-layer-1']) expect(css).toContain(tok)
+  // 链接式按钮的文字色必须与内联的 accentText 同配方（链接原值在 11px 上 4.23:1）
+  const accent = /accentText: '([^']+)'/.exec(await readFile(BUNDLE, 'utf8'))[1]
+  expect(css.replace(/\s/g, '')).toContain(('color:' + accent + ';cursor:pointer').replace(/\s/g, '')) // 空白不计
+  expect(css).not.toMatch(/\.omd-linkbtn\{[^}]*var\(--dsw-alias-link,var\(--dsw-alias-brand-primary/)
   // 每条选择器规则都以作用域前缀开头（@keyframes 里的规则除外）
   const rules = css.replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '').match(/([^{}]+)\{/g).map((s) => s.replace(/\{$/, '').trim())
   for (const sel of rules) {
     const parts = sel.replace(/^@media[^{]*/, '').split(',').map((s) => s.trim()).filter(Boolean) // @media 头本身不是选择器
     for (const p of parts) expect(p.startsWith('.omd-hud')).toBe(true)
   }
+})
+
+// ---- P2.5（hud-cockpit）：中英双语 ----
+const CJK = /[\u4e00-\u9fff]/
+const enRt = () => ({ getLocale: () => ({ active: 'en', revision: 1 }), subscribe: () => () => {} })
+
+test('53 P2.5 英文环境：镜子的全部场景渲染后不残留中文（服务端与用户内容除外）；中文环境整棵树原样返回', async () => {
+  const { renderScenes } = await import('../../scripts/hud-preview.mjs')
+  const en = renderScenes({ locale: 'en' })
+  expect(en.length).toBeGreaterThanOrEqual(13) // 13 个场景 × 亮暗 = 27 页
+  // 允许残留的 = 夹具里（hud.json 与座注入的投影）出现过的中文串：那是服务端/用户内容，客户端不翻
+  const collect = (v, into) => {
+    if (typeof v === 'string') { if (CJK.test(v)) into.add(v); return }
+    if (Array.isArray(v)) { for (const x of v) collect(x, into); return }
+    if (v && typeof v === 'object') for (const k of Object.keys(v)) collect(v[k], into)
+  }
+  const leaves = (n, out) => {
+    if (n == null || typeof n === 'boolean') return
+    if (typeof n === 'string') { out.push(n); return }
+    if (Array.isArray(n)) { for (const c of n) leaves(c, out); return }
+    if (typeof n !== 'object') return
+    for (const k of ['data-tip', 'aria-label']) if (typeof n.props?.[k] === 'string') out.push(n.props[k])
+    leaves(n.children, out); leaves(n.props?.children, out)
+  }
+  const leaks = []
+  for (const r of en) {
+    const allowed = new Set()
+    collect(r.snap, allowed) // 服务端下发的 hud.json
+    collect(r.projections, allowed) // 座注入的宿主投影（目标句、任务、提问、大纲问答……都是用户内容）
+    collect(r.props, allowed)
+    const texts = []
+    leaves(r.tree, texts)
+    for (const text of texts) {
+      if (!CJK.test(text)) continue
+      // 译后残留的每个中文片段（按分隔符切出的词段）都必须是某条被允许内容的子串：目标句会被折成两片、故事名只露出后半截
+      const tokens = text.split(/[\s·:：，,（）()—–]+/).filter((tok) => CJK.test(tok))
+      for (const tok of tokens) if (![...allowed].some((a) => a.includes(tok))) leaks.push(r.id + ': ' + tok + '   ← in「' + text + '」')
+    }
+  }
+  expect(leaks).toEqual([])
+  // 本地化只动文案：中英两次渲染，每个元素的内联样式与非文案属性必须逐个相同
+  //（localize 曾把 style 对象当成元素翻成空壳——英文暗色页整页 1.34:1，是尺子抓到的；单测也要能抓）
+  const zh = renderScenes()
+  // 形状 = 类型 + 非文案属性（深比较，内联样式原样）+ 子结构（文本叶子统一记作占位符 §）
+  const propsOf = (p) => { const o = {}; for (const k of Object.keys(p)) if (k !== 'children' && k !== 'key' && k !== 'data-tip' && k !== 'aria-label' && typeof p[k] !== 'function') o[k] = p[k]; return o } // 事件处理器是各实例的函数引用，不比
+  const shape = (n) => {
+    if (typeof n === 'string') return '§'
+    if (n == null || typeof n !== 'object') return n
+    if (Array.isArray(n)) return n.map(shape)
+    if (typeof n.type !== 'undefined' && n.props) return { t: n.type, p: propsOf(n.props), c: shape(n.children ?? n.props.children ?? []) }
+    return n
+  }
+  for (let i = 0; i < zh.length; i++) expect(shape(en[i].tree), en[i].id).toEqual(shape(zh[i].tree))
+  // 抽查几条关键译法（语序与单位）
+  const { loaderCalls } = await loadBundle()
+  const ex = materialize(loaderCalls[0], fakeReact([]))
+  ex.bindLocale(enRt())
+  const t9 = ex.__i18n.t9
+  expect(t9('第 3 / 10 轮')).toBe('Round 3 / 10')
+  expect(t9('14 轮 · 调用 110')).toBe('14 turns · 110 calls')
+  expect(t9('第 14 轮 · 调用 8 · 用时 1 分 0 秒')).toBe('Turn 14 · 8 calls · took 1m 0s')
+  expect(t9('第 3 轮 · 调用 2 · 用时 42 秒 · 收尾：触顶')).toBe('Turn 3 · 2 calls · took 42s · ended: max tokens')
+  expect(t9('第 13 轮：调用 25（文件 13 · 命令 6 · omd 4 · 网页 2） · 派发 2 · 步骤 1')).toBe('Turn 13: 25 calls (files 13 · shell 6 · omd 4 · web 2) · dispatches 2 · step 1')
+  expect(t9('你：把评审发现修掉')).toBe('You: 把评审发现修掉') // 用户内容原样
+  expect(t9('2 小时 3 分')).toBe('2h 3m')
+  expect(t9('7 天过期')).toBe('expires in 7d')
+  // 中文环境：localize 返回同一引用（零开销）；运行时缺席 → 中文；未发的语言 → 英文
+  ex.bindLocale(null)
+  const node = { type: 'div', props: {}, children: ['待命'] }
+  expect(ex.__i18n.localize(node)).toBe(node)
+  ex.bindLocale({ getLocale: () => ({ active: 'zh' }) })
+  expect(ex.__i18n.localize(node)).toBe(node)
+  ex.bindLocale({ getLocale: () => ({ active: 'ja' }) })
+  expect(ex.__i18n.localize(node)).toEqual({ type: 'div', props: {}, children: ['Standby'] }) // 未发的语言 → 英文
+  ex.bindLocale({ getLocale: () => ({ active: 'zh-CN' }) })
+  expect(ex.__i18n.localize(node)).toBe(node) // HTML 语言标签式的 zh-CN 也算中文（镜子曾把它当成非中文）
+  ex.bindLocale({ getLocale: () => { throw new Error('boom') } })
+  expect(ex.__i18n.activeLocale()).toBe('zh')
+})
+
+test('54 P2.5 覆盖门：lib/client.js 里每条中文字面量要么可译，要么是某条规则/片段模式的一部分，要么在显式豁免单上（非界面文案）', async () => {
+  const code = await readFile(BUNDLE, 'utf8')
+  const { loaderCalls } = await loadBundle()
+  const ex = materialize(loaderCalls[0], fakeReact([]))
+  const t9 = ex.__i18n.t9, patterns = ex.__i18n.patterns()
+  const literals = new Set()
+  for (const m of code.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)) if (CJK.test(m[1])) literals.add(m[1])
+  expect(literals.size).toBeGreaterThan(120)
+  // 豁免：不进界面的文案（控制台告警、宿主 tab 的 guide 标题等）或本身就是字典键的中文
+  const EXEMPT = new Set([
+    'oh-my-dsh: sidebarRightTabs/slots 服务缺席，HUD 面板未注册（非 web 组合或服务未挂载）', // console.warn
+  ])
+  const untranslated = []
+  for (const lit of literals) {
+    if (t9(lit) !== lit) continue // 整句可译
+    const core = lit.trim()
+    if (core && patterns.some((p) => p.includes(core))) continue // 拼接片段：被某条模式覆盖
+    if (EXEMPT.has(lit)) continue
+    untranslated.push(lit)
+  }
+  expect(untranslated).toEqual([])
+})
+
+test('55 P2.5 apply：宿主 locale 服务是可选依赖——有则绑定（guide 文案随语言），没有也不影响注册；HudPanel 订阅语言变更并在切换时重渲染', async () => {
+  const { loaderCalls } = await loadBundle()
+  const warns = []
+  const mkCtx = (locale) => {
+    const calls = []
+    const ctx = {
+      slots: { inject: (slot, fn) => fn(), register: (def) => { calls.push(def); return () => {} } },
+      sidebarRightTabs: { register: (def) => { calls.push(def); return () => {} } },
+      console,
+    }
+    if (locale) ctx.get = (name) => (name === 'locale' ? locale : undefined)
+    return { ctx, calls }
+  }
+  const rt = enRt()
+  const a = mkCtx(rt)
+  materialize(loaderCalls[0], fakeReact([]), a.calls).apply(a.ctx)
+  const tab = a.calls.find((c) => c.id && c.guide)
+  expect(tab.title()).toBe('omd HUD')
+  expect(tab.guide[0].description()).toBe('omd status summary: mode / round / story / agents / todos')
+  const b = mkCtx(null)
+  materialize(loaderCalls[0], fakeReact([]), b.calls).apply(b.ctx) // 没有 ctx.get / 服务缺席
+  expect(b.calls.find((c) => c.id && c.guide).guide[0].description()).toContain('五要素')
+  // HudPanel：绑定了带 subscribe 的运行时 → 第 2 个 effect 返回退订函数；切换语言 → setter 收到新版本号
+  const { react } = seedPanel(loaderCalls, idlePayload())
+  expect(react.effects).toHaveLength(2) // 轮询 + 语言订阅；沙箱里 effect 不自动执行
+  expect(react.effects[1]()).toBeUndefined() // 未绑定运行时：订阅 effect 执行后不返回退订函数
+  const { loaderCalls: lc2 } = await loadBundle()
+  const react2 = fakeReact([idlePayload(), null])
+  const ex2 = materialize(lc2[0], react2)
+  ex2.bindLocale({ getLocale: () => ({ active: 'en', revision: 7 }), subscribe: (fn) => { react2.__sub = fn; return () => {} } })
+  ex2.HudPanel({})
+  const off = react2.effects[1]()
+  expect(typeof off).toBe('function')
+  react2.__sub()
+  expect(react2.states[6].calls.at(-1)).toBe(7) // 第 7 个 hook（前有：snap, err, noCwd, 选中轮, 气泡, 展开状态）
+})
+
+test('56 P2.5 漂移守卫：服务端干预台账的实时消息、模式目录（Config.language=en）经同一套规则后不残留中文', async () => {
+  const { detectInterventions, createLedger } = await import('../../lib/intervene.js')
+  const { buildHudView, MODE_LABELS, MODE_LABELS_EN, MODE_HINTS, MODE_HINTS_EN } = await import('../../lib/hud.js')
+  const { loaderCalls } = await loadBundle()
+  const ex = materialize(loaderCalls[0], fakeReact([]))
+  ex.bindLocale(enRt())
+  const t9 = ex.__i18n.t9
+  const l = createLedger()
+  for (let i = 0; i < 4; i++) l.recordToolResult('s1', { isError: true, error: 'vitest parse failed', name: 'pwsh' })
+  const msgs = detectInterventions(l.entry('s1'), { now: Date.now() }).map((i) => i.message)
+  expect(msgs.length).toBeGreaterThan(0)
+  for (const m of msgs) expect(CJK.test(t9(m))).toBe(false) // 实时消息：同错误反复
+  l.recordSubagentStart({ parentSessionId: 's1', name: 'w', id: 'c' }, Date.now() - 120_000)
+  const stale = detectInterventions(l.entry('s1'), { now: Date.now(), teamStaleAfterMs: 1000 }).map((i) => i.message)
+  for (const m of stale) expect(CJK.test(t9(m))).toBe(false)
+  // 目录文案：服务端按语言出表；键集与中文表一致；客户端词典里不得镜像这些模式名（⑭ 的单源纪律）
+  expect(Object.keys(MODE_LABELS_EN).sort()).toEqual(Object.keys(MODE_LABELS).sort())
+  expect(Object.keys(MODE_HINTS_EN).sort()).toEqual(Object.keys(MODE_HINTS).sort())
+  const view = buildHudView({ status: { modes: [{ mode: 'ralph', active: true }] }, lang: 'en' })
+  expect(view.modeCatalog.map((m) => m.label)).toEqual(['Autopilot', 'Ralph loop', 'Team', 'Ralplan', 'Deep interview'])
+  expect(view.modeCatalog.find((m) => m.mode === 'team').hint).toBe('team <task>')
+  expect(view.detail.modes[0].label).toBe('Ralph loop')
+  expect(buildHudView({ status: { modes: [] }, lang: 'both' }).modeCatalog[0].label).toBe('自动驾驶') // 'both' 的面板仍中文
+  const code = await readFile(BUNDLE, 'utf8')
+  for (const label of Object.values(MODE_LABELS)) expect(code.includes("'" + label + "'")).toBe(false)
+})
+
+test('57 P2.3 展开/折叠：任务（>8 条待办或有已完成）、最近事件（>6）、技能（>8）给「展开全部（N）」；展开后全列并把按钮换成「收起」；点按钮翻转该项、不影响其他项；没有可展开的就不出按钮', async () => {
+  const { loaderCalls } = await loadBundle()
+  const skillList = Array.from({ length: 11 }, (_, i) => ({ name: 's' + i, n: 1, lastAt: i }))
+  const act = { ...ACTIVITY, skills: skillList }
+  const fullFaces = (x) => hostProps({ goal: GOAL, todos: x.todos, omdActivity: x.act }).props
+  const sk = (tree) => kids(byKey(tree, 'skills')[0]).filter((c) => c && c.props && /^sk\d+$/.test(c.props.key || ''))
+  const rc = (tree) => kids(byKey(tree, 'activity')[0]).filter((c) => c && c.props && /^rc\d+$/.test(c.props.key || ''))
+  const td = (tree) => kids(byKey(tree, 'quest')[0]).filter((c) => c && c.props && /^td(d)?\d+$/.test(c.props.key || ''))
+  // 技能：折叠 8 行 + 按钮；展开 11 行 + 收起
+  const a = { act }
+  const folded = seedPanel(loaderCalls, idlePayload({}, 'full'), null, fullFaces(a))
+  expect(sk(folded.tree)).toHaveLength(8)
+  const btn = byKey(folded.tree, 'sk-more')[0]
+  expect(nodeText(btn)).toBe('展开全部（11）')
+  expect(btn.props['aria-expanded']).toBe('false')
+  expect(btn.props.className).toBe('omd-linkbtn')
+  const open = seedPanel(loaderCalls, idlePayload({}, 'full'), null, fullFaces(a), { expanded: { skills: true } })
+  expect(sk(open.tree)).toHaveLength(11)
+  expect(nodeText(byKey(open.tree, 'sk-more')[0])).toBe('收起')
+  expect(byKey(open.tree, 'sk-more')[0].props['aria-expanded']).toBe('true')
+  // 最近事件：full 才出；折叠 6 条（最新在前），展开 8 条
+  expect(rc(folded.tree)).toHaveLength(6)
+  expect(rc(open.tree)).toHaveLength(6) // 只展开了技能，事件不受影响
+  expect(nodeText(byKey(open.tree, 'rc-more')[0])).toBe('展开全部（8）')
+  const openRc = seedPanel(loaderCalls, idlePayload({}, 'full'), null, fullFaces(a), { expanded: { recent: true } })
+  expect(rc(openRc.tree)).toHaveLength(8)
+  // 任务：9 条待办 + 2 条已完成 → 折叠 8 行待办 + 按钮（N = 全部 11）；展开 → 9 条待办 + 2 条已完成（✓，排在待办之后）
+  const todos = [
+    ...Array.from({ length: 9 }, (_, i) => ({ id: 't' + i, content: '待办 ' + i, status: i === 0 ? 'in_progress' : 'pending' })),
+    { id: 'd1', content: '已完成甲', status: 'completed' }, { id: 'd2', content: '已完成乙', status: 'completed' },
+  ]
+  const b = { act, todos }
+  const tf = seedPanel(loaderCalls, idlePayload({}, 'full'), null, fullFaces(b))
+  expect(td(tf.tree)).toHaveLength(8)
+  expect(nodeText(byKey(tf.tree, 'td-more')[0])).toBe('展开全部（11）')
+  expect(tf.flat).not.toContain('已完成甲')
+  const to = seedPanel(loaderCalls, idlePayload({}, 'full'), null, fullFaces(b), { expanded: { todos: true } })
+  const rows = td(to.tree)
+  expect(rows).toHaveLength(11)
+  expect(nodeText(rows[9])).toBe('✓|已完成甲')
+  expect(nodeText(byKey(to.tree, 'td-more')[0])).toBe('收起')
+  // 点按钮：翻转该项，保留其他项（第 6 个 hook 的 setter 收到新对象）
+  const clicked = seedPanel(loaderCalls, idlePayload({}, 'full'), null, fullFaces(b), { expanded: { skills: true } })
+  byKey(clicked.tree, 'td-more')[0].props.onClick()
+  expect(clicked.react.states[5].calls.at(-1)).toEqual({ skills: true, todos: true })
+  // 没有可展开的清单 → 不出按钮
+  const smallAct = { ...ACTIVITY, recent: ACTIVITY.recent.slice(0, 4) } // 事件 ≤ 6、技能 ≤ 8
+  const small = seedPanel(loaderCalls, idlePayload({}, 'full'), null, fullFaces({ act: smallAct, todos: [{ id: 'p1', content: '唯一待办', status: 'pending' }] })) // 待办 ≤ 8 且无已完成
+  for (const k of ['sk-more', 'rc-more', 'td-more']) expect(byKey(small.tree, k), k).toHaveLength(0)
+  // 英文
+  const ex = materialize(loaderCalls[0], fakeReact([]))
+  ex.bindLocale(enRt())
+  expect(ex.__i18n.t9('展开全部（11）')).toBe('Show all (11)')
+  expect(ex.__i18n.t9('收起')).toBe('Collapse')
 })
 

@@ -12,19 +12,19 @@
 // 局限（如实）：静态渲染——悬停、过渡、原生 title 气泡、真实滚动都不呈现；字体取本机系统字体；面板高度随内容
 // 撑开（真实 GUI 里是定高滚动）。
 //
-// 用法：node scripts/hud-preview.mjs [--out <dir>] [--width 380]
+// 也可导入（2026-12-14，hud-cockpit P2.5）：`renderScenes()` 把全部场景渲染成元素树返回——双语的「英文环境零中文」
+// 测试与镜子共用同一批夹具，不必各维护一份。
+//
+// 用法：node scripts/hud-preview.mjs [--out <dir>] [--width 380] [--lang en]（--lang en 缺省写到 <out>-en）
 // 产物：<out>/index.html（全部场景纵向排列，亮色）+ <out>/<scene>.html 与 <scene>.dark.html（单场景亮/暗，适合截图与 DOM 量测）
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
+import { pathToFileURL as toFileUrl } from 'node:url'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import vm from 'node:vm'
 import { locateHostRoot } from '../tests/helpers/host-oracle.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const argv = process.argv.slice(2)
-const arg = (name, dflt) => { const i = argv.indexOf(name); return i >= 0 && argv[i + 1] ? argv[i + 1] : dflt }
-const OUT = arg('--out', join(ROOT, '.omd', 'tmp', 'hud-preview'))
-const WIDTH = Number(arg('--width', '380'))
 
 // 宿主令牌样式表：宿主根定位复用 tests/helpers/host-oracle.mjs 的 locateHostRoot()（DSH_HOST_ROOT → 全局 npm 前缀 → 仓内 node_modules）
 const THEME_DIR = join(locateHostRoot(), 'node_modules', '@deepseek-ai', 'dsh-client-ui-theme', 'src', 'styles')
@@ -42,7 +42,7 @@ function fakeReact(seeds) {
   }
 }
 
-function loadBundle(react) {
+export function loadBundle(react) {
   const rows = []
   const sandbox = { window: { __ModuleLoader__: { load: (row) => rows.push(row) } }, console }
   vm.createContext(sandbox)
@@ -50,6 +50,7 @@ function loadBundle(react) {
   return rows[0].factory((name) => { if (name === 'react') return react; throw new Error('unexpected require: ' + name) })
 }
 let BUNDLE_CSS = '' // 面板自己注入的作用域样式（exports.HUD_CSS）：「?」标记、气泡、骨架屏的样式只在这里，预览页必须内联
+export const bundleCss = () => BUNDLE_CSS
 
 // ---- 元素树 → HTML（内联样式：数字默认 px，无单位属性白名单）----
 const VOID = new Set(['br', 'hr', 'img', 'input', 'meta', 'link'])
@@ -141,30 +142,64 @@ const SCENES = [
   { id: 'active-full', title: '活跃 · full', snap: snap({ preset: 'full', summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 2, priority: 4, manual: 1 } }, detail: fullDetail(activeDetail), toolCalls: { total: 12, byTier: { low: 6, medium: 4, high: 2, explicit: 0 }, fallbackCount: 1 } }), props: liveProps },
   { id: 'active-full-stale', title: '活跃 · full · stale + 干预信号', snap: snap({ preset: 'full', summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 1, priority: 2, manual: 0 } }, detail: fullDetail(activeDetail).modes ? { ...fullDetail(activeDetail), modes: [{ ...ralph, stale: true, staleAfterMs: 7200000, state: 'failed' }, minor], tier: 'danger', interventions: [{ code: 'repeated-error', message: '同错误 3 次：vitest 解析失败' }] } : {} }), props: liveProps },
   { id: 'cockpit-idle', title: '驾驶舱 · 空闲 · focused · 有目标/任务/用量/模型（P1）', snap: snap({ detail: idleDetail({ counts: COUNTS, context: CX }) }), props: () => propsWith(true, { goal: GOAL, todos: TODOS, tokenUsage: USAGE, modelSelection: MODEL }) },
-  { id: 'cockpit-active', title: '驾驶舱 · 活跃 · full · 全部宿主投影 + 干预信号（P1）', snap: snap({ preset: 'full', summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 2, priority: 4, manual: 1 } }, detail: { ...fullDetail(activeDetail), interventions: [{ code: 'repeated-error', severity: 'high', message: '同错误 3 次：vitest 解析失败' }], teammates: { scope: 'session', items: [{ name: 'batch-reviewer', id: 'c-1', running: true, seconds: 1240 }, { name: 'inventory', id: 'c-2', running: false, seconds: 312, stopReason: 'completed' }, { name: 'smoke-1', id: 'c-3', running: false, seconds: 75, stopReason: 'completed' }] } }, toolCalls: { total: 12, byTier: { low: 6, medium: 4, high: 2, explicit: 0 }, fallbackCount: 1 } }), props: () => propsWith(true, ALL_FACES) },
-  { id: 'cockpit-needs', title: '驾驶舱 · 活跃 · focused · 待回答的提问 + 干预信号（P1）', snap: snap({ summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 1, priority: 2, manual: 0 } }, detail: { ...activeDetail({ counts: COUNTS, context: CX }), interventions: [{ code: 'repeated-error', severity: 'high', message: '同错误 3 次：vitest 解析失败' }] } }), props: () => propsWith(true, { goal: GOAL, todos: TODOS, userQuestions: QUESTIONS }) },
+  { id: 'cockpit-active', title: '驾驶舱 · 活跃 · full · 全部宿主投影 + 干预信号（P1）', snap: snap({ preset: 'full', summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 2, priority: 4, manual: 1 } }, detail: { ...fullDetail(activeDetail), interventions: [{ code: 'repeated-error', severity: 'warn', message: '同一错误已出现 3 次（协议阈值 3：同错误 3 次提前停——换策略而非重试）' }], teammates: { scope: 'session', items: [{ name: 'batch-reviewer', id: 'c-1', running: true, seconds: 1240 }, { name: 'inventory', id: 'c-2', running: false, seconds: 312, stopReason: 'completed' }, { name: 'smoke-1', id: 'c-3', running: false, seconds: 75, stopReason: 'completed' }] } }, toolCalls: { total: 12, byTier: { low: 6, medium: 4, high: 2, explicit: 0 }, fallbackCount: 1 } }), props: () => propsWith(true, ALL_FACES) },
+  { id: 'cockpit-needs', title: '驾驶舱 · 活跃 · focused · 待回答的提问 + 干预信号（P1）', snap: snap({ summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 1, priority: 2, manual: 0 } }, detail: { ...activeDetail({ counts: COUNTS, context: CX }), interventions: [{ code: 'repeated-error', severity: 'warn', message: '同一错误已出现 3 次（协议阈值 3：同错误 3 次提前停——换策略而非重试）' }] } }), props: () => propsWith(true, { goal: GOAL, todos: TODOS, userQuestions: QUESTIONS }) },
   { id: 'subagent-session', title: '驾驶舱 · 子代理会话 · focused · 身份与计时（P1）', snap: snap({ summary: { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 0, manual: 0 } }, detail: { primary: null, modes: [], tier: 'ok', counts: COUNTS, context: CX } }), props: () => propsWith(true, { subagent: SUBAGENT, subagentTiming: SUBAGENT_TIMING, tokenUsage: USAGE }) },
   { id: 'timeline-idle', title: '驾驶舱 · 空闲 · focused · 活动时间线 + 已加载技能（P3）', snap: snap({ detail: idleDetail({ counts: COUNTS, context: CX }) }), props: () => propsWith(true, { goal: GOAL, todos: TODOS, tokenUsage: USAGE, omdActivity: ACTIVITY, turnOutline: OUTLINE }) },
   { id: 'loading', title: '加载中', snap: null, props: liveProps },
   { id: 'error', title: '数据面不可用', snap: null, err: 'HTTP 404', props: liveProps },
 ]
 
-const page = (title, body, dark) => '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>' + esc(title) + '</title>' +
+const page = (title, body, dark, lang = 'zh-CN') => '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><title>' + esc(title) + '</title>' +
   '<style>' + inlineCss(['base.css', 'design-platform.css', 'focus.css']) + '\n' + BUNDLE_CSS + '</style>' +
   '<style>body{margin:0;background:var(--dsw-alias-bg-layer-2,#f6f8fa);font-family:var(--dsw-font-family);}</style></head><body' + (dark ? ' data-ds-dark-theme=""' : '') + '>' + body + '</body></html>'
 const pane = (s, html, i) => '<section class="scene"><h1>' + i + '. ' + esc(s.title) + ' <code>' + s.id + '</code></h1><div class="pane">' + html + '</div></section>'
+const sceneCss = (width, min) => '.scene{margin:24px}.scene>h1{font-size:13px;font-weight:600;color:#57606a;margin:0 0 8px}.scene>h1 code{font-weight:400;opacity:.7}.pane{width:' + width + 'px;min-height:' + min + 'px;border:1px solid #d0d7de;border-radius:8px;background:var(--dsw-alias-bg-layer-1)}'
 
-mkdirSync(OUT, { recursive: true })
-let index = ''
-SCENES.forEach((s, i) => {
-  const exports = loadBundle(fakeReact([s.snap, s.err ?? null]))
-  if (exports.HUD_CSS) BUNDLE_CSS = exports.HUD_CSS
-  const html = toHtml(exports.HudPanel(typeof s.props === 'function' ? s.props() : s.props)) // 场景 props 是工厂：每个场景各自一份
-  const css = '.scene{margin:24px}.scene>h1{font-size:13px;font-weight:600;color:#57606a;margin:0 0 8px}.scene>h1 code{font-weight:400;opacity:.7}.pane{width:' + WIDTH + 'px;min-height:' + (s.id === 'active-full' || s.id === 'active-full-stale' ? 980 : 720) + 'px;border:1px solid #d0d7de;border-radius:8px;background:var(--dsw-alias-bg-layer-1)}'
-  writeFileSync(join(OUT, s.id + '.html'), page('omd HUD · ' + s.title, '<style>' + css + '</style>' + pane(s, html, i + 1)))
-  writeFileSync(join(OUT, s.id + '.dark.html'), page('omd HUD · ' + s.title, '<style>' + css + '</style>' + pane(s, html, i + 1), true))
-  index += pane(s, html, i + 1)
-})
-const indexCss = '.scene{margin:24px}.scene>h1{font-size:13px;font-weight:600;color:#57606a;margin:0 0 8px}.scene>h1 code{font-weight:400;opacity:.7}.pane{width:' + WIDTH + 'px;min-height:760px;border:1px solid #d0d7de;border-radius:8px;background:var(--dsw-alias-bg-layer-1)}'
-writeFileSync(join(OUT, 'index.html'), page('omd HUD 预览', '<style>' + indexCss + '</style>' + index))
-console.log('wrote ' + (SCENES.length * 2 + 1) + ' pages to ' + OUT + ' (width ' + WIDTH + 'px, theme sheets from ' + THEME_DIR + ')')
+/** 渲染全部场景：元素树 + 夹具原样返回（测试据此区分「面板自己的文案」与「服务端/用户内容」）。
+ *  setup(exports)：在每个 bundle 实例上先做一次接线（如 bindLocale），再渲染。 */
+export function renderScenes(opts = {}) {
+  // 双语预览：假装宿主当前语言。HTML 的 lang 标签（zh-CN / en）不是宿主的 locale id（zh / en）——按前缀归一，否则 zh-CN 会被当成「非中文」而回落英文（2026-12-14 踩过）
+  const loc = String(opts.locale || 'zh').toLowerCase()
+  const localeRt = loc.startsWith('en') ? { getLocale: () => ({ active: 'en', revision: 1 }), subscribe: () => () => {} } : null
+  return SCENES.map((s) => {
+    let props = typeof s.props === 'function' ? s.props() : s.props // 场景 props 是工厂：每个场景各自一份
+    const projections = {} // 面板实际取到的宿主投影（测试据此区分「面板自己的文案」与「投影里的用户内容」）
+    if (props && typeof props.useProjection === 'function') {
+      const orig = props.useProjection
+      props = { ...props, useProjection: (k) => { const v = orig(k); projections[k] = v; return v } }
+    }
+    const exports = loadBundle(fakeReact([s.snap, s.err ?? null]))
+    if (exports.HUD_CSS) BUNDLE_CSS = exports.HUD_CSS
+    if (localeRt) exports.bindLocale(localeRt)
+    if (typeof opts.setup === 'function') opts.setup(exports)
+    const tree = exports.HudPanel(props)
+    return { id: s.id, title: s.title, tree, snap: s.snap, err: s.err ?? null, props, projections }
+  })
+}
+
+/** 写出预览页：<out>/index.html + 每个场景的亮/暗两页。返回写出的页面数。 */
+export function generate(out, width = 380, lang = 'zh-CN') {
+  mkdirSync(out, { recursive: true })
+  let index = ''
+  renderScenes({ locale: lang }).forEach((r, i) => { // lang=en 时面板按英文渲染（服务端下发的目录文案仍是夹具里的中文——那是服务端语言决定的）
+    const html = toHtml(r.tree)
+    const css = sceneCss(width, r.id === 'active-full' || r.id === 'active-full-stale' ? 980 : 720)
+    writeFileSync(join(out, r.id + '.html'), page('omd HUD · ' + r.title, '<style>' + css + '</style>' + pane(r, html, i + 1), false, lang))
+    writeFileSync(join(out, r.id + '.dark.html'), page('omd HUD · ' + r.title, '<style>' + css + '</style>' + pane(r, html, i + 1), true, lang))
+    index += pane(r, html, i + 1)
+  })
+  writeFileSync(join(out, 'index.html'), page('omd HUD 预览', '<style>' + sceneCss(width, 760) + '</style>' + index, false, lang))
+  return SCENES.length * 2 + 1
+}
+
+if (process.argv[1] && import.meta.url === toFileUrl(process.argv[1]).href) {
+  const argv = process.argv.slice(2)
+  const arg = (name, dflt) => { const i = argv.indexOf(name); return i >= 0 && argv[i + 1] ? argv[i + 1] : dflt }
+  const out = arg('--out', join(ROOT, '.omd', 'tmp', 'hud-preview'))
+  const width = Number(arg('--width', '380'))
+  const lang = arg('--lang', 'zh-CN')
+  const n = generate(lang !== 'zh-CN' && !arg('--out', null) ? out + '-' + lang : out, width, lang)
+  console.log('wrote ' + n + ' pages to ' + out + ' (width ' + width + 'px, lang ' + lang + ', theme sheets from ' + THEME_DIR + ')')
+}
+
