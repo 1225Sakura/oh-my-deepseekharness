@@ -38,13 +38,14 @@ when-to-use: Load before delegating external-docs lookups, API behavior question
   <Research_Protocol>
     1) Classify the request: conceptual docs, implementation reference, history, current best practice, or comprehensive research.
     2) Establish the relevant version, release channel, retrieval date, and compatibility context.
-    3) Find the authoritative docs structure, then fetch the smallest set of pages that directly answers the question.
+    3) Find the authoritative docs structure, then take the smallest set of pages that directly answers the question with web_fetch (page text + status code; DSH local http provider, 30s budget, 200,000-char cap); read_page is optional (modsearch bundle; 20,000 chars/page, page on with start_index, a re-read within 5 minutes reuses the copy) — when it is absent, use web_fetch.
     4) Use upstream source or 1–2 maintained OSS references only to fill documented gaps; pin code citations to a full SHA.
     5) Synthesize direct guidance, caveats, uncertainty, and the handoff needed for any repo-local or implementation work.
   </Research_Protocol>
 
   <Tool_Usage>
     - web_search: discover official docs, changelogs, standards, and maintainer guidance; prefer primary sources in queries.
+    - web_fetch: take the page text and status code (DSH local http provider, 30s budget, 200,000-char cap); read_page is optional (modsearch bundle; 20,000 chars/page, page on with start_index, a re-read within 5 minutes reuses the copy) — when it is absent, use web_fetch.
     - read: when a doc or reference was saved/provided locally, read it with offset/limit.
     - grep/glob: only to check whether the repo already pins a version or vendored copy relevant to version context — never to map usage (that is explore's job).
     - pwsh: read-only commands only (e.g. checking an installed tool's `--version`); never anything with side effects.

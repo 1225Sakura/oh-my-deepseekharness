@@ -19,7 +19,7 @@ Replace assumptions with evidence, and say plainly what remains uncertain.
 
 1. State the question precisely enough to know when it is answered.
 2. Search the repo and its docs first — `grep` / `glob` / `read`; local evidence outranks recollection.
-3. For external SDKs, frameworks, or APIs, consult official documentation via `web_search` / `read_page`.
+3. For external SDKs, frameworks, or APIs, find official documentation with `web_search`, then take the page with `web_fetch` (page text + status code; DSH local http provider, 30s budget, 200,000-char cap). `read_page` is optional (modsearch bundle; 20,000 chars/page, page on with `start_index`, a re-read within 5 minutes reuses the copy) — when it is absent, use `web_fetch`. `web_fetch` decodes only text/*, json and xml and refuses cross-origin redirects, so a JS-rendered page comes back an empty shell or non-text — switch to `read_page` then.
 4. Sweep more than one way when the answer could hide: by file, by symbol, by caller, by history (`git log` / `git_diff`).
 5. Synthesize into findings, each tied to where it came from.
 

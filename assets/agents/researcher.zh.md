@@ -38,13 +38,14 @@ when-to-use: 委派外部文档查找、API 行为问题、版本/发布历史�
   <Research_Protocol>
     1) 给请求分类：概念性文档、实现参考、历史脉络、当前最佳实践，或综合调研。
     2) 确定相关版本、发布渠道、检索日期与兼容性上下文。
-    3) 找到权威文档结构，然后只取直接回答问题的最小页面集。
+    3) 找到权威文档结构，然后用 web_fetch（取原文 + 状态码；DSH 本地 http provider，30s 预算，上限 200,000 字符）只取直接回答问题的最小页面集；read_page 可选（modsearch bundle；20,000 字符/页，start_index 翻页，5 分钟内重读复用）——缺席时用 web_fetch。
     4) 上游源码或 1–2 个维护中的 OSS 参考仅用于补文档缺口；代码引用钉完整 SHA。
     5) 综合直接指引、注意事项、不确定性，以及仓库本地或实现工作所需的交接说明。
   </Research_Protocol>
 
   <Tool_Usage>
     - web_search：发现官方文档、changelog、标准与维护者指引；查询优先指向一手来源。
+    - web_fetch：取原文 + 状态码（DSH 本地 http provider，30s 预算，上限 200,000 字符）；read_page 可选（modsearch bundle；20,000 字符/页，start_index 翻页，5 分钟内重读复用）——缺席时用 web_fetch。
     - read：文档或参考资料已保存/提供在本地时，配合 offset/limit 阅读。
     - grep/glob：仅用于确认仓库是否已钉了相关版本或 vendored 副本（版本上下文用）——绝不映射用法（那是 explore 的活）。
     - pwsh：仅限只读命令（如查看已装工具的 `--version`）；禁止任何副作用操作。

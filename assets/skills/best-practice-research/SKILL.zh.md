@@ -33,7 +33,7 @@ metadata:
 ## 专员路由
 
 1. brownfield 事实先用 `omd-agent-explore`（经 `subagent`，硬路由用 `omd_delegate`）：当前代码用法、本地约束、版本、配置与集成点。
-2. 官方/上游文档、release notes、标准、迁移指南、有源可溯的示例、已选定技术的当前最佳实践证据，用 `omd-agent-document-specialist`。直接检索时本通道内用 `web_search` / `read_page` 也可以。
+2. 官方/上游文档、release notes、标准、迁移指南、有源可溯的示例、已选定技术的当前最佳实践证据，用 `omd-agent-document-specialist`。直接检索时本通道内用 `web_search` 加 `web_fetch`（取原文 + 状态码；DSH 本地 http provider，30s 预算，上限 200,000 字符）也可以；`read_page` 可选（modsearch bundle；20,000 字符/页，`start_index` 翻页，5 分钟内重读复用）——缺席时用 `web_fetch`。
 3. 采用/升级/替换/对比决策路由给 `omd-agent-dependency-expert`（专职车道）；本技能只提供来源质量规则与其检索结论的输入，不替它做选型裁决。
 4. 带着显式证据、不确定性与任何实现交接约束返回调用方。
 
@@ -50,7 +50,7 @@ metadata:
 
 1. 问题分类：概念性最佳实践、实现指引、迁移/版本指引、标准/合规指引，或本地+外部混合指引。
 2. 当本地用法或约束影响答案时，用 `omd-agent-explore` / `grep` / `glob` / `read` 收集仓库本地事实。
-3. 当当前或版本感知的实践影响正确性时，用 `omd-agent-document-specialist` / `web_search` / `read_page` 收集外部证据。
+3. 当当前或版本感知的实践影响正确性时，用 `omd-agent-document-specialist` / `web_search` / `web_fetch`（取原文 + 状态码；DSH 本地 http provider，30s 预算，上限 200,000 字符）收集外部证据；`read_page` 可选（modsearch bundle；20,000 字符/页，`start_index` 翻页，5 分钟内重读复用）——缺席时用 `web_fetch`。`web_fetch` 只有 url 参数，长页被截断时应换更具体的 URL 或改用 `read_page` 的 `start_index` 分页——不要追逐同一页的某一节。
 4. 综合为简洁答案：来源质量、版本/日期上下文、注意事项、实现或规划交接。
 5. 答案对调用方足够落地时停止；否则报告确切的阻塞点或所需的专员交接。
 

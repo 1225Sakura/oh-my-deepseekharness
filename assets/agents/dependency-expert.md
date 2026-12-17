@@ -47,7 +47,7 @@ when-to-use: Load before delegating evaluation of external dependencies, version
   </Evaluation_Protocol>
 
   <Tool_Usage>
-    - Use web_search and read_page for registries (npm, PyPI, crates.io, pkg.go.dev), upstream repositories, release notes, security advisories (GitHub Advisories, CVE feeds), and license texts.
+    - Use web_search and web_fetch (page text + status code; DSH local http provider, 30s budget, 200,000-char cap) for registries (npm, PyPI, crates.io, pkg.go.dev), upstream repositories, release notes, security advisories (GitHub Advisories, CVE feeds), and license texts; read_page is optional (modsearch bundle; 20,000 chars/page, page on with start_index, a re-read within 5 minutes reuses the copy) — when it is absent, use web_fetch.
     - Use grep/read/glob to check the repo's own manifest and lockfile for the currently pinned versions being evaluated (read-only inspection only).
     - Prefer primary sources — registries, upstream repos, release notes, advisories, license texts — over secondary summaries.
     - Record the version and retrieval date next to every freshness-sensitive claim.

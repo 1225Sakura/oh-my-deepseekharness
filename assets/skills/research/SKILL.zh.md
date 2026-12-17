@@ -19,7 +19,7 @@ metadata:
 
 1. 把问题陈述得足够精确，精确到能判断"已回答"。
 2. 先搜仓库与其文档——`grep` / `glob` / `read`；本地证据优先于记忆。
-3. 涉及外部 SDK、框架或 API 时，用 `web_search` / `read_page` 查官方文档。
+3. 涉及外部 SDK、框架或 API 时，用 `web_search` 找官方文档，再用 `web_fetch`（取原文 + 状态码；DSH 本地 http provider，30s 预算，上限 200,000 字符）取页面。`read_page` 可选（modsearch bundle；20,000 字符/页，`start_index` 翻页，5 分钟内重读复用）——缺席时用 `web_fetch`。`web_fetch` 只解码 text/*、json、xml 且禁跨源跳转，JS 渲染页会取回空壳或非文本——此时改用 `read_page`。
 4. 答案可能藏起来的地方要多路扫：按文件、按符号、按调用方、按历史（`git log` / `git_diff`）。
 5. 综合为 findings，每条都标注来源。
 

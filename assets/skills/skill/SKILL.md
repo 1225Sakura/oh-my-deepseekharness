@@ -230,7 +230,7 @@ Look for: recent debugging sessions with non-obvious solutions, tricky bugs that
 
 **Option 4: Import Skill**
 
-Ask for either a URL (fetch with `read_page`) or pasted markdown content, then ask for scope (user vs project). Validate the dsh skill format (frontmatter with `name`/`description`/`when-to-use`, valid key names, directory name matches `name`) and save to the chosen location.
+Ask for either a URL (fetch with `web_fetch` — page text + status code; DSH local http provider, 30s budget, 200,000-char cap; `read_page` is optional, modsearch bundle, 20,000 chars/page with `start_index` paging and a re-read within 5 minutes reusing the copy, so use `web_fetch` when it is absent) or pasted markdown content, then ask for scope (user vs project). Validate the dsh skill format (frontmatter with `name`/`description`/`when-to-use`, valid key names, directory name matches `name`) and save to the chosen location.
 
 ---
 

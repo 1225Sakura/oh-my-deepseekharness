@@ -49,12 +49,12 @@ external-context React Server Components 的最新模式与惯例
 ```
 subagent(description="Facet: <facet 名>", run_in_background=true, prompt="<omd-agent-document-specialist 角色卡>
 
-任务：检索：<facet 描述>。用 web_search 和 read_page 找官方文档与示例。所有来源附 URL 引用。")
+任务：检索：<facet 描述>。用 web_search 找官方文档、用 web_fetch（取原文 + 状态码；DSH 本地 http provider，30s 预算，上限 200,000 字符） 取页面；read_page 可选（modsearch bundle；20,000 字符/页，start_index 翻页，5 分钟内重读复用）——缺席时用 web_fetch。所有来源附 URL 引用。")
 ```
 
 最多 5 个并行 document-specialist 子代理。综合前先收齐每个子代理的最后一条消息。
 
-> OMC 对照：原版用 `Task(subagent_type="oh-my-claudecode:document-specialist", model="sonnet", ...)` 加 WebSearch/WebFetch。omd 的 `subagent` 工具继承主会话模型（软路由）——prompt 里传入的角色卡才是它成为 document-specialist 的依据；`web_search` / `read_page` 是 WebSearch/WebFetch 的 dsh 等价物。
+> OMC 对照：原版用 `Task(subagent_type="oh-my-claudecode:document-specialist", model="sonnet", ...)` 加 WebSearch/WebFetch。omd 的 `subagent` 工具继承主会话模型（软路由）——prompt 里传入的角色卡才是它成为 document-specialist 的依据；`web_search` / `web_fetch`（取原文 + 状态码；DSH 本地 http provider，30s 预算，上限 200,000 字符）是 WebSearch/WebFetch 的 dsh 等价物，`read_page` 是可选增强（modsearch bundle；20,000 字符/页，`start_index` 翻页，5 分钟内重读复用）——缺席时用 `web_fetch`。
 
 ### 步骤 3：综合输出格式
 

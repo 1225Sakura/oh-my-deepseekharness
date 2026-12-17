@@ -47,7 +47,7 @@ when-to-use: 委派外部依赖评估、版本升级、漏洞响应、许可证�
   </Evaluation_Protocol>
 
   <Tool_Usage>
-    - 用 web_search 和 read_page 查 registry（npm、PyPI、crates.io、pkg.go.dev）、上游仓库、release notes、安全公告（GitHub Advisories、CVE feed）和许可证原文。
+    - 用 web_search 和 web_fetch（取原文 + 状态码；DSH 本地 http provider，30s 预算，上限 200,000 字符） 查 registry（npm、PyPI、crates.io、pkg.go.dev）、上游仓库、release notes、安全公告（GitHub Advisories、CVE feed）和许可证原文；read_page 可选（modsearch bundle；20,000 字符/页，start_index 翻页，5 分钟内重读复用）——缺席时用 web_fetch。
     - 用 grep/read/glob 只读查看仓库自身的 manifest 与 lockfile，确认被评估依赖的当前锁定版本（只读检查，不修改）。
     - 优先一手来源——registry、上游仓库、release notes、公告、许可证原文——胜过二手综述。
     - 每条时效敏感论断旁边记录版本号和检索日期。

@@ -33,7 +33,7 @@ This skill is terminal and read-only by default. It gathers evidence and produce
 ## Specialist Routing
 
 1. Use `omd-agent-explore` (via `subagent`, or `omd_delegate` for hard routing) first for brownfield facts: current code usage, local constraints, versions, config, and integration points.
-2. Use `omd-agent-document-specialist` for official/upstream docs, release notes, standards, migration guides, source-backed examples, and current best-practice evidence for an already chosen technology. For direct lookups, `web_search` / `read_page` in this lane work too.
+2. Use `omd-agent-document-specialist` for official/upstream docs, release notes, standards, migration guides, source-backed examples, and current best-practice evidence for an already chosen technology. For direct lookups, `web_search` plus `web_fetch` (page text + status code; DSH local http provider, 30s budget, 200,000-char cap) in this lane work too; `read_page` is optional (modsearch bundle; 20,000 chars/page, page on with `start_index`, a re-read within 5 minutes reuses the copy) — when it is absent, use `web_fetch`.
 3. Route adoption/upgrade/replacement/comparison decisions to `omd-agent-dependency-expert` (the dedicated lane); this skill only supplies the source-quality rules and its cited findings as input — it does not make the selection verdict.
 4. Return to the caller with explicit evidence, uncertainty, and any implementation handoff constraints.
 
@@ -50,7 +50,7 @@ This skill is terminal and read-only by default. It gathers evidence and produce
 
 1. Classify the question: conceptual best practice, implementation guidance, migration/version guidance, standards/compliance guidance, or mixed local + external guidance.
 2. Gather repo-local facts with `omd-agent-explore` / `grep` / `glob` / `read` when local usage or constraints affect the answer.
-3. Gather external evidence with `omd-agent-document-specialist` / `web_search` / `read_page` when current or version-aware practice affects correctness.
+3. Gather external evidence with `omd-agent-document-specialist` / `web_search` / `web_fetch` (page text + status code; DSH local http provider, 30s budget, 200,000-char cap) when current or version-aware practice affects correctness; `read_page` is optional (modsearch bundle; 20,000 chars/page, page on with `start_index`, a re-read within 5 minutes reuses the copy) — when it is absent, use `web_fetch`. `web_fetch` takes only a url, so a truncated long page means a more specific URL or `read_page`'s `start_index` paging — do not chase a section of the same page.
 4. Synthesize a concise answer with source quality, version/date context, caveats, and an implementation or planning handoff.
 5. Stop when the answer is grounded enough for the caller; otherwise report the exact blocker or specialist handoff needed.
 

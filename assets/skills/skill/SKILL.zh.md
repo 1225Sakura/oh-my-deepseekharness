@@ -229,7 +229,7 @@ else { New-Item -ItemType Directory -Force $ProjectSkillsDir | Out-Null; "Create
 
 **选项 4：导入技能**
 
-让用户提供 URL（用 `read_page` 抓取）或直接粘贴 markdown 内容，然后询问作用域（user 或 project）。校验 dsh 技能格式（frontmatter 含 `name`/`description`/`when-to-use`，键名合法，目录名与 `name` 一致）后存入所选位置。
+让用户提供 URL（用 `web_fetch` 抓取——取原文 + 状态码；DSH 本地 http provider，30s 预算，上限 200,000 字符；`read_page` 可选，modsearch bundle，20,000 字符/页 + `start_index` 翻页、5 分钟内重读复用，缺席时用 `web_fetch`）或直接粘贴 markdown 内容，然后询问作用域（user 或 project）。校验 dsh 技能格式（frontmatter 含 `name`/`description`/`when-to-use`，键名合法，目录名与 `name` 一致）后存入所选位置。
 
 ---
 
