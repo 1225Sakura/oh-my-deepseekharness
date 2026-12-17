@@ -205,6 +205,27 @@ test('S8：外部检索通道段含批量/失败降级/并发闸/单轮预算（
   expect(text).not.toMatch(/[\w./-]+\.(?:js|ts|mjs|cjs|md|json|yml):\d+/)
 })
 
+test('S9：协议含 run_code 纪律四点（禁列与 stripTypeScriptTypes 实测拒绝集合一致）', () => {
+  const text = renderProtocol({ config: Config.parse({}), probeReport: {}, roles: [] })
+  expect(text).toContain('## run_code 纪律')
+  // (1) erasable TypeScript 禁列——实测依据（node v24.24.0 node:module.stripTypeScriptTypes）：
+  //     REJECT enum / namespace / parameter property / import equals（ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX）
+  //     ALLOW type annotation / interface / type alias / satisfies / as cast
+  expect(text).toContain('只写 erasable TypeScript')
+  expect(text).toContain('禁 enum / namespace / 参数属性 / import = require')
+  // (2) 顶层 await 合法；顶层 return **不合法**——实测：程序体内顶层 return 被工具拒绝，
+  //     原始错误 'Return statement is not allowed here'；宿主 scoped-repl-evaluator.d.ts:8
+  //     「Use the last top-level expression statement as the completion value」
+  expect(text).toContain('顶层 await 合法')
+  expect(text).toContain('顶层 return 不合法')
+  expect(text).toContain('结果取最后一个顶层表达式语句')
+  // (3)(4)
+  expect(text).toContain('子工具调用必须 await')
+  expect(text).toContain('单次程序先单工具、确认后再并发')
+  // 硬约束（S2）：协议文本不得含源文件行号引用——上述依据只写在测试注释里
+  expect(text).not.toMatch(/[\w./-]+\.(?:js|ts|mjs|cjs|md|json|yml):\d+/)
+})
+
 test('team 技能承载宿主工作法与五阶段纪律，双语正文均可独立执行', async () => {
   const { readFile } = await import('node:fs/promises')
   const { join, dirname } = await import('node:path')
