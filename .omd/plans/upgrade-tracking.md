@@ -439,3 +439,10 @@ lhe S1/S3/S4 疑点④终局（2026-10-29，root-caused）：effort 登记属实
 - **过程教训（均已入测试或流程）**：①约 1.5 万 token 的台账/parity 文件经读工具整读会被截断，整写即丢尾——已从 HEAD 恢复并用定点编辑重做，tests/docs L1g 钉住两文件尾部哨兵（变异检查会红）；②提交信息临时文件曾因 `git add -A` 入库（已 amend 移除，改写到 %TEMP%）；③`with` 是严格模式保留字，不能当变量名；④（2026-12-11）EOF 换行门与 L1a 闭包门只扫 git 已跟踪文件——新文件提交前是未跟踪状态，门禁看不见，独立评审在提交后抓到两条红：**先 `git add` 再跑门禁**；⑤「镜子」也会骗人：`scripts/hud-preview.mjs` 首日两个 bug（场景 props 工厂没调用→预览无投影数据；宿主样式表外链被无头浏览器拦截→令牌全不解析、渲染出兜底色）差点把视觉评审带偏——镜子本身已加冒烟测试（tests/lib/hud-preview-script.test.js）；小尺度下的视觉模型判断不可靠（把「看不清」报成「不存在」、把黑色数字说成红色），细节以放大图与像素/DOM 量测为准；⑥教训①当天重犯一次（整读整写台账，L1g 哨兵门拦下，未提交即恢复）——**大文件只用定点编辑，读工具的行数组拼回的文本会丢尾**。
 - **仍 gated**：IC-18（dsh 0.2.x stable 上游触发）。
 
+
+## 2026-12-17 附记（omd 瘦身机制 V-3 判定 + 两项上游跟进）
+
+- **V-3 判定（本轮 S1，已结）**：本部署可用的瘦身机制只有 **Config 开关**。三路判定与实测依据见 `.omd/plans/omd-prompt-websearch-ralplan.md` 的 V-3 行。
+- **上游跟进项 1 — DSH 原生 eager/defer 机制**：profile 的 `cordis.patch.yml` 已配 `deferUnlistedTools: true` + `eagerTools: [read, edit, write, grep, glob, pwsh, skill, tool_search, tool_schema]`（注释原文：「Keep the model-visible context separate from the executable tool surface.」），但当前 dsh 0.3.0-rc.3 的 `@deepseek-ai/dsh-tools` 全树 31 个 .ts/.js 文件里这四个标识各 **0 命中**——配置键在当前版本为惰性。一旦上游实现，1-B 可从「默认关闭能力」升级为「延后加载但保留能力」，是严格更好的方案。
+- **上游跟进项 2 — Anthropic defer_loading**：官方契约要求 tool search 工具作加载器，而 DSH core（7,992 文件）与 profile 安装树（5,144 文件）扫描 `tool_search` 均 **0 命中**；且 `dsh-llm` 的延迟投影依赖路由 `toolUpdate` 能力、Anthropic 支持模型列表不含本机在用的 `sakura/glm-5.4`。
+- **待复查标记（S1-C5）**：**若后续 DSH 版本实现了 eager/defer 机制（或本机路由切到支持 tool search 的模型），V-3 的三路判定需重跑**——重跑入口 = 重跑 S1 的两条扫描断言（dsh-tools 树四标识、core/profile 树 tool_search），并据结果决定 1-B 是否从 Config 开关切到延迟加载。
