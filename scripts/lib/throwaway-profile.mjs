@@ -8,7 +8,7 @@
 //       ⑤ 任何递归删除之前先摘自己建的 junction，再过一道「目录内不得残留重解析点」的闸（2026-12-17 自 verify-projection-e2e 抽入）。
 //       ⑥ 一次性 profile 自带 node_modules（源 node_modules 各顶层目录的 junction + 自己的条目）——源 profile 没装 omd 时门照跑（2026-12-17：
 //          宿主升级重写了 web profile，omd 的 link 被摘掉，三个真实轮次脚本的前提全线失效）。
-import { existsSync, lstatSync, readdirSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, mkdirSync, rmSync, unlinkSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -57,16 +57,24 @@ export function assertDistinctProfiles({ sourceName, testName, sourceDir, testDi
   const sameName = String(sourceName).trim().toLowerCase() === name.trim().toLowerCase();
   if (sameName || samePath(sourceDir, testDir))
     throw new FatalError('--test-profile 不能与源 profile 相同（会删掉在跑的 profile）：' + name);
+  // 目录本身是链接（指向源 profile 或别处的 junction/symlink）：守卫按路径字符串比较不认链接，后续任何写入都会穿透到目标
+  // （评审 2026-12-17 组合反例：残留的 test profile 是指向源的 junction → 残留清理穿透 + package.json 写进了源 profile）
+  if (isLink(testDir))
+    throw new FatalError('--test-profile 目录本身是链接（junction/symlink），拒绝：' + testDir + ' → 先手动删掉这个链接');
 }
 
 function isLink(p) { try { return lstatSync(p).isSymbolicLink() } catch { return false } }
 
 /** 只删链接本身（junction / symlink），绝不穿透；返回链接是否已不存在。 */
 export function rmdirLink(p) {
+  // 只删链接本身；目录型链接（junction / 目录 symlink）用 rmdir，文件型 symlink 用 unlink（rmdir 删不掉，会永久拒绝——评审 2026-12-17）
   try {
     if (!lstatSync(p).isSymbolicLink()) return false;
-    const r = spawnSync('cmd', ['/c', 'rmdir', p], { encoding: 'utf8' });
-    return r.status === 0 && !existsSync(p);
+    if (process.platform === 'win32') spawnSync('cmd', ['/c', 'rmdir', p], { encoding: 'utf8' });
+    else spawnSync('rm', [p], { encoding: 'utf8' });
+    if (!existsSync(p)) return true;
+    try { unlinkSync(p); } catch { /* 目录型链接到这一步说明被占用 */ }
+    return !existsSync(p);
   } catch { return true; /* 已不存在 */ }
 }
 
@@ -248,6 +256,7 @@ export function cleanupThrowaway({ sourceDir, testDir, workDir, pid }) {
  */
 export function sweepStaleNodeModules(testDir) {
   const nm = join(testDir, 'node_modules');
+  if (isLink(testDir)) return [testDir]; // 经父级 junction 进去 nm 就是目标的真目录——扫进去就是穿透；交给调用方致命退出
   if (isLink(nm)) { rmdirLink(nm); return existsSync(nm) ? [nm] : []; }
   if (!existsSync(nm)) return [];
   for (const p of reparsePointsUnder(nm)) rmdirLink(p);

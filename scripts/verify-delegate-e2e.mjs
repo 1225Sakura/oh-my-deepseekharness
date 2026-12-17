@@ -163,7 +163,7 @@ const bad = BAD.test(page);
 check('omd_delegate 在真宿主上派发成功（无 TypeError / UNAUTHORIZED / 无兼容 API / 执行失败）', !bad, bad ? (page.match(/.{0,80}(Cannot read properties|子代理启动失败|exact live parent|无兼容派发 API|子代理执行失败|子代理异常结束).{0,120}/)?.[0] ?? '') : '');
 check('会话日志含 omd_delegate 工具调用', /omd_delegate/.test(page));
 // 必须是工具结果里的 text（提示词本身含字面量 DELEGATE-OK，裸子串匹配会把失败轮误判为通过）
-check('子代理返回 DELEGATE-OK（取自 omd_delegate 工具结果的 text，不是提示词回显）', page.includes(String.raw`\"ok\": true`) && page.includes(String.raw`\"text\": \"DELEGATE-OK\"`));
+console.log('INFO  页面里 omd_delegate 工具结果的 JSON 形状：' + (page.includes(String.raw`\"text\": \"DELEGATE-OK\"`) ? '可抽取（直接调用）' : '不可抽取（父模型用 run_code 包着调）——改以子会话存档为准，见下'));
 check('路由日志行 [routing] dispatch= 回传（tier 钳制/fallback 审计同源）', /\[routing\] dispatch=/.test(page));
 if (EFFORT) check('tierEffort 生效：路由日志行带 effort=' + EFFORT + '（只配档位经 agentOptions.reasoningEffort 下发，真 in-process provider 接受）', page.includes('effort=' + EFFORT));
 check('子代理目录事件出现（subagent/catalog：宿主 dsh-subagent 真的建了子会话）', /subagent\/catalog/.test(page));
@@ -184,6 +184,21 @@ else {
   for (let i = 1; i < lines.length && !err; i++) { try { host.assertV4RowAdmission(JSON.parse(lines[i])); admitted++; } catch (e) { err = e.message; } }
   check('父存档 ' + basename(archive.p) + ' 每行过宿主 v4 行准入', err === '', err || admitted + ' 行');
   console.log('INFO  存档: ' + archive.p);
+  // 子会话存档为准（评审 2026-12-17：父模型若用 run_code 包着调 omd_delegate，工具结果不会以 JSON 形状出现在页里——
+  // 抽取依赖父模型怎么打印，重跑就可能红；子代理两次其实都一字不差回了 DELEGATE-OK）。同一工作区 slug 下除父会话外的会话目录 = 子会话。
+  const sibDir = join(archive.p, '..', '..');
+  let childReply = null;
+  for (const name of readdirSync(sibDir)) {
+    if (name === sessionId) continue;
+    for (const f of readdirSync(join(sibDir, name))) if (/^session\.v4\.jsonl(\.zstd)?$/.test(f)) {
+      try {
+        const msgs = decode(join(sibDir, name, f)).split('\n').filter(l => l.trim()).map(l => { try { return JSON.parse(l) } catch { return null } }).filter(m => m && m.type === 'assistant/message');
+        const text = ((msgs.at(-1)?.data?.message?.content) || []).filter(x => x && x.type === 'text').map(x => x.text).join('').trim();
+        if (text) childReply = text;
+      } catch { /* 别的存档读不了：跳过 */ }
+    }
+  }
+  check('子代理返回 DELEGATE-OK（以子会话存档最后一条助手文本为准，不受父模型打印格式影响）', childReply === 'DELEGATE-OK', JSON.stringify(childReply && childReply.slice(0, 80)));
 }
 
 // ---- 6. 收尾：杀指定 PID 树，先删 junction 再删目录 ----

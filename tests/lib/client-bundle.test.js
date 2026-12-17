@@ -1507,6 +1507,21 @@ test('63 用户内容不被规则改写：目标句「第 3 轮之后重构登�
   expect(flat).toContain('Reply: 已修完并补了测试')
   expect(flat).toContain('Goal') // 界面标签照译
   expect(flat).toContain('Needs you')
+  // 最终复审补的三处：干预消息里的错误样本、故事名、技能名原样；「已用 N% —」「子代理 · label」可译
+  const ex2 = materialize(loaderCalls[0], fakeReact([]))
+  ex2.bindLocale(enRt())
+  const t9 = ex2.__i18n.t9
+  expect(t9('同错误 3 次：评分 10 分')).toBe('same error 3×: 评分 10 分')
+  expect(t9('已用 40% — 上下文')).toBe('In use 40% — Context') // 捕获的口径句再过 t9
+  expect(t9('子代理 · inventory')).toBe('subagent · inventory')
+  const faces2 = { goal: null, todos: [{ content: '写测试', status: 'pending' }], omdActivity: { ...ACTIVITY, skills: [{ name: '第 2 轮', n: 1, lastAt: 1 }] } }
+  const react2 = fakeReact([snapPayload({ detail: { primary: 'ralph', modes: [modeEntry({ current_story: '已完成 3' })] } }), null, undefined, null, undefined, undefined, 0, { preset: 'full', hide: {} }, false])
+  const ex3 = materialize(loaderCalls[0], react2)
+  ex3.bindLocale(enRt())
+  const flat3 = JSON.stringify(ex3.HudPanel(hostProps(faces2).props))
+  expect(flat3).toContain('已完成 3') // 故事名
+  expect(flat3).toContain('第 2 轮') // 技能名（时间线自己的「Turn 2」是界面文案，不在断言里）
+  expect(flat3).not.toContain('Turn 2: 已完成')
 })
 
 test('64 嵌在句中的时长可译（评审复现：「Fetched 5 分钟」「Stale · last update 3 小时前」）；词典每条都译得出且非空；缓存有界、超长串不进缓存', async () => {

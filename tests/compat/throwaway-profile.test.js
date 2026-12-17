@@ -3,7 +3,7 @@
 //   ① 守卫对同名/同目录/大小写/尾分隔符变体一律抛 FatalError；② cleanup 永不触碰源目录（即便被误调）；
 //   ③ 真实 junction：清理只删链接，源 node_modules 完好。
 import { test, expect, describe } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, symlinkSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
@@ -279,6 +279,29 @@ describe('评审修复（2026-12-17）：残留清理与 cleanup 的链接边界
     expect(existsSync(d)).toBe(false)
     expect(existsSync(join(src, 'node_modules', 'realpkg', 'index.js'))).toBe(true)
     rmSync(holder, { recursive: true, force: true }); rmSync(src, { recursive: true, force: true })
+  })
+
+  test.runIf(win)('链接型 test profile：守卫在任何文件改动之前拒绝（FatalError，不清理）；残留清理对它也拒绝且不动目标里的链接；文件型 symlink 用 unlink 删掉', () => {
+    const src = mkSrc(), holder = mkdtempSync(join(tmpdir(), 'omd-tp-holder-'))
+    spawnSync('cmd', ['/c', 'mklink', '/J', join(holder, 'evil'), src], { encoding: 'utf8' })
+    const evil = join(holder, 'evil')
+    expect(() => assertDistinctProfiles({ sourceName: 'web', testName: 'webprobe', sourceDir: src, testDir: evil })).toThrow(/本身是链接/) // 组合反例（最终复审）：经 junction 进去后 nm 是源的真目录
+    expect(sweepStaleNodeModules(evil)).toEqual([evil])
+    expect(existsSync(join(src, 'node_modules', 'linkedpkg')), '源里的链接条目必须还在').toBe(true)
+    expect(existsSync(join(src, 'node_modules', 'realpkg', 'index.js'))).toBe(true)
+    // 文件型 symlink：rmdir 删不掉，要走 unlink
+    const d = mkdtempSync(join(tmpdir(), 'omd-tp-sym-'))
+    writeFileSync(join(d, 'target.txt'), 'x')
+    let made = true
+    try { symlinkSync(join(d, 'target.txt'), join(d, 'link.txt'), 'file') } catch { made = false } // 无特权时建不了文件型 symlink：只跳过这一段
+    if (made) {
+      expect(existsSync(join(d, 'link.txt'))).toBe(true)
+      expect(rmdirLink(join(d, 'link.txt'))).toBe(true)
+      expect(existsSync(join(d, 'link.txt'))).toBe(false)
+      expect(existsSync(join(d, 'target.txt'))).toBe(true)
+    }
+    spawnSync('cmd', ['/c', 'rmdir', evil], { encoding: 'utf8' })
+    rmSync(holder, { recursive: true, force: true }); rmSync(d, { recursive: true, force: true }); rmSync(src, { recursive: true, force: true })
   })
 })
 
