@@ -149,13 +149,19 @@ test('三期瘦身：c3 路由细节已下沉 omd_delegate 工具描述，协议
     expect(delegateSrc).toContain(s)
 })
 
-test('c2 关键词 hook 段：原生拦截点+预写状态+MAGIC KEYWORD 激活块+未命中直通入协议', () => {
+test('S3 瘦身：关键词 hook 段与技能分层段移出协议（实现叙述归 hook 命中注入 / 宿主已渲染目录），协议保留激活命脉', () => {
   const text = renderProtocol({ config: Config.parse({}), probeReport: {}, roles: [] })
-  expect(text).toContain('关键词 hook')
-  expect(text).toContain('agent/pre-step')
-  expect(text).toContain('[MAGIC KEYWORD')
-  expect(text).toContain('零成本直通')
-  expect(text).toContain('expectUpdatedAt=<注入块 updatedAt>')
+  // 正向行为断言（S3-C3）：激活命脉三件套在场
+  expect(text).toContain('| 优先级 | 模式 | 触发词 | 意图要求 |')
+  expect(text).toContain('## 模式硬约束')
+  expect(text).toContain('## 状态契约')
+  // 被删两块不得回归（S3-C1 防膨胀）
+  expect(text).not.toContain('关键词 hook（原生拦截点）')
+  expect(text).not.toContain('## 技能分层')
+  // 实现叙述细节不再常驻：这些事实由 lib/hook.js 的 renderActivationNotice 在命中瞬间重新注入
+  expect(text).not.toContain('agent/pre-step')
+  expect(text).not.toContain('[MAGIC KEYWORD')
+  expect(text).not.toContain('零成本直通')
 })
 
 test('team 技能承载宿主工作法与五阶段纪律，双语正文均可独立执行', async () => {
