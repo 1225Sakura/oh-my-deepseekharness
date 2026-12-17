@@ -1,6 +1,6 @@
-# omd 宿主兼容性说明（dsh 0.2.2 线）
+# omd 宿主兼容性说明（dsh 0.2.2 / 0.3.0 线）
 
-> 2026-12 兼容加固（对 DSH 0.2.2-rc.5）。本文是「omd 对宿主承诺了什么、靠什么证明、宿主升级后怎么验」的权威页。
+> 2026-12 兼容加固（对 DSH 0.2.2-rc.5；0.3.0-rc.3 于 2026-12-17 按同一纪律纳入，见 §1.2）。本文是「omd 对宿主承诺了什么、靠什么证明、宿主升级后怎么验」的权威页。
 > 相关：`tests/compat/`（宿主真模块 oracle 测试）、`scripts/verify-host-turn.mjs`（真实轮次验证）、`tests/helpers/host-oracle.mjs`（宿主定位器）。
 > 退役映射总表见 `docs/compat-retirement.md`。
 
@@ -8,16 +8,36 @@
 
 | 项 | 值 | 依据 |
 |---|---|---|
-| `engines.dsh` | `>=0.2.2-rc.1 <0.3.0-0` | 宿主 `dsh-app-boot` 以 `semver.satisfies(v, range, { includePrerelease: true })` 判定；有 `engines.dsh` 时它独自决定，peer 范围被忽略。0.2.3 线于 2026-12-09 **先收窄到 `<0.2.3-0`、预飞行全绿后再放宽**（见 §1.1）；0.3.0 线未验证 |
-| 实测版本 | **0.2.2-rc.5**（全局 npm，devDeps 精确钉死） | `tests/package-peer-range.test.js` 对本机已安装宿主真实版本断言 |
+| `engines.dsh` | `>=0.2.2-rc.1 <0.3.0-0 \|\| >=0.3.0-rc.3 <0.4.0-0` | 宿主 `dsh-app-boot` 以 `semver.satisfies(v, range, { includePrerelease: true })` 判定；有 `engines.dsh` 时它独自决定，peer 范围被忽略。0.2.3 线于 2026-12-09 **先收窄到 `<0.2.3-0`、预飞行全绿后再放宽**（见 §1.1）；0.3.0 线于 2026-12-17 **预飞行全绿后以并集纳入**，下界逐字等于验证过的运行版本 `0.3.0-rc.3`（rc.1 / rc.2 / alpha 未验证，不纳入；见 §1.2） |
+| 实测版本 | **0.2.2-rc.5**（历史，devDeps 精确钉死）与 **0.3.0-rc.3**（2026-12-17，全局 npm） | `tests/package-peer-range.test.js` 对本机已安装宿主真实版本断言（宿主升级越界即红——2026-12-17 正是它先报的红） |
 | Node | `>=22.19.0` | 宿主同款下限（`zlib.zstdDecompressSync` 等） |
-| 宿主 bundled | cosmokit 1.9.0 / schemastery 3.19.0 / cordis 4.1.0 | peer `@deepseek-ai/schemastery ^3.18.2`；仓内 devDeps `@deepseek-ai/cordis 4.1.0` |
+| 宿主 bundled | 0.2.2-rc.5：cosmokit 1.9.0 / schemastery 3.19.0 / cordis 4.1.0；0.3.0-rc.3：schemastery 3.20.1 / cordis 4.2.1 | peer `@deepseek-ai/schemastery ^3.18.2`；仓内 devDeps `@deepseek-ai/cordis 4.1.0` |
 
 **下限为什么是 0.2.2-rc.1**（0.9.1 从 `0.2.0-rc.1` 抬上来）：
 
 1. team 协作协议与 `omd_delegate({ name })` 依赖宿主 **0.2.2 线的 subagent-names**（`startActivation({ name })` / `send_message({ agent })` / `list_agents` 按名）。低线上协议文案会让模型去用不存在的参数与寻址。
 2. `dsh-subagent` 的 spawn API 在 0.2.0→0.2.1 无 deprecation 断裂（`start(provider, request)` → `startActivation(spec)`；`lib/delegate.js` 的 legacy 回退已于 2026-12-09 退役——engines 下限 ≥0.2.2-rc.1 保证 `startActivation` 在场），证明 0.2.2 之前的 rc 线插件 API 未冻结。
-3. 如实原则：仓内全部真模块测试只对 0.2.2-rc.5 跑过——只声称被 exercised 的线。`0.2.2-alpha.x` 是 alpha 线，`>=0.2.2-rc.1` 自然排除；`<0.3.0-0` 把 0.3.0 的 rc 线挡在外面。
+3. 如实原则：仓内全部真模块测试只对跑过的线声称——0.2.2-rc.5、0.2.3-alpha.4（预飞行）与 0.3.0-rc.3（2026-12-17 预飞行）。`0.2.2-alpha.x` 是 alpha 线，`>=0.2.2-rc.1` 自然排除；0.3.0 段的 `>=0.3.0-rc.3` 把未验证的 alpha / rc.1 / rc.2 挡在外面（宿主 `includePrerelease:true` 口径下 `^0.3.0-alpha.1` 会把它们一并放行——所以不用 caret 起算）。
+
+**1.2 0.3.0 线：被拒载 → 修门 → 预飞行 → 再纳入（2026-12-17）**
+
+维护者把宿主从 0.2.2-rc.5 升到 **0.3.0-rc.3**。升级后 omd **整包消失**：旧范围 `>=0.2.2-rc.1 <0.3.0-0` 对新宿主判 `incompatible-version`（stale declaration），且升级重写了 web profile 的 `package.json` 与锁文件，omd 的依赖与 bundle 条目一并被摘掉（`node_modules/@sakura12/oh-my-deepseekharness` 指向工作树的 junction 仍在）。按 `dsh-upgrade-plugin` 技能的流程定位、按本文同一纪律纳入：
+
+1. **预飞行（oracle）**：`node scripts/preflight-host.mjs --version 0.3.0-rc.3 --dir %APPDATA%\npm --skip-install`——真模块判据 71 条，功能项全绿，红的全是「版本线钉子」及其级联（`tests/package-peer-range` 的范围常量、v4 准入前置的 `/^0\.2\./`、`delegate-contract` 的范围判定；`createUserMessage is not a function` 是前置失败后没赋值的级联，运行时 `dsh-llm` 仍命名导出它）。临时放开钉子后 oracle 全绿。
+2. **预飞行（真实轮次）首跑 14 红**——全是门自身的债，不是 omd 的不兼容：三个脚本照抄源 profile 搭一次性 profile（源里已无 omd → 前提失效、omd 相关检查全线落空），且 profile 的默认路由已换成 `minimax-cn/MiniMax-M3` 而凭据兜底只认 `SAKURA_API_KEY`（`MISSING_CREDENTIAL`）。
+3. **修门**（`scripts/lib/throwaway-profile.mjs`）：一次性 profile 不再依赖源 profile 的安装状态——`ensureOmdInTestProfile` 在源没装 omd 时补 `link:<工作树>` 与 bundle 条目，`linkOwnNodeModules` 自带 node_modules（源各顶层目录的 junction + 自己的条目；作用域包占用其 `@scope` 真目录，**绝不往源 @scope 的 junction 里建链接**）；默认路由的密钥不在环境里时，只在一次性 profile 的 patch 里切到有凭据的 provider，模型由 `readProviderModels` 从 patch 里读（写死的 `k3` 曾被 `UNKNOWN_MODEL` 打回，而报错回显曾让「有模型输出」恒绿——判据已收紧）；清理统一为「先摘 node_modules 子树里的链接 → 目录内不得残留重解析点 → 才递归删」。
+4. **再纳入**：真实轮次三脚本在 0.3.0-rc.3 上 **ALL PASS**（带注入的真实轮次退出码 0、存档逐行过 v4 准入；autopilot 激活 → `/omd-cancel` 暂停目标 → `state_clear`；`omd_delegate` 派发、子代理返回 `DELEGATE-OK`、宿主 `subagent/catalog` 建子会话），放行门 `verify-projection-e2e` **ALL PASS**（面板读的 10 个官方投影键在位，`omdActivity` 可见），`npm test` 61 files / 573 tests，镜子尺子中英 × 三档 162/162。范围以并集放宽，`tests/package-peer-range.test.js` 断言 0.3.0-rc.3 被纳入、alpha.1 / rc.1 / rc.2 被挡。
+
+预飞行实测结论（omd **零产品代码改动**；改动只在验证脚本与范围声明）：
+
+| 升级指南条目（0.2.2-rc.5 → 0.3.0-rc.3） | 实测 | omd 处置 |
+|---|---|---|
+| 工具执行器改根注册表 / `ToolExecutionInput.parent` 变对象（v0.2.3-alpha.2/3） | `ctx.tools.register` / `schemas()` / `restrict` 形状不变；omd 不读 `exec.parent` | 无改动（`host-seams` oracle + 真实轮次插件树无加载失败） |
+| 会话状态迁出投影注册表、投影按事件驱动发布、停换单元报告（v0.2.3-alpha.4） | `ctx.sessionProjections.register({ key, stateSchema, stateVersion, init, apply, wire })` 契约不变；`summary:false` 单元照常只对客户端发布 | 无改动（放行门 `omdActivity` 可见） |
+| 子代理提供方声明 continuable、agent 创建走 `ctx.agents`（v0.2.3-alpha.4） | omd 不是提供方；`ctx.subagents.startActivation` 在位 | 无改动（`delegate-contract` 真模块形状 + 派发真实轮次） |
+| 客户端跑 React 19、`useTheme` / responsive / document 标准属性、组件工厂包（v0.2.3-alpha.2） | 面板只用 hook，槽位 `sidebar.right.pane.tab` 与 `sidebarRightTabs` 注册形状不变；标准属性由宿主注入（omd 不手工构造槽位 props）；主题令牌在新样式表下尺子 162/162 | 无改动；**真实浏览器里的行为级验证未做**（预飞行是 headless），记入 §8 |
+| `dsh-session` 拆分、Session 数据包、`ctx.emit()` 聚合（v0.2.3-alpha.3/4） | omd 读的 `agent.session.header.*` 在位；监听器自身不抛错 | 无改动 |
+| `dsh-lsp` | 0.3.0-rc.3 默认树里**仍然没有** | `omd_lsp_query` 门控保持（`codeIntel` probe 记 detail） |
 
 **1.1 0.2.3 线：先收窄、预飞行、再纳入（2026-12-09）**
 

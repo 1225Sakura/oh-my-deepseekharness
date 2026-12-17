@@ -23,7 +23,8 @@ import { join, basename } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import zlib from 'node:zlib';
 import { randomUUID } from 'node:crypto';
-import { FatalError, assertDistinctProfiles, cleanupThrowaway, killTree, fatal, resolveSeamsDir } from './lib/throwaway-profile.mjs';
+import { fileURLToPath } from 'node:url';
+import { FatalError, assertDistinctProfiles, cleanupThrowaway, killTree, fatal, resolveSeamsDir, ensureOmdInTestProfile, linkOwnNodeModules, readDefaultModel, withDefaultModel, readProviderModels, OMD_PKG } from './lib/throwaway-profile.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (name, dflt) => { const i = argv.indexOf('--' + name); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : dflt; };
@@ -62,12 +63,31 @@ if (!existsSync(WEB)) die('源 profile 不存在：' + WEB);
 cleanupThrowaway({ sourceDir: WEB, testDir: TEST, workDir: null }) // 清残留（junction 先删链接）
 mkdirSync(TEST, { recursive: true });
 for (const f of ['cordis.patch.yml', 'cordis.yml', 'pnpm-workspace.yaml', 'compatibility.json']) if (existsSync(join(WEB, f))) writeFileSync(join(TEST, f), readFileSync(join(WEB, f)));
+const REPO = fileURLToPath(new URL('..', import.meta.url));
 const pkg = JSON.parse(readFileSync(join(WEB, 'package.json'), 'utf8'));
-const omdSpec = (pkg.dependencies || {})['@sakura12/oh-my-deepseekharness'];
-check('源 profile ' + SRC_PROFILE + ' 以 link: 装着 omd（跑的是工作树代码）', typeof omdSpec === 'string' && /^link:/i.test(omdSpec), String(omdSpec));
-writeFileSync(join(TEST, 'package.json'), JSON.stringify({ ...pkg, name: 'dsh-profile-' + TEST_PROFILE }, null, 2));
-spawnSync('cmd', ['/c', 'mklink', '/J', join(TEST, 'node_modules'), join(WEB, 'node_modules')], { encoding: 'utf8' });
-if (!existsSync(join(TEST, 'node_modules', '@sakura12', 'oh-my-deepseekharness', 'package.json'))) die('junction 创建失败');
+// 默认路由凭据（2026-12-17）：宿主升级后 web profile 的默认模型换成 minimax-cn，而这里的凭据兜底只认 SAKURA_API_KEY。
+// 该路由的密钥不在环境里时，只在「一次性 profile 的 patch」里把默认路由改到 sakura——不碰源 profile；有密钥则沿用用户的默认模型。
+const GATE_MODEL = (() => { const ms = readProviderModels(readFileSync(join(TEST, 'cordis.patch.yml'), 'utf8'), 'sakura'); return ms.includes('glm-5.4') ? 'glm-5.4' : ms[0] })(); // 该 provider 真配置了的模型，不写死（k3 曾被 UNKNOWN_MODEL 打回）
+const curModel = readDefaultModel(readFileSync(join(TEST, 'cordis.patch.yml'), 'utf8'));
+if (curModel && curModel.provider !== 'sakura' && !process.env[curModel.provider.toUpperCase().replace(/[^A-Z0-9]/g, '_') + '_API_KEY']) {
+  const swapped = withDefaultModel(readFileSync(join(TEST, 'cordis.patch.yml'), 'utf8'), 'sakura', GATE_MODEL);
+  if (!swapped.ok) die('cordis.patch.yml 里找不到 agent-default-model 条目，无法切换默认路由');
+  writeFileSync(join(TEST, 'cordis.patch.yml'), swapped.text);
+  console.log('INFO  默认路由 ' + curModel.provider + '/' + curModel.model + ' 在本环境没有凭据：一次性 profile 本轮改用 sakura/' + GATE_MODEL);
+}
+const omd = ensureOmdInTestProfile({ sourceDir: WEB, pkg, repoRoot: REPO }); // 门不依赖「源 profile 恰好装着 omd」
+if (omd.mode === 'source') check('源 profile ' + SRC_PROFILE + ' 以 link: 装着 omd（跑的是工作树代码）', /^link:/i.test(String(omd.sourceSpec)), String(omd.sourceSpec));
+else console.log('INFO  源 profile 未装 omd（' + omd.sourceSpec + '）：一次性 profile 自带 node_modules 并 link 工作树 ' + REPO);
+const testPkg = { ...omd.pkg, name: 'dsh-profile-' + TEST_PROFILE };
+writeFileSync(join(TEST, 'package.json'), JSON.stringify(testPkg, null, 2));
+if (omd.mode === 'source') {
+  const mk = spawnSync('cmd', ['/c', 'mklink', '/J', join(TEST, 'node_modules'), join(WEB, 'node_modules')], { encoding: 'utf8' });
+  if (!existsSync(join(TEST, 'node_modules', '@sakura12', 'oh-my-deepseekharness', 'package.json'))) die('junction 创建失败：' + (mk.stderr || mk.stdout));
+} else {
+  linkOwnNodeModules({ sourceDir: WEB, testDir: TEST, extras: [{ name: OMD_PKG, target: REPO }] });
+  if (!existsSync(join(TEST, 'node_modules', ...OMD_PKG.split('/'), 'package.json'))) die('自带 node_modules 里没有 omd');
+}
+check('一次性 profile ' + TEST_PROFILE + ' 就绪（patch 层 + node_modules：' + (omd.mode === 'source' ? '整体 junction' : '源条目 junction + 工作树 omd') + '）', true);
 work = mkdtempSync(join(HOME, 'AppData', 'Local', 'Temp', 'omd-cancel-e2e-'));
 
 // ---- 2. 凭据（进程内读 vault，绝不打印）+ 起 web 实例 ----
@@ -195,7 +215,7 @@ if (KEEP) killTree(child && child.exitCode === null ? child.pid : undefined)
 else cleanupThrowaway(cleanupArgs())
 await sleep(1000);
 check('一次性实例已停（PID ' + (child?.pid ?? '-') + '）', (() => { try { process.kill(child.pid, 0); return false; } catch { return true; } })());
-check('源 profile 真实 node_modules 完好（ommd link + file-mount）'.replace('ommd', 'omd'), existsSync(join(WEB, 'node_modules', '@sakura12', 'oh-my-deepseekharness', 'package.json')) && existsSync(join(WEB, 'node_modules', 'dsh-file-mount', 'lib', 'index.js')));
+check('源 profile 真实 node_modules 完好（跑前跑后一个样；清理只删链接）', existsSync(join(WEB, 'node_modules', '@sakura12', 'oh-my-deepseekharness', 'package.json')) === omd.inTree && existsSync(join(WEB, 'node_modules', 'dsh-file-mount', 'lib', 'index.js')));
 if (!KEEP) check('一次性 profile 已清理', !existsSync(TEST));
 console.log(failures === 0 ? 'ALL CHECKS PASSED' : failures + ' CHECK(S) FAILED');
 process.exit(failures === 0 ? 0 : 1);

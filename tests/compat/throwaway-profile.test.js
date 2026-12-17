@@ -3,11 +3,11 @@
 //   ① 守卫对同名/同目录/大小写/尾分隔符变体一律抛 FatalError；② cleanup 永不触碰源目录（即便被误调）；
 //   ③ 真实 junction：清理只删链接，源 node_modules 完好。
 import { test, expect, describe } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
-import { FatalError, samePath, assertDistinctProfiles, cleanupThrowaway, isAncestorOrSelf, resolveSeamsDir } from '../../scripts/lib/throwaway-profile.mjs'
+import { FatalError, samePath, assertDistinctProfiles, cleanupThrowaway, isAncestorOrSelf, resolveSeamsDir, rmdirLink, reparsePointsUnder, linkOwnNodeModules, ensureOmdInTestProfile, readDefaultModel, withDefaultModel, readProviderModels, OMD_PKG } from '../../scripts/lib/throwaway-profile.mjs'
 
 describe('assertDistinctProfiles：一次性 profile 不得与源 profile 同名或同目录', () => {
   test('同名 / 大小写变体 / 同目录不同写法 → FatalError；不同 → 通过', () => {
@@ -114,3 +114,123 @@ describe('cleanupThrowaway：永不触碰源目录', () => {
     rmSync(src, { recursive: true, force: true })
   })
 })
+
+describe('一次性 profile 自带 node_modules（2026-12-17：宿主升级重写了 web profile，真实轮次门不得依赖「源 profile 恰好装着 omd」）', () => {
+  const win = process.platform === 'win32'
+  const mkSrc = () => {
+    const src = mkdtempSync(join(tmpdir(), 'omd-tp-src-'))
+    const nm = join(src, 'node_modules')
+    for (const p of ['a/lib', OMD_PKG, '@sakura12/other']) mkdirSync(join(nm, p), { recursive: true })
+    writeFileSync(join(nm, 'a', 'lib', 'index.js'), 'x')
+    writeFileSync(join(nm, ...OMD_PKG.split('/'), 'package.json'), '{"name":"stale-link-in-source"}') // 升级后源里残留的旧链接（模拟：目录）
+    writeFileSync(join(nm, '@sakura12', 'other', 'package.json'), '{}')
+    writeFileSync(join(nm, '.modules.yaml'), 'layout: pnpm') // 顶层文件不参与解析
+    return src
+  }
+  test.runIf(win)('linkOwnNodeModules：源的每个顶层目录一个 junction + 自己的 omd 指向工作树；顶层文件不复制；清理只摘链接、源与工作树完好', () => {
+    const src = mkSrc(), repo = mkdtempSync(join(tmpdir(), 'omd-tp-repo-')), testDir = mkdtempSync(join(tmpdir(), 'omd-tp-test-'))
+    writeFileSync(join(repo, 'package.json'), '{"name":"' + OMD_PKG + '"}')
+    writeFileSync(join(testDir, 'package.json'), '{}')
+    const r = linkOwnNodeModules({ sourceDir: src, testDir, extras: [{ name: OMD_PKG, target: repo }] })
+    expect(r.linked).toBe(2) // a 与 @sakura12/other；@sakura12 目录让位给自己的条目
+    expect(r.links).toHaveLength(3) // a、@sakura12/other、@sakura12/<omd>
+    expect(existsSync(join(testDir, 'node_modules', 'a', 'lib', 'index.js'))).toBe(true) // 经 junction 可读
+    expect(JSON.parse(readFileSync(join(testDir, 'node_modules', ...OMD_PKG.split('/'), 'package.json'), 'utf8')).name).toBe(OMD_PKG)
+    expect(existsSync(join(testDir, 'node_modules', '@sakura12', 'other', 'package.json'))).toBe(true) // 源作用域里的其他包照常可用
+    expect(existsSync(join(testDir, 'node_modules', '.modules.yaml'))).toBe(false)
+    const c = cleanupThrowaway({ sourceDir: src, testDir, workDir: null })
+    expect(c.skipped).toBeNull()
+    expect(existsSync(testDir)).toBe(false)
+    expect(existsSync(join(src, 'node_modules', 'a', 'lib', 'index.js')), '源 node_modules 必须完好').toBe(true)
+    expect(JSON.parse(readFileSync(join(src, 'node_modules', ...OMD_PKG.split('/'), 'package.json'), 'utf8')).name, '源里残留的旧链接目录必须原样（自带条目不得写进源）').toBe('stale-link-in-source')
+    expect(existsSync(join(repo, 'package.json')), '工作树必须完好').toBe(true)
+    rmSync(src, { recursive: true, force: true }); rmSync(repo, { recursive: true, force: true })
+  })
+  test.runIf(win)('清理闸：node_modules 之外还藏着一个 junction → 拒绝递归删除、目录保留、链接目标完好；摘掉它之后才能删', () => {
+    const src = mkSrc(), testDir = mkdtempSync(join(tmpdir(), 'omd-tp-test-'))
+    mkdirSync(join(testDir, 'extra'))
+    spawnSync('cmd', ['/c', 'mklink', '/J', join(testDir, 'extra', 'link'), join(src, 'node_modules', 'a')], { encoding: 'utf8' })
+    expect(reparsePointsUnder(testDir)).toEqual([join(testDir, 'extra', 'link')])
+    const c = cleanupThrowaway({ sourceDir: src, testDir, workDir: null })
+    expect(c.skipped).toMatch(/重解析点.*extra/)
+    expect(existsSync(testDir)).toBe(true)
+    expect(existsSync(join(src, 'node_modules', 'a', 'lib', 'index.js'))).toBe(true)
+    expect(rmdirLink(join(testDir, 'extra', 'link'))).toBe(true)
+    expect(existsSync(join(src, 'node_modules', 'a', 'lib', 'index.js')), '摘链接不等于删目标').toBe(true)
+    expect(cleanupThrowaway({ sourceDir: src, testDir, workDir: null }).skipped).toBeNull()
+    rmSync(src, { recursive: true, force: true })
+  })
+  test.runIf(win)('rmdirLink：非链接 → false 且不删；链接 → true；reparsePointsUnder 递归且不跟随', () => {
+    const d = mkdtempSync(join(tmpdir(), 'omd-tp-rl-'))
+    writeFileSync(join(d, 'file.txt'), 'x')
+    expect(rmdirLink(join(d, 'file.txt'))).toBe(false)
+    expect(existsSync(join(d, 'file.txt'))).toBe(true)
+    expect(rmdirLink(join(d, 'missing'))).toBe(true)
+    expect(reparsePointsUnder(d)).toEqual([])
+    rmSync(d, { recursive: true, force: true })
+  })
+  test('ensureOmdInTestProfile：源以 link: 装着且在位 → source、依赖不动；源没装 → own、补 link:<工作树> 与 bundle 条目（已有则不重复）', () => {
+    const src = mkdtempSync(join(tmpdir(), 'omd-tp-src-'))
+    const nm = join(src, 'node_modules', ...OMD_PKG.split('/'))
+    const base = { name: 'dsh-profile-web', dependencies: { other: '1.0.0' }, dsh: { profile: { bundles: ['@deepseek-ai/dsh-base'], patchReload: 'live' } } }
+    const none = ensureOmdInTestProfile({ sourceDir: src, pkg: base, repoRoot: 'D:\\omd\\' })
+    expect(none.mode).toBe('own')
+    expect(none.pkg.dependencies[OMD_PKG]).toBe('link:D:/omd')
+    expect(none.pkg.dependencies.other).toBe('1.0.0')
+    expect(none.pkg.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', OMD_PKG])
+    expect(none.pkg.dsh.profile.patchReload).toBe('live')
+    expect(base.dependencies[OMD_PKG]).toBeUndefined() // 不改入参
+    mkdirSync(nm, { recursive: true }); writeFileSync(join(nm, 'package.json'), '{}')
+    const linked = ensureOmdInTestProfile({ sourceDir: src, pkg: { ...base, dependencies: { ...base.dependencies, [OMD_PKG]: 'link:D:/elsewhere' } }, repoRoot: 'D:\\omd\\' })
+    expect(linked.mode).toBe('source')
+    expect(linked.pkg.dependencies[OMD_PKG]).toBe('link:D:/elsewhere')
+    // 声明了 link: 但 node_modules 里不在位（升级把链接摘了）→ own
+    rmSync(nm, { recursive: true, force: true })
+    expect(ensureOmdInTestProfile({ sourceDir: src, pkg: { ...base, dependencies: { ...base.dependencies, [OMD_PKG]: 'link:D:/omd' } }, repoRoot: 'D:/omd' }).mode).toBe('own')
+    rmSync(src, { recursive: true, force: true })
+  })
+  test('readDefaultModel / withDefaultModel：只改 agent-default-model 那一块的 provider 与 model，其余行逐字节不变；没有该块 → ok:false 原文', () => {
+    const patch = [
+      'models: []',
+      '- id: agent-default-model',
+      '  name: "@deepseek-ai/dsh-agent-default-model"',
+      '  config:',
+      '    provider: minimax-cn',
+      '    model: MiniMax-M3',
+      '- id: subagent-model-selection-settings',
+      '  config:',
+      '    allowedModels:',
+      '      - provider: sakura',
+      '        model: other-model', // 与要改写的值不同：跨块改写才会在这里露出来
+    ].join('\r\n')
+    expect(readDefaultModel(patch)).toEqual({ provider: 'minimax-cn', model: 'MiniMax-M3' })
+    const r = withDefaultModel(patch, 'sakura', 'k3')
+    expect(r.ok).toBe(true)
+    expect(readDefaultModel(r.text)).toEqual({ provider: 'sakura', model: 'k3' })
+    expect(r.text.split('\r\n').filter((l) => l.includes('model:'))).toEqual(['    model: k3', '        model: other-model']) // 后一块逐字不变
+    expect(r.text.startsWith('models: []\r\n- id: agent-default-model\r\n  name: "@deepseek-ai/dsh-agent-default-model"\r\n  config:')).toBe(true)
+    const providers = [
+      '- id: llm-pi-ai', '  config:', '    providers:', '      sakura:', '        apiKeyEnv: SAKURA_API_KEY',
+      '        fallbackRoutes:',
+      '          - id: not-a-model', // provider 下别的同层列表：不是模型
+      '        models:',
+      '          - id: glm-5.4',
+      '            name: glm-5.4',
+      '          - id: MiniMax-M4   # 注释',
+      '        extraRoutes:',
+      '          - id: also-not-a-model', // models 之后的另一个同级列表
+      '      minimax-cn:',
+      '        models:',
+      '          - id: MiniMax-M3',
+      '',
+    ].join('\n')
+    expect(readProviderModels(providers, 'sakura')).toEqual(['glm-5.4', 'MiniMax-M4'])
+    expect(readProviderModels(providers, 'minimax-cn')).toEqual(['MiniMax-M3'])
+    expect(readProviderModels(providers, 'nope')).toEqual([])
+    expect(readProviderModels(providers.replace('      sakura:', '      other:'), 'sakura')).toEqual([]) // 只认 providers 下的键
+    const noBlock = withDefaultModel('- id: other\n  config:\n    provider: x\n', 'sakura', 'k3')
+    expect(noBlock.ok).toBe(false)
+    expect(readDefaultModel(noBlock.text)).toBeNull()
+  })
+})
+

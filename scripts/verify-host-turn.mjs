@@ -18,7 +18,7 @@ import { join, basename } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
-import { FatalError, assertDistinctProfiles, cleanupThrowaway, fatal, resolveSeamsDir } from './lib/throwaway-profile.mjs'
+import { FatalError, assertDistinctProfiles, cleanupThrowaway, fatal, resolveSeamsDir, ensureOmdInTestProfile, linkOwnNodeModules, readDefaultModel, withDefaultModel, readProviderModels, OMD_PKG } from './lib/throwaway-profile.mjs'
 
 // ---- 参数 ----
 const argv = process.argv.slice(2)
@@ -58,8 +58,6 @@ catch (e) { if (e instanceof FatalError) { console.error('FATAL ' + e.message); 
 if (!existsSync(DSH_BIN)) die('宿主 bin 不存在：' + DSH_BIN + '（可用 DSH_HOST_ROOT 指定 @deepseek-ai/dsh 目录）');
 if (!existsSync(WEB)) die('源 profile 不存在：' + WEB);
 const pkg = JSON.parse(readFileSync(join(WEB, 'package.json'), 'utf8'));
-const omdSpec = (pkg.dependencies || {})['@sakura12/oh-my-deepseekharness'];
-check('源 profile ' + SRC_PROFILE + ' 以 link: 装着 omd（跑的是工作树代码）', typeof omdSpec === 'string' && /^link:/i.test(omdSpec), String(omdSpec));
 
 // ---- 1. 一次性 profile ----
 if (existsSync(TEST)) cleanupThrowaway({ sourceDir: WEB, testDir: TEST, workDir: null }) // 残留清理（junction 先删链接）
@@ -67,12 +65,31 @@ mkdirSync(TEST, { recursive: true });
 for (const file of ['cordis.patch.yml', 'cordis.yml', 'pnpm-workspace.yaml', 'compatibility.json']) {
   if (existsSync(join(WEB, file))) writeFileSync(join(TEST, file), readFileSync(join(WEB, file)));
 }
-const testPkg = { ...pkg, name: 'dsh-profile-' + TEST_PROFILE };
-testPkg.dsh = { ...pkg.dsh, profile: { ...pkg.dsh?.profile, bundles: (pkg.dsh?.profile?.bundles || []).map(b => b === '@deepseek-ai/dsh-web-app' ? '@deepseek-ai/dsh-headless' : b) } };
+
+// 默认路由凭据（2026-12-17）：宿主升级后 web profile 的默认模型换成 minimax-cn，而这里的凭据兜底只认 SAKURA_API_KEY。
+// 该路由的密钥不在环境里时，只在「一次性 profile 的 patch」里把默认路由改到 sakura——不碰源 profile；有密钥则沿用用户的默认模型。
+const GATE_MODEL = (() => { const ms = readProviderModels(readFileSync(join(TEST, 'cordis.patch.yml'), 'utf8'), 'sakura'); return ms.includes('glm-5.4') ? 'glm-5.4' : ms[0] })(); // 该 provider 真配置了的模型，不写死（k3 曾被 UNKNOWN_MODEL 打回）
+const curModel = readDefaultModel(readFileSync(join(TEST, 'cordis.patch.yml'), 'utf8'));
+if (curModel && curModel.provider !== 'sakura' && !process.env[curModel.provider.toUpperCase().replace(/[^A-Z0-9]/g, '_') + '_API_KEY']) {
+  const swapped = withDefaultModel(readFileSync(join(TEST, 'cordis.patch.yml'), 'utf8'), 'sakura', GATE_MODEL);
+  if (!swapped.ok) die('cordis.patch.yml 里找不到 agent-default-model 条目，无法切换默认路由');
+  writeFileSync(join(TEST, 'cordis.patch.yml'), swapped.text);
+  console.log('INFO  默认路由 ' + curModel.provider + '/' + curModel.model + ' 在本环境没有凭据：一次性 profile 本轮改用 sakura/' + GATE_MODEL);
+}
+const omd = ensureOmdInTestProfile({ sourceDir: WEB, pkg, repoRoot: REPO }); // 门不依赖「源 profile 恰好装着 omd」
+if (omd.mode === 'source') check('源 profile ' + SRC_PROFILE + ' 以 link: 装着 omd（跑的是工作树代码）', /^link:/i.test(String(omd.sourceSpec)), String(omd.sourceSpec));
+else console.log('INFO  源 profile 未装 omd（' + omd.sourceSpec + '）：一次性 profile 自带 node_modules 并 link 工作树 ' + REPO);
+const testPkg = { ...omd.pkg, name: 'dsh-profile-' + TEST_PROFILE };
+testPkg.dsh = { ...pkg.dsh, profile: { ...pkg.dsh?.profile, bundles: (omd.pkg.dsh?.profile?.bundles || []).map(b => b === '@deepseek-ai/dsh-web-app' ? '@deepseek-ai/dsh-headless' : b) } };
 writeFileSync(join(TEST, 'package.json'), JSON.stringify(testPkg, null, 2));
-const mk = spawnSync('cmd', ['/c', 'mklink', '/J', join(TEST, 'node_modules'), join(WEB, 'node_modules')], { encoding: 'utf8' });
-if (!existsSync(join(TEST, 'node_modules', '@sakura12', 'oh-my-deepseekharness', 'package.json'))) die('junction 创建失败：' + (mk.stderr || mk.stdout));
-check('一次性 profile ' + TEST_PROFILE + ' 就绪（patch 层 + node_modules junction）', true);
+if (omd.mode === 'source') {
+  const mk = spawnSync('cmd', ['/c', 'mklink', '/J', join(TEST, 'node_modules'), join(WEB, 'node_modules')], { encoding: 'utf8' });
+  if (!existsSync(join(TEST, 'node_modules', '@sakura12', 'oh-my-deepseekharness', 'package.json'))) die('junction 创建失败：' + (mk.stderr || mk.stdout));
+} else {
+  linkOwnNodeModules({ sourceDir: WEB, testDir: TEST, extras: [{ name: OMD_PKG, target: REPO }] });
+  if (!existsSync(join(TEST, 'node_modules', ...OMD_PKG.split('/'), 'package.json'))) die('自带 node_modules 里没有 omd');
+}
+check('一次性 profile ' + TEST_PROFILE + ' 就绪（patch 层 + node_modules：' + (omd.mode === 'source' ? '整体 junction' : '源条目 junction + 工作树 omd') + '）', true);
 
 // ---- 2. 凭据（进程内读 vault，绝不打印）----
 let env = { ...process.env };
@@ -99,7 +116,7 @@ console.log('== 日志：' + LOG);
 
 const V4_ERROR = 'format v4 message requires a producer-owned source kind';
 check('轮次无 v4 source-kind 报错', !output.includes(V4_ERROR));
-check('轮次有模型输出（exit=' + run.status + '）', /\S/.test((run.stdout || '').trim()));
+check('轮次有模型输出（exit=' + run.status + '）', /\S/.test((run.stdout || '').trim()) && !/\b(UNKNOWN_MODEL|MISSING_CREDENTIAL|INVALID_CREDENTIAL)\b/.test(output)); // 报错文本不算输出（2026-12-17：UNKNOWN_MODEL 的回显曾让这条恒绿）
 check('插件树无加载失败', !/plugin tree failed/.test(output));
 const pendingBlock = (output.match(/did not activate([\s\S]*)/) || ['', ''])[1];
 const pending = pendingBlock.split('\n').filter(l => l.includes('pending (waiting')).map(l => l.trim());
@@ -155,7 +172,7 @@ if (!archive) {
 // ---- 5. 收尾：先删 junction（rmdir），再删目录（统一走 cleanupThrowaway；--keep 只删 junction 保留目录）----
 if (KEEP) { if (existsSync(join(TEST, 'node_modules'))) spawnSync('cmd', ['/c', 'rmdir', join(TEST, 'node_modules')], { encoding: 'utf8' }); rmSync(work, { recursive: true, force: true }) }
 else cleanupThrowaway(cleanupArgs());
-check('web profile 的真实 node_modules 完好（junction 只删链接）', existsSync(join(WEB, 'node_modules', '@sakura12', 'oh-my-deepseekharness', 'package.json')) && existsSync(join(WEB, 'node_modules', 'dsh-file-mount', 'lib', 'index.js')));
+check('web profile 的真实 node_modules 完好（跑前跑后一个样；清理只删链接）', existsSync(join(WEB, 'node_modules', '@sakura12', 'oh-my-deepseekharness', 'package.json')) === omd.inTree && existsSync(join(WEB, 'node_modules', 'dsh-file-mount', 'lib', 'index.js')));
 if (!KEEP) check('一次性 profile 已清理', !existsSync(TEST));
 
 console.log(failures === 0 ? 'ALL CHECKS PASSED' : failures + ' CHECK(S) FAILED');

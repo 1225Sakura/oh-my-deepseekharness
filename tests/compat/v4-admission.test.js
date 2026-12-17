@@ -29,8 +29,8 @@ const userMsg = text => ({ role: 'user', content: [{ type: 'text', text }], sour
 
 describe.skipIf(oracle.skip)('宿主真准入 oracle：omd 注入消息过 session format v4 两道门（写期行 + 恢复期）', () => {
   let createUserMessage
-  test('前置：宿主可定位，且其 dsh-llm 真模块可加载（0.2.x 线；具体版本的钉死归 package-peer-range 对真宿主断言）', async () => {
-    expect(oracle.version).toMatch(/^0\.2\./)
+  test('前置：宿主可定位，且其 dsh-llm 真模块可加载（0.2.x / 0.3.x 线；具体版本的钉死归 package-peer-range 对真宿主断言）', async () => {
+    expect(oracle.version).toMatch(/^0\.(2|3)\./) // 0.3.0 线 2026-12-17 经预飞行纳入
     ;({ createUserMessage } = await loadHostModule(oracle.root, 'dsh-llm'))
     expect(typeof createUserMessage).toBe('function')
   })

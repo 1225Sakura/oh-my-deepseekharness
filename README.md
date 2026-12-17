@@ -1,6 +1,6 @@
 # oh-my-dsh (omd)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 567 passed](https://img.shields.io/badge/tests-567%20passed-brightgreen)](./tests)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 573 passed](https://img.shields.io/badge/tests-573%20passed-brightgreen)](./tests)
 
 **DeepSeek Harness 的多智能体编排层** —— OMC / OMX 编排理念的 dsh 宿主适配实现。
 Multi-agent orchestration layer for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), adapted from:
@@ -24,7 +24,7 @@ dsh plugin --profile <profile> add /path/to/oh-my-deepseekharness
 
 > `<profile>` 是 dsh 的隔离配置/插件组合单元（本机如 `web`）；`dsh plugin` 实为转发 pnpm 到该 profile 目录，add/remove 均用 npm 包名。**装完必须重启或重载 profile**（重开 `dsh web`）再开新会话，插件树才会重载生效——然后在会话里输入「setup omd」走安装向导，或直接 `/omd-doctor` 验装。
 
-要求：Node.js ≥ 22.19；**dsh 宿主 `>=0.2.2-rc.1 <0.3.0`**（0.9.0 收窄到 0.2.x 线，0.9.1 抬到真实可用线 0.2.2——team 协议与 `omd_delegate({name})` 依赖 0.2.2 的 subagent-names；实装 0.2.2-rc.5 实测全绿；0.2.3-alpha.4 经**预飞行**验证后纳入——`node scripts/preflight-host.mjs` 在临时目录装新宿主线跑 oracle 与三个真实轮次脚本，全绿才纳入范围；`tests/compat/` 用宿主真模块做准入/seam oracle——宿主 `dsh-app-boot` 用 `includePrerelease:true` 判定 engines，rc 预发布线全部覆盖）。`@deepseek-ai/*` 依赖均为宿主义务（peerDependencies）：硬 inject 的 6 个（tools/skill/system-prompt/commands/storage/subagent）标 `optional:false`，`dsh-llm`/`dsh-storage-domain` 走动态 import 降级路径标 optional（见下文「依赖边界」与 `docs/host-compat.md`）。可选能力依赖（optionalDependencies，缺席显式降级不阻断）：`@ast-grep/napi`（`omd_ast_grep_*`）。LSP 能力自 0.9.0 起走宿主 `ctx.lsp` 能力缝——**dsh 0.2.2-rc.5 未随宿主分发 `@deepseek-ai/dsh-lsp`**，缝缺席时 `omd_lsp_query` 不注册（按能力探测显式降级，`/omd-doctor` 能力矩阵如实说明）。
+要求：Node.js ≥ 22.19；**dsh 宿主 `>=0.2.2-rc.1 <0.3.0-0 || >=0.3.0-rc.3 <0.4.0-0`**（0.9.0 收窄到 0.2.x 线，0.9.1 抬到真实可用线 0.2.2——team 协议与 `omd_delegate({name})` 依赖 0.2.2 的 subagent-names；实装 0.2.2-rc.5 实测全绿；0.2.3-alpha.4 经**预飞行**验证后纳入——`node scripts/preflight-host.mjs` 在临时目录装新宿主线跑 oracle 与三个真实轮次脚本，全绿才纳入范围；`tests/compat/` 用宿主真模块做准入/seam oracle——宿主 `dsh-app-boot` 用 `includePrerelease:true` 判定 engines，rc 预发布线全部覆盖；**0.3.0-rc.3 于 2026-12-17 按同一纪律纳入**——旧范围曾让升级后的宿主拒载 omd，oracle、真实轮次三脚本与放行门在 0.3.0-rc.3 上全绿后以并集放宽，零产品代码改动，见 `docs/host-compat.md` §1.2）。`@deepseek-ai/*` 依赖均为宿主义务（peerDependencies）：硬 inject 的 6 个（tools/skill/system-prompt/commands/storage/subagent）标 `optional:false`，`dsh-llm`/`dsh-storage-domain` 走动态 import 降级路径标 optional（见下文「依赖边界」与 `docs/host-compat.md`）。可选能力依赖（optionalDependencies，缺席显式降级不阻断）：`@ast-grep/napi`（`omd_ast_grep_*`）。LSP 能力自 0.9.0 起走宿主 `ctx.lsp` 能力缝——**dsh 0.2.2-rc.5 未随宿主分发 `@deepseek-ai/dsh-lsp`**，缝缺席时 `omd_lsp_query` 不注册（按能力探测显式降级，`/omd-doctor` 能力矩阵如实说明）。
 
 验装：安装后在会话中输入 `/omd-doctor`（不确定可用入口时先 `/omd` 看速查）。
 
@@ -141,6 +141,12 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 | team 队员心跳 | 5 分钟 | `team.staleAfterMs` | 队员超阈值无 end → 干预面 `stale-teammate` 信号（检测+呈面，绝不自动杀） |
 | 模式状态（ralph/autopilot 等） | 2 小时 | 无（规格 §5.4 定值） | 状态文件超阈值未更新 → HUD/协议判 stale；飞行前扫描 `state.stale` 同口径 |
 
+### 迁移说明 / Migration（2026-12-17，对 dsh 0.3.0-rc.3）
+
+1. **0.3.0 宿主线纳入**：宿主升到 0.3.0-rc.3 后，旧范围 `>=0.2.2-rc.1 <0.3.0-0` 把 omd 挡在外面（`incompatible-version`），升级还把 profile 里 omd 的条目重写掉了。按「先收窄挡住 → 预飞行 → 再纳入」：oracle 真模块判据全绿、真实轮次三脚本（注入落盘 / autopilot 激活与 `/omd-cancel` / `omd_delegate` 派发）ALL PASS、放行门 ALL PASS，范围以并集放宽到 `>=0.2.2-rc.1 <0.3.0-0 || >=0.3.0-rc.3 <0.4.0-0`。**零产品代码改动**；面板读的 10 个官方投影键在位。
+2. **真实轮次门不再依赖源 profile 的安装状态**（`scripts/lib/throwaway-profile.mjs`）：一次性 profile 自带 node_modules 并 link 工作树的 omd；默认路由的密钥不在环境里时只在一次性 profile 里切到有凭据的 provider（模型从 patch 读，不写死）；「有模型输出」不再被报错回显蒙混；清理统一为「先摘链接 → 无重解析点 → 才递归删」。
+3. **装回 profile**：`dsh plugin --profile <name> add <本地路径>` 后重启宿主（本次升级把 omd 的依赖与 bundle 条目从 profile 里摘掉了，需重新安装）。
+
 ### 迁移说明 / Migration（0.9.1 兼容加固，对 dsh 0.2.2-rc.5）
 
 1. **peer/engines 范围如实 + 预飞行纪律**：`engines.dsh` 与全部 `@deepseek-ai/dsh-*` peer 从 `>=0.2.0-rc.1` 改为 `>=0.2.2-rc.1 <0.3.0-0`——下限抬到真实可用线 0.2.2（team 协议/`omd_delegate({name})` 依赖 0.2.2 的 subagent-names）；0.2.3 线**先收窄挡住、预飞行全绿后再纳入**（`scripts/preflight-host.mjs`：临时目录装新宿主线 → oracle 65/65 + 三个真实轮次脚本全绿，omd 零产品代码改动；实测要点与逐条处置见 `docs/host-compat.md` §1.1）；`dsh-subagent` 进 peer 清单；`peerDependenciesMeta` 如实——硬 inject 的 6 包 `optional:false`，只有 `dsh-llm`/`dsh-storage-domain` 保持 optional。
@@ -215,7 +221,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 ## 开发 / Development
 
 ```bash
-npm test            # vitest 全量（61 files / 567 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
+npm test            # vitest 全量（61 files / 573 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
 npm run test:watch
 ```
 

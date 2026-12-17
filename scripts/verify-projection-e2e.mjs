@@ -22,7 +22,9 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync
 import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { FatalError, assertDistinctProfiles, cleanupThrowaway, killTree, fatal, resolveSeamsDir } from './lib/throwaway-profile.mjs';
+import { fileURLToPath } from 'node:url';
+import { FatalError, assertDistinctProfiles, cleanupThrowaway, killTree, fatal, resolveSeamsDir, rmdirLink, reparsePointsUnder, linkOwnNodeModules, ensureOmdInTestProfile, OMD_PKG } from './lib/throwaway-profile.mjs';
+const REPO = fileURLToPath(new URL('..', import.meta.url));
 
 // 探针插件源码（在一次性 profile 的 node_modules 里落成 omd-probe/index.js）
 const PROBE_SOURCE = "// 探针插件：注册一个带 wire 的会话投影；证据写进 config.evidencePath 指定的文件（不依赖路由是否注册成功），并尽力注册回环路由。\nimport { z } from 'zod';\nimport { writeFileSync } from 'node:fs';\nexport const name = 'omd-probe';\nexport const inject = ['sessionProjections', 'webServer'];\nconst State = z.object({ count: z.number(), types: z.record(z.string(), z.number()) });\nconst View = z.object({ count: z.number(), types: z.record(z.string(), z.number()) });\nexport function apply(ctx, config) {\n  const evidence = { registered: false, key: 'omdProbe', error: null, routeError: null, since: null, disposed: false, sawEventTypes: [] };\n  const flush = () => { try { if (config && config.evidencePath) writeFileSync(config.evidencePath, JSON.stringify(evidence, null, 1)); } catch { /* 证据写盘失败只能靠路由 */ } };\n  flush();\n  try {\n    const web = ctx.webServer ?? (typeof ctx.get === 'function' ? ctx.get('webServer') : undefined);\n    web.register({ kind: 'exact', path: '/omd-probe/evidence.json', handler: async (req, res) => { const body = JSON.stringify(evidence); res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(body); } });\n  } catch (e) { evidence.routeError = String((e && e.message) || e); flush(); }\n  const pending = Promise.resolve().then(() => ctx.sessionProjections.register({\n    key: 'omdProbe', stateSchema: State, stateVersion: 1,\n    init: () => ({ count: 0, types: {} }),\n    apply: (state, event) => { const t = String((event && event.type) || '?'); if (evidence.sawEventTypes.length < 40) evidence.sawEventTypes.push(t); const types = Object.assign({}, state.types); types[t] = (types[t] || 0) + 1; return { count: state.count + 1, types }; },\n    wire: { viewSchema: View, view: (s) => ({ count: s.count, types: s.types }), summary: false },\n  }));\n  ctx.effect(() => () => { pending.then((h) => h.dispose()).then(() => { evidence.disposed = true; flush(); }, () => {}); }, 'omd-probe: projection');\n  pending.then(() => { evidence.registered = true; evidence.since = new Date().toISOString(); }, (e) => { evidence.error = String((e && e.stack) || e).slice(0, 600); });\n  pending.then(flush, flush);\n}\n";
@@ -48,13 +50,7 @@ let failures = 0, child = null, work = null;
 const junctions = [];
 function check(name, ok, detail) { if (ok) console.log('PASS  ' + name + (detail ? ' — ' + detail : '')); else { failures++; console.log('FAIL  ' + name + (detail ? ' — ' + detail : '')); } }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-function rmdirLink(p) { // 只删链接本身；返回是否已不存在
-  try {
-    if (!lstatSync(p).isSymbolicLink()) return false;
-    const r = spawnSync('cmd', ['/c', 'rmdir', p], { encoding: 'utf8' });
-    return r.status === 0 && !existsSync(p);
-  } catch { return true; /* 已不存在 */ }
-}
+// rmdirLink / reparsePointsUnder：来自 scripts/lib/throwaway-profile.mjs（2026-12-17 抽出，三个轮次脚本共用）
 function stopOwnInstance() { // 摘 junction 之前先停自己起的实例：链接删不掉往往正是因为实例还开着句柄（独立评审 2026-12-12 LOW）
   if (!child || child.exitCode !== null) return;
   killTree(child.pid);
@@ -69,21 +65,13 @@ function removeOwnJunctions() { // 先 rmdir 自己建的 junction（只删链�
 }
 function clearStaleProfile() { // 启动时清上次（可能被硬杀）留下的 profile：先摘 node_modules 顶层的链接，再过同一道闸，才允许递归删
   const nm = join(TEST, 'node_modules');
-  if (existsSync(nm)) for (const e of readdirSync(nm)) rmdirLink(join(nm, e.name));
+  if (existsSync(nm)) for (const p of reparsePointsUnder(nm)) rmdirLink(p); // 自带布局的链接藏在 @scope/ 真目录里：扫子树，不只扫顶层
   assertNoReparse();
 }
 function assertNoReparse() { // 任何递归删除之前的同一道闸：目录里若还有重解析点就拒绝（不清理、硬退出）
   const nm = join(TEST, 'node_modules');
   const left = existsSync(nm) ? reparsePointsUnder(nm) : [];
   if (left.length) { stopOwnInstance(); console.error('FATAL 清理前仍发现重解析点，拒绝递归删除（不清理、硬退出；实例已按精确 PID 停掉）：' + left.slice(0, 5).join(', ')); process.exit(2) }
-}
-function reparsePointsUnder(dir) { // 目录下是否还有重解析点（junction/symlink）——有就不许递归删
-  const out = [];
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const p = join(dir, e.name);
-    try { if (lstatSync(p).isSymbolicLink()) out.push(p); else if (e.isDirectory()) out.push(...reparsePointsUnder(p)); } catch { /* 已消失 */ }
-  }
-  return out;
 }
 const cleanupArgs = () => ({ sourceDir: WEB, testDir: TEST, workDir: work, pid: child && child.exitCode === null ? child.pid : undefined }); // 已退出的 PID 不 taskkill（PID 复用窗口）
 function die(msg) { stopOwnInstance(); removeOwnJunctions(); assertNoReparse(); fatal(msg, cleanupArgs()) } // 致命退出：先停实例，再摘链接，过同一道重解析点复查
@@ -100,18 +88,15 @@ clearStaleProfile(); // 清残留：先摘链接、过重解析点闸，再删
 cleanupThrowaway({ sourceDir: WEB, testDir: TEST, workDir: null })
 mkdirSync(TEST, { recursive: true });
 for (const f of ['cordis.patch.yml', 'cordis.yml', 'pnpm-workspace.yaml', 'compatibility.json']) if (existsSync(join(WEB, f))) writeFileSync(join(TEST, f), readFileSync(join(WEB, f)));
+// omd：源 profile 装着就沿用；没装（2026-12-17 宿主升级重写了 profile）就自带 node_modules 并 link 工作树——门不依赖源 profile 的安装状态
 const pkg = JSON.parse(readFileSync(join(WEB, 'package.json'), 'utf8'));
-writeFileSync(join(TEST, 'package.json'), JSON.stringify({ ...pkg, name: 'dsh-profile-' + TEST_PROFILE }, null, 2));
-const srcModules = join(WEB, 'node_modules'), testModules = join(TEST, 'node_modules');
-mkdirSync(testModules, { recursive: true });
-let linked = 0;
-for (const e of readdirSync(srcModules, { withFileTypes: true })) {
-  if (!e.isDirectory() || e.name === PROBE_PKG) continue; // 顶层文件（.modules.yaml 等）不参与解析；探针名留给自己
-  const link = join(testModules, e.name);
-  const r = spawnSync('cmd', ['/c', 'mklink', '/J', link, join(srcModules, e.name)], { encoding: 'utf8' });
-  if (r.status !== 0) die('junction 创建失败：' + e.name + ' — ' + String(r.stderr || '').slice(0, 200));
-  junctions.push(link); linked++;
-}
+const omd = ensureOmdInTestProfile({ sourceDir: WEB, pkg, repoRoot: REPO });
+console.log('INFO  omd 来源：' + (omd.mode === 'source' ? '源 profile 的 link:' + omd.sourceSpec : '源 profile 未装（' + omd.sourceSpec + '）→ 一次性 profile link 工作树 ' + REPO));
+writeFileSync(join(TEST, 'package.json'), JSON.stringify({ ...omd.pkg, name: 'dsh-profile-' + TEST_PROFILE }, null, 2));
+const testModules = join(TEST, 'node_modules');
+const built = linkOwnNodeModules({ sourceDir: WEB, testDir: TEST, extras: omd.mode === 'own' ? [{ name: OMD_PKG, target: REPO }] : [] });
+for (const l of built.links) junctions.push(l);
+const linked = built.linked;
 const hasZod = existsSync(join(testModules, 'zod', 'package.json'));
 check('一次性 profile 的 node_modules 就位（' + linked + ' 个顶层条目 junction，源 profile 不动）', linked > 50 && hasZod, 'zod=' + hasZod);
 work = mkdtempSync(join(HOME, 'AppData', 'Local', 'Temp', 'omd-projection-e2e-'));
@@ -162,7 +147,7 @@ const sessionId = 'session-' + randomUUID();
 const created = await must('session/create', { request: { cwd: work, sessionId } });
 check('session/create 建会话', typeof created?.sessionId === 'string', created?.sessionId);
 const snapDefault = await must('session/projections', { request: { sessionId } });
-console.log('INFO  session/projections（默认键集）: kind=' + snapDefault?.kind + ' keys=' + JSON.stringify(Object.keys(snapDefault?.values ?? {})).slice(0, 300));
+console.log('INFO  session/projections（默认键集）: kind=' + snapDefault?.kind + ' keys=' + JSON.stringify(Object.keys(snapDefault?.values ?? {})).slice(0, 900) /* 不截太短：面板读的 10 个官方键要能一眼核对 */);
 let snap = snapDefault;
 if (!snapDefault?.values || !(PROBE_KEY in snapDefault.values)) {
   try { snap = await must('session/projections', { request: { sessionId, keys: [PROBE_KEY] } }); console.log('INFO  显式 keys 读取: ' + JSON.stringify(Object.keys(snap?.values ?? {}))); }

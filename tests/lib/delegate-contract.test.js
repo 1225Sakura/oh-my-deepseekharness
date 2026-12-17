@@ -29,7 +29,7 @@ describe.skipIf(oracle.skip)('契约：已安装宿主 dsh-subagent 的运行时
     }
     const detail = 'dsh-subagent ' + version + ' 原型=[' + proto.join(',') + ']'
     // engines 下限 ≥0.2.2-rc.1：唯一受支持的线 = activation 形状（legacy start 回退已退役）
-    expect(semver.satisfies(version, '>=0.2.2-rc.1 <0.3.0-0', { includePrerelease: true }), '宿主线 ' + version + ' 不在 engines 范围内').toBe(true) // 与 package.json 同口径（0.2.10 等双位次版本不会被误判）
+    expect(semver.satisfies(version, '>=0.2.2-rc.1 <0.3.0-0 || >=0.3.0-rc.3 <0.4.0-0', { includePrerelease: true }), '宿主线 ' + version + ' 不在 engines 范围内').toBe(true) // 与 package.json 同口径（0.2.10 等双位次版本不会被误判）
     expect(shape, 'dsh-subagent ' + version + ' 期望 activation 形状，实测原型=[' + proto.join(',') + ']')
       .toEqual({ hasStart: false, hasStartActivation: true, hasGetProvider: true, hasResolveMaxDepth: true, hasList: false })
     expect(detectStartApi(rt.prototype)).toBe('activation')

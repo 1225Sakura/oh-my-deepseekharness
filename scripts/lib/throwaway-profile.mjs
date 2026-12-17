@@ -5,7 +5,10 @@
 // 纪律：① 守卫命中 → 不清理、硬退出；② cleanup 自身再钉一道「testDir 解析后 === sourceDir 即拒绝」；
 //       ③ node_modules 若是链接（junction/symlink）先 rmdir 只删链接，绝不穿透到源 node_modules；
 //       ④ 路径比较按 resolve 后、win32 下大小写无关。
-import { existsSync, lstatSync, rmSync } from 'node:fs';
+//       ⑤ 任何递归删除之前先摘自己建的 junction，再过一道「目录内不得残留重解析点」的闸（2026-12-17 自 verify-projection-e2e 抽入）。
+//       ⑥ 一次性 profile 自带 node_modules（源 node_modules 各顶层目录的 junction + 自己的条目）——源 profile 没装 omd 时门照跑（2026-12-17：
+//          宿主升级重写了 web profile，omd 的 link 被摘掉，三个真实轮次脚本的前提全线失效）。
+import { existsSync, lstatSync, readdirSync, mkdirSync, rmSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -58,6 +61,142 @@ export function assertDistinctProfiles({ sourceName, testName, sourceDir, testDi
 
 function isLink(p) { try { return lstatSync(p).isSymbolicLink() } catch { return false } }
 
+/** 只删链接本身（junction / symlink），绝不穿透；返回链接是否已不存在。 */
+export function rmdirLink(p) {
+  try {
+    if (!lstatSync(p).isSymbolicLink()) return false;
+    const r = spawnSync('cmd', ['/c', 'rmdir', p], { encoding: 'utf8' });
+    return r.status === 0 && !existsSync(p);
+  } catch { return true; /* 已不存在 */ }
+}
+
+/** 目录下（递归，不跟随链接）是否还有重解析点——有就不许递归删。 */
+export function reparsePointsUnder(dir) {
+  const out = [];
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    try { if (lstatSync(p).isSymbolicLink()) out.push(p); else if (e.isDirectory()) out.push(...reparsePointsUnder(p)); } catch { /* 已消失 */ }
+  }
+  return out;
+}
+
+/**
+ * 给一次性 profile 自带一份 node_modules：真目录 + 源 node_modules 每个顶层目录一个 junction + extras（自己的条目，如工作树的 omd）。
+ * 顶层文件（.modules.yaml 等）不参与模块解析，不复制；与 extras 同名的源条目留给 extras。
+ * @returns {{ links: string[], linked: number, extras: number }} links = 建出的链接路径（清理时逐个 rmdir）
+ */
+export function linkOwnNodeModules({ sourceDir, testDir, extras = [] }) {
+  const srcModules = join(sourceDir, 'node_modules'), testModules = join(testDir, 'node_modules');
+  // extras 占用自己的顶层名：非作用域包占该目录名；作用域包（@scope/pkg）占整个 @scope 目录——否则往「源 @scope 的 junction」里建链接
+  // 就是写进源 profile 的 node_modules（2026-12-17 实测：源里留着旧的 omd 链接时 mklink 报「已存在」才没写进去；没有旧链接时就会写进去）
+  const ownTop = new Set(extras.map((x) => x.name.split('/')[0]));
+  const mk = (link, target, label) => {
+    const r = spawnSync('cmd', ['/c', 'mklink', '/J', link, target], { encoding: 'utf8' });
+    if (r.status !== 0 || !existsSync(link)) throw new Error('junction 创建失败：' + label + ' → ' + target + ' — ' + String(r.stderr || r.stdout || '').slice(0, 200));
+  };
+  mkdirSync(testModules, { recursive: true });
+  const links = []; let linked = 0;
+  for (const e of readdirSync(srcModules, { withFileTypes: true })) {
+    if (!e.isDirectory() || ownTop.has(e.name)) continue; // 顶层文件（.modules.yaml 等）不参与解析；extras 的顶层名留给 extras
+    const link = join(testModules, e.name);
+    mk(link, join(srcModules, e.name), e.name);
+    links.push(link); linked++;
+  }
+  for (const x of extras) {
+    const parts = x.name.split('/');
+    if (parts.length === 2) {
+      // 作用域包：@scope 建成真目录；源 @scope 里的其他包各建一个链接，同名旧条目让位给工作树
+      const scopeDir = join(testModules, parts[0]), srcScope = join(srcModules, parts[0]);
+      mkdirSync(scopeDir, { recursive: true });
+      if (existsSync(srcScope)) for (const e of readdirSync(srcScope, { withFileTypes: true })) {
+        if (e.name === parts[1] || !e.isDirectory()) continue;
+        const link = join(scopeDir, e.name);
+        mk(link, join(srcScope, e.name), parts[0] + '/' + e.name);
+        links.push(link); linked++;
+      }
+      const link = join(scopeDir, parts[1]);
+      mk(link, x.target, x.name);
+      links.push(link);
+    } else {
+      const link = join(testModules, x.name);
+      mk(link, x.target, x.name);
+      links.push(link);
+    }
+    if (!existsSync(join(testModules, ...x.name.split('/'), 'package.json'))) throw new Error('自带条目里没有 package.json：' + x.name + ' → ' + x.target);
+  }
+  return { links, linked, extras: extras.length };
+}
+
+export const OMD_PKG = '@sakura12/oh-my-deepseekharness';
+
+/**
+ * 让一次性 profile 里一定有 omd（跑工作树代码）。源 profile 以 link: 装着且 node_modules 里在位 → 沿用（mode 'source'，node_modules 整体 junction）；
+ * 否则 package.json 补依赖 link:<工作树> 与 bundle 条目（mode 'own'，由调用方用 linkOwnNodeModules 自带 node_modules）。
+ * 真实轮次门不得依赖「源 profile 恰好装着 omd」——2026-12-17 宿主升级重写了 profile，三个脚本的前提同时失效。
+ */
+export function ensureOmdInTestProfile({ sourceDir, pkg, repoRoot, name = OMD_PKG }) {
+  const spec = pkg?.dependencies?.[name];
+  const inTree = existsSync(join(sourceDir, 'node_modules', ...name.split('/'), 'package.json')); // 源 node_modules 里有没有这个包（跑前状态，供脚本跑后核对「源没被动过」）
+  const present = typeof spec === 'string' && /^link:/i.test(spec) && inTree;
+  const next = { ...pkg, dependencies: { ...(pkg?.dependencies || {}) } };
+  if (!present) next.dependencies[name] = 'link:' + String(repoRoot).replace(/\\/g, '/').replace(/\/+$/, '');
+  const bundles = pkg?.dsh?.profile?.bundles || [];
+  if (!bundles.includes(name)) next.dsh = { ...pkg?.dsh, profile: { ...pkg?.dsh?.profile, bundles: [...bundles, name] } };
+  return { mode: present ? 'source' : 'own', pkg: next, sourceSpec: spec, inTree };
+}
+
+/** 读 patch 里 agent-default-model 的默认路由（provider / model）；没有该行 → null。 */
+export function readDefaultModel(patchText) {
+  const lines = String(patchText).split(/\r?\n/);
+  const start = lines.findIndex((l) => /^\s*-\s*id:\s*agent-default-model\s*$/.test(l));
+  if (start < 0) return null;
+  let provider = null, model = null;
+  for (let i = start + 1; i < lines.length && !/^\s*-\s*id:/.test(lines[i]); i++) {
+    const p = /^\s+provider:\s*(.+?)\s*$/.exec(lines[i]); if (p) provider = p[1].replace(/^['"]|['"]$/g, '');
+    const m = /^\s+model:\s*(.+?)\s*$/.exec(lines[i]); if (m) model = m[1].replace(/^['"]|['"]$/g, '');
+  }
+  return provider && model ? { provider, model } : null;
+}
+
+/**
+ * 读 patch 里 llm-pi-ai 的 providers.<provider>.models 的模型 id 列表（按出现顺序）。
+ * 真实轮次门切换默认路由时用它挑一个「该 provider 真配置了的」模型——写死模型名会被 UNKNOWN_MODEL 打回（2026-12-17 实测：sakura 没有 k3）。
+ */
+export function readProviderModels(patchText, provider) {
+  const lines = String(patchText).split(/\r?\n/);
+  const esc = String(provider).replace(/[^A-Za-z0-9_-]/g, (c) => '\\' + c);
+  const provRe = new RegExp('^(\\s*)' + esc + ':\\s*$');
+  const start = lines.findIndex((l, i) => provRe.test(l) && lines.slice(Math.max(0, i - 40), i).some((x) => /^\s*providers:\s*$/.test(x)));
+  if (start < 0) return [];
+  const indent = lines[start].match(/^\s*/)[0].length;
+  const out = [];
+  let inModels = false, modelsIndent = -1; // 只收 models: 键之后的条目：provider 块里可能有别的同层列表（回退路由等），深度启发式分不开
+  for (let i = start + 1; i < lines.length; i++) {
+    const l = lines[i], depth = l.match(/^\s*/)[0].length;
+    if (l.trim() && depth <= indent) break; // 回到 provider 键的缩进：块结束
+    if (/^\s*models:\s*$/.test(l)) { inModels = true; modelsIndent = depth; continue }
+    if (!inModels) continue;
+    if (l.trim() && depth <= modelsIndent) { inModels = false; continue } // models: 结束
+    const m = /^\s*-\s*id:\s*['"]?([^'"\s#]+)['"]?\s*(?:#.*)?$/.exec(l);
+    if (m) out.push(m[1]);
+  }
+  return out;
+}
+
+/** 把 patch 里 agent-default-model 的默认路由改写为给定 provider / model（只动这一块）。找不到该块 → ok:false、原文返回。 */
+export function withDefaultModel(patchText, provider, model) {
+  const text = String(patchText);
+  const lines = text.split(/(\r?\n)/); // 保留换行符：奇数下标是分隔符
+  const start = lines.findIndex((l) => /^\s*-\s*id:\s*agent-default-model\s*$/.test(l));
+  if (start < 0) return { ok: false, text };
+  let ok = false;
+  for (let i = start + 2; i < lines.length && !/^\s*-\s*id:/.test(lines[i]); i += 2) { // 内容行在偶数下标（奇数是分隔符）
+    if (/^\s+provider:/.test(lines[i])) { lines[i] = lines[i].replace(/^(\s+provider:).*/, '$1 ' + provider); ok = true }
+    if (/^\s+model:/.test(lines[i])) { lines[i] = lines[i].replace(/^(\s+model:).*/, '$1 ' + model); ok = true }
+  }
+  return { ok, text: ok ? lines.join('') : text };
+}
+
 /** 只杀自己起的子进程树（精确 PID），绝不按名字匹配。 */
 export function killTree(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return;
@@ -77,11 +216,24 @@ export function cleanupThrowaway({ sourceDir, testDir, workDir, pid }) {
   if (isAncestorOrSelf(testDir, sourceDir)) return { skipped: 'test-dir 是 source-dir 的祖先或同一目录（拒绝清理）' };
   killTree(pid);
   const nm = typeof testDir === 'string' ? join(testDir, 'node_modules') : null;
-  if (nm && existsSync(nm) && isLink(nm)) {
-    if (process.platform === 'win32') spawnSync('cmd', ['/c', 'rmdir', nm], { encoding: 'utf8' });
-    else spawnSync('rm', [nm], { encoding: 'utf8' });
+  if (nm && existsSync(nm)) {
+    if (isLink(nm)) { // 整体 junction（源 profile 装着 omd 的旧布局）：只删链接
+      if (process.platform === 'win32') spawnSync('cmd', ['/c', 'rmdir', nm], { encoding: 'utf8' });
+      else spawnSync('rm', [nm], { encoding: 'utf8' });
+    } else {
+      // 自带布局（真目录 + junction）：把 node_modules 子树里仍是链接的条目都摘掉（顶层，以及 @scope/ 真目录里的）——只删链接，不穿透
+      try { for (const p of reparsePointsUnder(nm)) rmdirLink(p); } catch { /* 已消失 */ }
+    }
   }
-  if (typeof testDir === 'string') rmSync(testDir, { recursive: true, force: true });
+  if (typeof testDir === 'string') {
+    if (existsSync(testDir)) {
+      // 递归删除前的闸：目录里若还有重解析点就拒绝（不清理、如实报告）——绝不给 rmSync 穿越到源目录的机会
+      let left = [];
+      try { left = reparsePointsUnder(testDir); } catch { /* 已消失 */ }
+      if (left.length) return { skipped: 'test-dir 内仍有重解析点，拒绝递归删除：' + left.slice(0, 3).join(', ') };
+    }
+    rmSync(testDir, { recursive: true, force: true });
+  }
   if (typeof workDir === 'string' && !samePath(workDir, sourceDir)) rmSync(workDir, { recursive: true, force: true });
   return { skipped: null };
 }

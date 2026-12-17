@@ -13,7 +13,7 @@
 
 - 快照锚（`git describe --tags` 实证，2026-12-09 复核）：OMC = tag **v5.8.10**（HEAD `a1ae209c2`）；OMX = tag **v0.22.53**（HEAD `f00658bf`）。快照自 v5.7.0 / v0.21.9 升级，形态卡 `docs/upstream-form-omc.md` / `docs/upstream-form-omx.md` 同轮更新。
 - 上游权威数字复核（`node scripts/audit-upstream-forms.mjs`，与形态卡逐字段一致）：OMC skills **85**（v5.7.0→v5.8.10 **+37、零删除**；agents/commands 名册零增删）｜hooks **30 条注册**（15 matcher / 11 事件类型，v5.7.0 时为 14 matcher；hooks.json +189/−61 行）｜agents **19**｜commands **21**；OMX root skills **29**（0.21.9→0.22.53 零增删；844 个提交全在 Rust 运行时/桥接面）。
-- omd 侧实测（2026-12-09，master `6b44a25` + 独立评审修复）：`assets/skills/` **50 目录**（双语——2026-12-10 移植 `blast-radius` / `fix-ci`）｜`assets/agents/` **66 文件**（33 角色×双语）｜工具 **38 定义**（状态面 28 + 直注 10；默认注册 33（有 `ctx.lsp` 缝）/ 32（无缝——`omd_trace_*`×4 与 `omd_events_read` 配置默认关））｜斜杠命令 3（`/omd` `/omd-doctor` `/omd-cancel`）｜tests **61 文件 / 567 tests 全绿**；宿主兼容线 `>=0.2.2-rc.1 <0.3.0-0`（0.2.2-rc.5 实装全绿；0.2.3-alpha.4 经 `scripts/preflight-host.mjs` 预飞行全绿后纳入，零产品代码改动）。
+- omd 侧实测（2026-12-09，master `6b44a25` + 独立评审修复）：`assets/skills/` **50 目录**（双语——2026-12-10 移植 `blast-radius` / `fix-ci`）｜`assets/agents/` **66 文件**（33 角色×双语）｜工具 **38 定义**（状态面 28 + 直注 10；默认注册 33（有 `ctx.lsp` 缝）/ 32（无缝——`omd_trace_*`×4 与 `omd_events_read` 配置默认关））｜斜杠命令 3（`/omd` `/omd-doctor` `/omd-cancel`）｜tests **61 文件 / 573 tests 全绿**；宿主兼容线 `>=0.2.2-rc.1 <0.3.0-0 || >=0.3.0-rc.3 <0.4.0-0`（0.2.2-rc.5 实装全绿；0.2.3-alpha.4 与 0.3.0-rc.3 均经 `scripts/preflight-host.mjs` 预飞行全绿后纳入，零产品代码改动）。
 - 口径声明：①本节为**当前权威段**，v0.4.4 及更早重基线节原样保留为历史存档（其数字只反映各自时点）；②上游新增能力的裁决沿用「先证明再纳入」——能映射到宿主缝的才移植，其余台账化；③计数以 `tests/docs/upstream-forms.test.js` 两层门为准。
 
 ## 总览计数（45 点 + 上游新增评估行）
