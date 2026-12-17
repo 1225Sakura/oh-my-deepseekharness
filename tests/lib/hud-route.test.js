@@ -9,6 +9,7 @@ import { recordRouteEvent } from '../../lib/events.js'
 const MOCK_TABLE = (() => { const m = new Map(); return { get: k => m.get(k), put: async (k, v) => { m.set(k, v) }, delete: async k => m.delete(k), keys: () => [...m.keys()] } })()
 import { makeStateTools } from '../../lib/state/tools/state.mjs'
 import { makeNotepadTools } from '../../lib/state/tools/notepad.mjs'
+import { makeHandoffTools } from '../../lib/state/tools/handoff.mjs'
 
 function mockRes() {
   const r = { status: null, headers: null, body: null }
@@ -270,3 +271,30 @@ test('0.9.0 干预面：hudSnapshot 携 interventions → detail.interventions +
     expect(JSON.parse(res2.body).detail.interventions).toBeUndefined()
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
+
+test('hud-cockpit P4 编队泳道：team 模式活跃 → detail.handoffs = 已写交接的阶段名（安全名、≤40 字、≤12 个）；无 team 模式 / 无交接 / 坏目录 → 不注入；顶层键集不变', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
+  const other = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
+  try {
+    const env = { stateDir: '.omd', table: MOCK_TABLE }
+    const ho = makeHandoffTools({ stateDir: '.omd' })
+    const five = { decided: 'd', rejected: 'r', risks: 'k', files: 'f', remaining: 'm' }
+    await makeStateTools(env).write({ cwd, sessionId: 's1', mode: 'team', state: { active: true, current_phase: 'team-exec', iteration: 1 } })
+    const none = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE })
+    expect(none.detail.handoffs).toBeUndefined() // team 活跃但还没写交接
+    await ho.write({ cwd, stage: 'team-plan', sections: five })
+    await ho.write({ cwd, stage: 'team-prd', sections: five })
+    await writeFile(join(cwd, '.omd', 'handoffs', 'README.md'), 'not a stage', 'utf8')
+    const s = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE })
+    expect(s.detail.handoffs).toEqual(['team-plan', 'team-prd']) // README 不进
+    expect(Object.keys(s).sort()).toEqual(['at', 'card', 'cwd', 'detail', 'lastActivity', 'modeCatalog', 'ok', 'preset', 'summary', 'toolCalls']) // handoffs 只进 detail
+    // 非 team 模式：同样的交接文档不下发
+    await makeStateTools(env).write({ cwd: other, sessionId: 's2', mode: 'autopilot', state: { active: true, current_phase: 'execution', iteration: 1 } })
+    await ho.write({ cwd: other, stage: 'team-plan', sections: five })
+    expect((await hudSnapshot({ cwd: other, stateDir: '.omd', stateTable: MOCK_TABLE })).detail.handoffs).toBeUndefined()
+    // team 已失败：不下发
+    await makeStateTools(env).write({ cwd, sessionId: 's1', mode: 'team', state: { active: false, state: 'failed', current_phase: 'team-exec', iteration: 1 } })
+    expect((await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE })).detail.handoffs).toBeUndefined()
+  } finally { await rm(cwd, { recursive: true, force: true }); await rm(other, { recursive: true, force: true }) }
+})
+

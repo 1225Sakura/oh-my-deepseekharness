@@ -130,6 +130,13 @@ const OUTLINE = [
   { turn: 14, seq: 99, prompt: '更新镜子，加带时间线的场景，过一遍尺子', response: '' },
 ]
 const ALL_FACES = { goal: GOAL, todos: TODOS, userQuestions: QUESTIONS, subagent: null, subagentTiming: null, tokenUsage: USAGE, modelSelection: MODEL, omdActivity: ACTIVITY, turnOutline: OUTLINE }
+// P4：team 模式状态（编队泳道的原料）与队员名单
+const teamMode = { mode: 'team', label: '编队', sessionId: 's1', state: 'active', iteration: 2, current_phase: 'team-exec', active_agents: ['w-1', 'w-2'], updatedAt: '2026-12-17T04:20:00.000Z', stale: false, prompt_echo: '用 team 做 hud-cockpit P4 收口' }
+const TEAMMATES = { scope: 'session', items: [
+  { name: 'builder-a', id: 'sub-1', running: true, seconds: 812, stopReason: null },
+  { name: 'builder-b', id: 'sub-2', running: true, seconds: 305, stopReason: null },
+  { name: 'batch-reviewer', id: 'sub-3', running: false, seconds: 1240, stopReason: 'completed' },
+] }
 const snap = (over) => ({ ok: true, cwd: 'D:/omd', at: NOW, summary: idleSummary, card: '[omd] 编排状态', preset: 'focused', detail: { primary: null, modes: [], tier: 'ok' }, modeCatalog: [{ mode: 'autopilot', label: '自动驾驶', hint: 'autopilot <你的任务>' }, { mode: 'ralph', label: 'Ralph 循环', hint: 'ralph: <任务>' }, { mode: 'team', label: '团队', hint: '用 team 做 <任务>' }, { mode: 'ralplan', label: '共识规划', hint: '用 ralplan 规划 <主题>' }, { mode: 'deep-interview', label: '深度访谈', hint: '用 deep-interview 访谈 <主题>' }], ...over })
 const idleDetail = (over) => ({ primary: null, modes: [], tier: 'ok', lastActivity: { mode: 'ralph', updatedAt: '2026-12-11T08:10:00.000Z' }, ...over })
 const activeDetail = (over) => ({ primary: 'ralph', modes: [ralph, minor], tier: 'ok', prd: { total: 6, done: 3, current: 'S2 评审修复' }, ...over })
@@ -146,6 +153,9 @@ const SCENES = [
   { id: 'cockpit-needs', title: '驾驶舱 · 活跃 · focused · 待回答的提问 + 干预信号（P1）', snap: snap({ summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 2, todo: { working: 1, priority: 2, manual: 0 } }, detail: { ...activeDetail({ counts: COUNTS, context: CX }), interventions: [{ code: 'repeated-error', severity: 'warn', message: '同一错误已出现 3 次（协议阈值 3：同错误 3 次提前停——换策略而非重试）' }] } }), props: () => propsWith(true, { goal: GOAL, todos: TODOS, userQuestions: QUESTIONS }) },
   { id: 'subagent-session', title: '驾驶舱 · 子代理会话 · focused · 身份与计时（P1）', snap: snap({ summary: { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 0, manual: 0 } }, detail: { primary: null, modes: [], tier: 'ok', counts: COUNTS, context: CX } }), props: () => propsWith(true, { subagent: SUBAGENT, subagentTiming: SUBAGENT_TIMING, tokenUsage: USAGE }) },
   { id: 'timeline-idle', title: '驾驶舱 · 空闲 · focused · 活动时间线 + 已加载技能（P3）', snap: snap({ detail: idleDetail({ counts: COUNTS, context: CX }) }), props: () => propsWith(true, { goal: GOAL, todos: TODOS, tokenUsage: USAGE, omdActivity: ACTIVITY, turnOutline: OUTLINE }) },
+  { id: 'team-lanes', title: '驾驶舱 · team 活跃 · focused · 编队泳道（P4）', snap: snap({ summary: { mode: 'team', round: 2, story: 'team-exec', agents: 3, todo: { working: 2, priority: 1, manual: 0 } }, detail: { ...activeDetail({ counts: COUNTS, context: CX }), modes: [teamMode, ralph], handoffs: ['team-plan', 'team-prd'], teammates: TEAMMATES } }), props: liveProps },
+  { id: 'settings-open', title: '驾驶舱 · 设置卡：预设切换 + 卡片显示开关（P4）', mirror: 'settings' },
+  { id: 'stress-three', title: '压测 · 三个会话同时挂载 · full · 全部投影 + 队员 + 时间线（P4）', sessions: 3, snap: snap({ preset: 'full', summary: { mode: 'ralph', round: 3, story: 'S2 评审修复', agents: 3, todo: { working: 3, priority: 4, manual: 1 } }, detail: { ...fullDetail(activeDetail), handoffs: ['team-plan', 'team-prd'], teammates: TEAMMATES }, toolCalls: { total: 12, byTier: { low: 6, medium: 4, high: 2, explicit: 0 }, fallbackCount: 1 } }), props: () => propsWith(true, ALL_FACES) },
   { id: 'loading', title: '加载中', snap: null, props: liveProps },
   { id: 'error', title: '数据面不可用', snap: null, err: 'HTTP 404', props: liveProps },
 ]
@@ -153,7 +163,9 @@ const SCENES = [
 const page = (title, body, dark, lang = 'zh-CN') => '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><title>' + esc(title) + '</title>' +
   '<style>' + inlineCss(['base.css', 'design-platform.css', 'focus.css']) + '\n' + BUNDLE_CSS + '</style>' +
   '<style>body{margin:0;background:var(--dsw-alias-bg-layer-2,#f6f8fa);font-family:var(--dsw-font-family);}</style></head><body' + (dark ? ' data-ds-dark-theme=""' : '') + '>' + body + '</body></html>'
-const pane = (s, html, i) => '<section class="scene"><h1>' + i + '. ' + esc(s.title) + ' <code>' + s.id + '</code></h1><div class="pane">' + html + '</div></section>'
+const section = (s, inner, i) => '<section class="scene"><h1>' + i + '. ' + esc(s.title) + ' <code>' + s.id + '</code></h1>' + inner + '</section>'
+const paneHtml = (html) => '<div class="pane">' + html + '</div>'
+const pane = (s, html, i) => section(s, paneHtml(html), i)
 const sceneCss = (width, min) => '.scene{margin:24px}.scene>h1{font-size:13px;font-weight:600;color:#57606a;margin:0 0 8px}.scene>h1 code{font-weight:400;opacity:.7}.pane{width:' + width + 'px;min-height:' + min + 'px;border:1px solid #d0d7de;border-radius:8px;background:var(--dsw-alias-bg-layer-1)}'
 
 /** 渲染全部场景：元素树 + 夹具原样返回（测试据此区分「面板自己的文案」与「服务端/用户内容」）。
@@ -173,8 +185,19 @@ export function renderScenes(opts = {}) {
     if (exports.HUD_CSS) BUNDLE_CSS = exports.HUD_CSS
     if (localeRt) exports.bindLocale(localeRt)
     if (typeof opts.setup === 'function') opts.setup(exports)
+    const t0 = performance.now()
     const tree = exports.HudPanel(props)
-    return { id: s.id, title: s.title, tree, snap: s.snap, err: s.err ?? null, props, projections }
+    const ms = performance.now() - t0 // 假 React 下的渲染耗时：只量面板自己的树构建开销（不含浏览器布局）
+    // P4：设置卡走镜像专用入口（展开态在真面板里是点击出来的）；压测场景把 N 个面板并排渲染（trees），量的是「多会话同时挂载」
+    // 压测场景的每个面板各用一个新 bundle 实例：假 React 的 hook 计数按实例递增、不随渲染清零——同一实例连调三次，
+    // 第二、三个面板会把种子用光而渲染成骨架屏（2026-12-17 单测抓到）
+    const trees = s.sessions ? [tree, ...Array.from({ length: s.sessions - 1 }, () => {
+      const ex2 = loadBundle(fakeReact([s.snap, s.err ?? null]))
+      if (localeRt) ex2.bindLocale(localeRt)
+      if (typeof opts.setup === 'function') opts.setup(ex2)
+      return ex2.HudPanel(typeof s.props === 'function' ? s.props() : s.props)
+    })] : null
+    return { id: s.id, title: s.title, tree: s.mirror === 'settings' ? exports.renderSettingsForMirror(s.snap && s.snap.preset) : tree, trees, ms, snap: s.snap, err: s.err ?? null, props, projections }
   })
 }
 
@@ -183,11 +206,12 @@ export function generate(out, width = 380, lang = 'zh-CN') {
   mkdirSync(out, { recursive: true })
   let index = ''
   renderScenes({ locale: lang }).forEach((r, i) => { // lang=en 时面板按英文渲染（服务端下发的目录文案仍是夹具里的中文——那是服务端语言决定的）
-    const html = toHtml(r.tree)
-    const css = sceneCss(width, r.id === 'active-full' || r.id === 'active-full-stale' ? 980 : 720)
-    writeFileSync(join(out, r.id + '.html'), page('omd HUD · ' + r.title, '<style>' + css + '</style>' + pane(r, html, i + 1), false, lang))
-    writeFileSync(join(out, r.id + '.dark.html'), page('omd HUD · ' + r.title, '<style>' + css + '</style>' + pane(r, html, i + 1), true, lang))
-    index += pane(r, html, i + 1)
+    const trees = r.trees || [r.tree]
+    const html = trees.map((t) => toHtml(t)).map(paneHtml).join('') // 压测场景：多个面板同一页
+    const css = sceneCss(width, r.id === 'active-full' || r.id === 'active-full-stale' || r.id === 'stress-three' ? 980 : 720)
+    writeFileSync(join(out, r.id + '.html'), page('omd HUD · ' + r.title, '<style>' + css + '</style>' + section(r, html, i + 1), false, lang))
+    writeFileSync(join(out, r.id + '.dark.html'), page('omd HUD · ' + r.title, '<style>' + css + '</style>' + section(r, html, i + 1), true, lang))
+    index += section(r, html, i + 1)
   })
   writeFileSync(join(out, 'index.html'), page('omd HUD 预览', '<style>' + sceneCss(width, 760) + '</style>' + index, false, lang))
   return SCENES.length * 2 + 1

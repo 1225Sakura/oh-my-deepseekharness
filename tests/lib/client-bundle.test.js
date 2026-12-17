@@ -181,7 +181,7 @@ test('② 物化导出契约：apply/inject/HudPanel/HUD_ROUTE', async () => {
   expect(exports.inject).toEqual(['slots', 'sidebarRightTabs'])
   expect(typeof exports.HudPanel).toBe('function')
   expect(exports.HUD_ROUTE).toBe('/oh-my-dsh/hud.json')
-  expect(Object.keys(exports).sort()).toEqual(['HUD_CSS', 'HUD_ROUTE', 'HudPanel', '__i18n', 'apply', 'bindLocale', 'inject']) // HUD_CSS：P2 交互层样式；bindLocale/__i18n：P2.5 双语接线面
+  expect(Object.keys(exports).sort()).toEqual(['HUD_CSS', 'HUD_ROUTE', 'HudPanel', '__i18n', '__prefs', 'apply', 'bindLocale', 'inject', 'renderSettingsForMirror']) // HUD_CSS：P2 交互层样式；bindLocale/__i18n：P2.5 双语接线面；__prefs/renderSettingsForMirror：P4 偏好与泳道的接线面
 })
 
 test('③ apply：tab 类型 + tab 体注册（seat/key 对齐，guide 胶囊齐全）', async () => {
@@ -236,7 +236,7 @@ test('⑤ HudPanel 初始渲染：加载中分支（effect 注册轮询）', asy
   const flat = JSON.stringify(tree)
   expect(flat).toContain('omd 编排状态') // B3′：面板标题随 HudPanel 重写同步
   expect(flat).toContain('加载中') // NB-a：加载中分支断言原样保留
-  expect(react.effects).toHaveLength(2) // NB-a：轮询 effect 已注册（fetch/setInterval 在 effect 内，沙箱不执行）；第 2 个是 P2.5 的语言订阅（运行时缺席时不订阅）
+  expect(react.effects).toHaveLength(3) // NB-a：轮询 effect 已注册（fetch/setInterval 在 effect 内，沙箱不执行）；第 2 个是 P2.5 的语言订阅（运行时缺席时不订阅）；第 3 个是 P4 的偏好落盘
 })
 
 test('⑥ AC7 idle：渲染下发 modeCatalog（模式名+中文名同现）+ 空态引导 + 记忆中文标签', async () => {
@@ -1232,7 +1232,7 @@ test('55 P2.5 apply：宿主 locale 服务是可选依赖——有则绑定（gu
   expect(b.calls.find((c) => c.id && c.guide).guide[0].description()).toContain('五要素')
   // HudPanel：绑定了带 subscribe 的运行时 → 第 2 个 effect 返回退订函数；切换语言 → setter 收到新版本号
   const { react } = seedPanel(loaderCalls, idlePayload())
-  expect(react.effects).toHaveLength(2) // 轮询 + 语言订阅；沙箱里 effect 不自动执行
+  expect(react.effects).toHaveLength(3) // 轮询 + 语言订阅 + P4 偏好落盘；沙箱里 effect 不自动执行
   expect(react.effects[1]()).toBeUndefined() // 未绑定运行时：订阅 effect 执行后不返回退订函数
   const { loaderCalls: lc2 } = await loadBundle()
   const react2 = fakeReact([idlePayload(), null])
@@ -1326,5 +1326,128 @@ test('57 P2.3 展开/折叠：任务（>8 条待办或有已完成）、最近�
   ex.bindLocale(enRt())
   expect(ex.__i18n.t9('展开全部（11）')).toBe('Show all (11)')
   expect(ex.__i18n.t9('收起')).toBe('Collapse')
+})
+
+
+// ---- hud-cockpit P4（2026-12-17）：编队泳道 / 设置卡 / 三并发压测 ----
+/** 种子到第 9 个 useState（prefs 第 8、设置卡展开第 9）：snap, err, noCwd, 选中轮, 气泡, 展开状态, locale 版本, prefs, settingsOpen */
+function seedP4(loaderCalls, snap, prefs = { preset: null, hide: {} }, settingsOpen = false, live = false) {
+  const react = fakeReact([snap, null, undefined, null, undefined, undefined, 0, prefs, settingsOpen])
+  const exports = materialize(loaderCalls[0], react)
+  const pressure = { contextWindow: 128000, projectedTokens: 51700, pressureTokens: 49800 }, breakdown = { systemTokens: 17400, toolsTokens: 14300, messageTokens: 20100 }
+  const props = live ? { useProjection: (key) => ({ contextPressure: pressure, contextBreakdown: breakdown })[key] } : undefined
+  return { react, exports, tree: exports.HudPanel(props) }
+}
+function mockStorage() {
+  const m = new Map()
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)) }, removeItem: (k) => { m.delete(k) }, dump: () => Object.fromEntries(m) }
+}
+const teamDetail = (over = {}) => ({ primary: 'team', tier: 'ok', modes: [modeEntry({ mode: 'team', label: '编队', current_phase: 'team-exec', iteration: 2, active_agents: [] })], handoffs: ['team-plan', 'team-prd'], teammates: { scope: 'session', items: [{ name: 'builder-a', running: true, seconds: 812, stopReason: null }, { name: 'batch-reviewer', running: false, seconds: 1240, stopReason: 'completed' }] }, ...over })
+const teamSnap = (over = {}) => snapPayload({ summary: { mode: 'team', round: 2, story: null, agents: 3, todo: { working: 2, priority: 1, manual: 0 } }, detail: teamDetail(), ...over })
+const trackTexts = (tree) => kids(kids(byKey(tree, 'lanes')[0])[1]).map((c) => nodeText(c)) // 两行格：nodeText 用 | 连接阶段名与状态
+
+test('58 P4 编队泳道：team 活跃才出卡；轨道五格 = 已交接（handoffs）/ 进行中（current_phase）/ 未开始，当前阶段之前的阶段没有交接文档也按已交接；阶段名带 team- 前缀照样对上；每个队员一条泳道（运行中 / 已结束 + 存活时长）；team 已失败、非 team、minimal 都不出', async () => {
+  const { loaderCalls } = await loadBundle()
+  const { tree } = seedP4(loaderCalls, teamSnap())
+  const cells = trackTexts(tree)
+  expect(cells).toEqual(['plan|已交接', 'prd|已交接', 'exec|进行中', 'verify|待开始', 'fix|待开始'])
+  expect(kids(kids(byKey(tree, 'lanes')[0])[1])[2].props['aria-label']).toBe('exec：进行中')
+  expect(nodeText(byKey(tree, 'lanes')[0])).toContain('2 轮')
+  expect(nodeText(byKey(tree, 'tm0')[0])).toBe('builder-a|运行中|13 分 32 秒')
+  expect(nodeText(byKey(tree, 'tm1')[0])).toBe('batch-reviewer|已结束|20 分 40 秒')
+  // 没有交接文档：plan / prd 仍按已交接着色（阶段只能顺序推进，以状态为准）
+  expect(trackTexts(seedP4(loaderCalls, teamSnap({ detail: teamDetail({ handoffs: undefined }) })).tree)).toEqual(cells)
+  // 只有当前阶段在轨道之外（如 'team-brief'）时：交接过的标已交接、其余待开始
+  expect(trackTexts(seedP4(loaderCalls, teamSnap({ detail: teamDetail({ handoffs: ['team-prd'], modes: [modeEntry({ mode: 'team', current_phase: 'team-brief', state: 'active' })] }) })).tree)).toEqual(['plan|待开始', 'prd|已交接', 'exec|待开始', 'verify|待开始', 'fix|待开始'])
+  // 坏形状：handoffs 不是数组 / 混入非字符串 → 忽略
+  expect(trackTexts(seedP4(loaderCalls, teamSnap({ detail: teamDetail({ handoffs: ['team-plan', 42, null] }) })).tree)[0]).toBe('plan|已交接')
+  // 不出卡的三种情形
+  const failed = teamSnap({ detail: teamDetail({ modes: [modeEntry({ mode: 'team', state: 'failed' })] }) })
+  expect(byKey(seedP4(loaderCalls, failed).tree, 'lanes')).toEqual([])
+  expect(byKey(seedP4(loaderCalls, snapPayload()).tree, 'lanes')).toEqual([])
+  expect(byKey(seedP4(loaderCalls, teamSnap({ preset: 'minimal' })).tree, 'lanes')).toEqual([])
+})
+
+test('59 P4 设置卡与本地偏好：本浏览器选过的预设优先于服务端；hide 收起对应卡、其余卡不动；设置卡 = 四个预设段（服务端默认按下）+ 四个开关 + 恢复默认；精简档也留设置入口；readPrefs/writePrefs 形状校验', async () => {
+  const { loaderCalls } = await loadBundle()
+  const minimal = snapPayload({ preset: 'minimal', detail: teamDetail() })
+  // 服务端 minimal + 本地选 full → 按 full 渲染（有 full 专属的「数据面」与「谁在干活」），并收起 counts / mem
+  const prefs = { preset: 'full', hide: { counts: true, memory: true } }
+  const { tree } = seedP4(loaderCalls, minimal, prefs, true, true)
+  expect(byKey(tree, 'meta')).toHaveLength(1)
+  expect(byKey(tree, 'lanes')).toHaveLength(1) // 泳道不归 hide 管（team 活跃就有）
+  expect(byKey(tree, 'counts')).toEqual([])
+  expect(byKey(tree, 'mem')).toEqual([])
+  expect(byKey(tree, 'card-context')).toHaveLength(1) // 没点的卡照常
+  expect(byKey(tree, 'set')[0].props['aria-expanded']).toBe('true')
+  const segs = findNodes(tree, (n) => n.props && n.props.className === 'omd-seg')
+  expect(segs.map((s) => nodeText(s))).toEqual(['服务端默认（精简）', '精简', '聚焦', '完整'])
+  expect(segs.map((s) => s.props['aria-pressed'])).toEqual(['false', 'false', 'false', 'true'])
+  const checks = findNodes(tree, (n) => n.type === 'input' && n.props.type === 'checkbox')
+  expect(checks.map((c) => c.props.checked)).toEqual([false, true, true, false])
+  expect(nodeText(byKey(tree, 'settings')[0])).toContain('恢复默认')
+  // 没有本地偏好：按服务端；设置入口在（含精简档），设置卡默认收起
+  const plain = seedP4(loaderCalls, minimal, { preset: null, hide: {} }, false, true).tree
+  expect(byKey(plain, 'set')).toHaveLength(1)
+  expect(byKey(plain, 'settings')).toEqual([])
+  expect(byKey(plain, 'meta')).toEqual([]) // minimal：没有 full 专属卡
+  // 事件：点「完整」→ 偏好 setter 收到 { preset:'full', hide 原样 }；点开关翻转该键、不动其他键；「恢复默认」清空（fakeReact 的 setter 记录调用）
+  const r3 = seedP4(loaderCalls, minimal, { preset: null, hide: { counts: true } }, true, true)
+  const setter = r3.react.states[7] // 第 8 个 useState = prefs
+  expect(setter.calls).toEqual([]) // 渲染本身不写状态
+  findNodes(r3.tree, (n) => n.props && n.props.className === 'omd-seg')[3].props.onClick()
+  expect(setter.calls).toEqual([{ preset: 'full', hide: { counts: true } }])
+  const boxes = findNodes(r3.tree, (n) => n.type === 'input' && n.props.type === 'checkbox')
+  boxes[0].props.onChange()
+  expect(setter.calls[1]).toEqual({ preset: null, hide: { counts: false } })
+  boxes[3].props.onChange()
+  expect(setter.calls[2]).toEqual({ preset: null, hide: { counts: true, memory: true } }) // 沙箱不重渲染：第二次点击看到的仍是渲染时的 hide
+  findNodes(r3.tree, (n) => n.props && n.props.className === 'omd-linkbtn' && nodeText(n) === '恢复默认')[0].props.onClick()
+  expect(setter.calls[3]).toEqual({ preset: null, hide: {} })
+  // readPrefs / writePrefs：往返 + 坏 JSON / 非法预设 / 非对象 hide → 默认
+  const ex = r3.exports
+  const st = mockStorage()
+  ex.__prefs.writePrefs(st, { preset: 'focused', hide: { activity: true } })
+  expect(ex.__prefs.readPrefs(st)).toEqual({ preset: 'focused', hide: { activity: true } })
+  st.setItem(ex.__prefs.PREFS_KEY, '{bad json')
+  expect(ex.__prefs.readPrefs(st)).toEqual({ preset: null, hide: {} })
+  st.setItem(ex.__prefs.PREFS_KEY, JSON.stringify({ preset: 'nope', hide: 'x' }))
+  expect(ex.__prefs.readPrefs(st)).toEqual({ preset: null, hide: {} })
+  expect(ex.__prefs.readPrefs(null)).toEqual({ preset: null, hide: {} })
+  st.setItem(ex.__prefs.PREFS_KEY, JSON.stringify({ preset: 'full', hide: [] }))
+  expect(ex.__prefs.readPrefs(st)).toEqual({ preset: 'full', hide: {} }) // 数组不是对象形状的 hide
+  expect(ex.__prefs.writePrefs(null, { preset: 'full' })).toBeUndefined() // 没有 storage 也不抛
+  expect(ex.__prefs.HIDABLE.map((h) => h[0])).toEqual(['counts', 'context', 'activity', 'memory'])
+})
+
+test('60 P4 镜像入口与三并发压测：renderSettingsForMirror 按真实面板外壳渲染设置卡；stress-three 场景三个面板同页、三棵树逐字相同、假 React 下整棵树构建耗时 < 200ms（宽松上界防抖动；实测值记台账）', async () => {
+  const { loaderCalls } = await loadBundle()
+  const ex = materialize(loaderCalls[0], fakeReact([]))
+  const t = ex.renderSettingsForMirror('focused')
+  expect(nodeText(t)).toContain('服务端默认（聚焦）')
+  expect(findNodes(t, (n) => n.props && n.props.key === 'body')).toHaveLength(1)
+  const { renderScenes } = await import('../../scripts/hud-preview.mjs')
+  const r = renderScenes({}).find((x) => x.id === 'stress-three')
+  expect(r.trees).toHaveLength(3)
+  expect(JSON.stringify(r.trees[1])).toBe(JSON.stringify(r.trees[0]))
+  expect(JSON.stringify(r.trees[2])).toBe(JSON.stringify(r.trees[0]))
+  expect(r.ms).toBeLessThan(200)
+  const lanes = renderScenes({}).find((x) => x.id === 'team-lanes')
+  expect(trackTexts(lanes.tree)).toEqual(['plan|已交接', 'prd|已交接', 'exec|进行中', 'verify|待开始', 'fix|待开始'])
+  expect(trackTexts(renderScenes({ locale: 'en' }).find((x) => x.id === 'team-lanes').tree)).toEqual(['plan|Done', 'prd|Done', 'exec|Active', 'verify|Pending', 'fix|Pending'])
+  expect(r.ms).toBeGreaterThan(0)
+})
+
+test('61 「最近活动」不再拼出「刚刚前」：不足一分钟只说「刚刚」（含 updatedAt 晚于取数时间的时钟偏斜）；两分钟 → 「2 分钟前」', async () => {
+  const { loaderCalls } = await loadBundle()
+  const skew = snapPayload({ detail: { primary: 'ralph', modes: [modeEntry({ updatedAt: '2026-02-06T10:00:30.000Z' })] } }) // 晚于 at
+  const t1 = nodeText(byKey(seedP4(loaderCalls, skew).tree, 'la')[0])
+  expect(t1).toBe('最近活动|刚刚')
+  const two = snapPayload({ detail: { primary: 'ralph', modes: [modeEntry({ updatedAt: '2026-02-06T09:58:05.000Z' })] } })
+  expect(nodeText(byKey(seedP4(loaderCalls, two).tree, 'la')[0])).toBe('最近活动|2 分钟前')
+  // 待命卡的上次活动同一口径
+  const idle = snapPayload({ summary: { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 0, manual: 0 } }, lastActivity: { mode: 'ralph', updatedAt: '2026-02-06T10:00:10.000Z' }, detail: { primary: null, modes: [] } }) // 待命卡读顶层 lastActivity
+  expect(nodeText(byKey(seedP4(loaderCalls, idle).tree, 'say')[0])).toContain('刚刚')
+  expect(nodeText(seedP4(loaderCalls, idle).tree)).not.toContain('刚刚前')
 })
 
