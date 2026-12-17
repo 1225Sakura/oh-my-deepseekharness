@@ -67,12 +67,14 @@ test('registerStateTools 注册 22 个 omd_ 前缀工具（lsp 缝缺席门控 +
   try {
     const { ctx, registered, table } = mockCtx()
     const { count, tools, status, skipped, lspAvailable } = await registerStateTools(ctx, identityDefineTool, { config: { stateDir: '.omd' } })
-    expect(count).toBe(22) // 28 定义 − lsp_query（无缝）− trace×4 − events_read（默认关）
+    // S4（2026-12-17）：再关 3 个——omd_notepad_prune（tools.notepadPrune=false）+ omd_ast_grep_search/replace
+    // （codeIntel.astGrep=false）。28 定义 − lsp_query（无缝）− trace×4 − events_read − S4 三个 = 19。
+    expect(count).toBe(19)
     expect(status).toBe('ok')
-    expect(registered.length).toBe(22)
+    expect(registered.length).toBe(19)
     expect(lspAvailable).toBe(false)
-    expect(skipped).toHaveLength(6) // 能力探测（lsp）+ 配置门控（trace×4/events_read 默认关）；顺序随规格注册序
-    expect(skipped).toEqual(expect.arrayContaining(['omd_lsp_query', 'omd_trace_begin', 'omd_trace_event', 'omd_trace_summary', 'omd_trace_list', 'omd_events_read']))
+    expect(skipped).toHaveLength(9) // 能力探测（lsp）+ 配置门控（trace×4/events_read/notepad_prune/ast_grep×2）；顺序随规格注册序
+    expect(skipped).toEqual(expect.arrayContaining(['omd_lsp_query', 'omd_trace_begin', 'omd_trace_event', 'omd_trace_summary', 'omd_trace_list', 'omd_events_read', 'omd_notepad_prune', 'omd_ast_grep_search', 'omd_ast_grep_replace']))
     expect(tools).not.toContain('omd_lsp_query')
     expect(tools).toContain('omd_state_write')
     expect(registered.every(t => t.name.startsWith('omd_'))).toBe(true)
@@ -141,7 +143,7 @@ test('storage 缺席 → state/hud 依赖面 skipped、其余注册、status=ski
   const ctx = { tools: { register: d => registered.push(d) } } // 无 storage
   const r = await registerStateTools(ctx, identityDefineTool, { config: {} })
   expect(r.status).toBe('skipped')
-  expect(r.count).toBe(15)
+  expect(r.count).toBe(12) // S4：原 15 − notepad_prune − ast_grep×2
   expect(r.table).toBeNull()
   expect(registered.every(t => t.name !== 'omd_state_write' && t.name !== 'omd_hud_render')).toBe(true)
   expect(r.detail).toContain('storageDomain 域未接入')
@@ -154,10 +156,11 @@ test('宿主 ctx.lsp 缝在场 → omd_lsp_query 注册（23 个：lsp 回来、
   const ctx = { tools: { register: d => registered.push(d) }, lsp, storage: { domain: { open: async () => ({ table: () => FULL, async close() {} }) } } }
   const r = await registerStateTools(ctx, identityDefineTool, { config: { codeIntel: { lsp: true } } })
   expect(r.lspAvailable).toBe(true)
-  expect(r.skipped).toEqual(['omd_trace_begin', 'omd_trace_event', 'omd_trace_summary', 'omd_trace_list', 'omd_events_read']) // lsp 在场，配置门控仍在
-  expect(r.count).toBe(23)
+  expect(r.skipped).toEqual(expect.arrayContaining(['omd_trace_begin', 'omd_trace_event', 'omd_trace_summary', 'omd_trace_list', 'omd_events_read', 'omd_notepad_prune', 'omd_ast_grep_search', 'omd_ast_grep_replace'])) // lsp 在场，配置门控仍在（S4 新增 3 个）
+  expect(r.skipped).not.toContain('omd_lsp_query')
+  expect(r.count).toBe(20) // S4：原 23 − notepad_prune − ast_grep×2
   expect(r.tools).toContain('omd_lsp_query')
   const disabled = await registerStateTools(ctx, identityDefineTool, { config: { codeIntel: { lsp: false } } })
-  expect(disabled.skipped).toEqual(expect.arrayContaining(['omd_lsp_query', 'omd_trace_begin', 'omd_trace_event', 'omd_trace_summary', 'omd_trace_list', 'omd_events_read']))
-  expect(disabled.count).toBe(22)
+  expect(disabled.skipped).toEqual(expect.arrayContaining(['omd_lsp_query', 'omd_trace_begin', 'omd_trace_event', 'omd_trace_summary', 'omd_trace_list', 'omd_events_read', 'omd_notepad_prune', 'omd_ast_grep_search', 'omd_ast_grep_replace']))
+  expect(disabled.count).toBe(19) // S4：原 22 − notepad_prune − ast_grep×2
 })

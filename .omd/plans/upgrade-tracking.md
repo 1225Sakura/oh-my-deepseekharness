@@ -446,3 +446,13 @@ lhe S1/S3/S4 疑点④终局（2026-10-29，root-caused）：effort 登记属实
 - **上游跟进项 1 — DSH 原生 eager/defer 机制**：profile 的 `cordis.patch.yml` 已配 `deferUnlistedTools: true` + `eagerTools: [read, edit, write, grep, glob, pwsh, skill, tool_search, tool_schema]`（注释原文：「Keep the model-visible context separate from the executable tool surface.」），但当前 dsh 0.3.0-rc.3 的 `@deepseek-ai/dsh-tools` 全树 31 个 .ts/.js 文件里这四个标识各 **0 命中**——配置键在当前版本为惰性。一旦上游实现，1-B 可从「默认关闭能力」升级为「延后加载但保留能力」，是严格更好的方案。
 - **上游跟进项 2 — Anthropic defer_loading**：官方契约要求 tool search 工具作加载器，而 DSH core（7,992 文件）与 profile 安装树（5,144 文件）扫描 `tool_search` 均 **0 命中**；且 `dsh-llm` 的延迟投影依赖路由 `toolUpdate` 能力、Anthropic 支持模型列表不含本机在用的 `sakura/glm-5.4`。
 - **待复查标记（S1-C5）**：**若后续 DSH 版本实现了 eager/defer 机制（或本机路由切到支持 tool search 的模型），V-3 的三路判定需重跑**——重跑入口 = 重跑 S1 的两条扫描断言（dsh-tools 树四标识、core/profile 树 tool_search），并据结果决定 1-B 是否从 Config 开关切到延迟加载。
+
+## 2026-12-17 附记（1-B 瘦身：默认关 8 个工具 + 反向风险评估）
+
+- **变更**：`tools.diagnostics`（诊断族 5 个）与 `tools.notepadPrune` 新增默认 `false`；`codeIntel.astGrep` 默认由 `true` 改 `false`。默认注册 32 → 24（无缝）/ 25（有 lsp 缝），工具 schema 8,410 → 6,085 字符（省 2,325）。
+- **依据**：全量语料 3,198 会话 / 424,253 次工具调用实测——`omd_context_audit` 7 / `omd_interventions` 2 / `omd_lookout` 1 / `omd_defend_report` 1 / `omd_defend_scan` 1 / `omd_notepad_prune` 0 / `omd_ast_grep_search` 0 / `omd_ast_grep_replace` 0，合计 12 次（0.0028%）。
+- **`codeIntel.astGrep` 默认关闭属低证据强度变更**：该工具族为 0.9.0 新增，观测窗口仅约 1 周；**零调用**不等于长期无用。一键恢复：`codeIntel.astGrep: true`。
+- **一键恢复全部 8 个**：`tools: { diagnostics: true, notepadPrune: true }` + `codeIntel: { astGrep: true }`（实测恢复后 32 个 / 8,410 字符）。
+- **只撤工具面**：defend 三条安全缝（agent/pre-step / tools/pre-execute / tools/post-execute）与 interventions 五条事件订阅照常注册——实测断言全绿。故 `defend.mode` 的 monitor/enforce 行为与 HUD 干预信号**零变化**。
+- **不在关闭集合内**：`omd_hud_render`(2 次) / `omd_hud_summary`(1 次) / `omd_lsp_query`(1 次) —— hud 是 HUD 数据面、lsp 走宿主 `ctx.lsp` 缝。
+- **反向风险评估（DSH tool-design.md「Evaluate total work: saving context is useful only if it does not cause more searches, repeated reads, or mistakes」）**：关闭 8 个工具省 2,325 字符，但若模型因此需要它们而多走弯路则净收益为负。本轮以 12 次 / 424,253 次为据判定风险低；若后续观测到模型反复尝试调用这些能力（表现为 UNKNOWN_TOOL 错误或绕路），应立即把对应开关打开。

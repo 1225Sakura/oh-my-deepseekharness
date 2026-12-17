@@ -78,22 +78,22 @@ describe.skipIf(oracle.skip)(`宿主 seam 存在性契约（已安装宿主 ${or
     const GATED5 = ['omd_trace_begin', 'omd_trace_event', 'omd_trace_summary', 'omd_trace_list', 'omd_events_read']
     const absent = await registerStateTools(mkCtx(null), identity, { config: { codeIntel: { lsp: true } } })
     expect(absent.lspAvailable).toBe(false)
-    expect(absent.skipped).toHaveLength(6) // lsp 门控 + 5 个默认关（顺序无关）
+    expect(absent.skipped).toHaveLength(9) // lsp 门控 + 5 个默认关 + S4 的 3 个（notepad_prune/ast_grep×2）；顺序无关
     expect(absent.skipped).toEqual(expect.arrayContaining(['omd_lsp_query', ...GATED5]))
     expect(absent.tools).not.toContain('omd_lsp_query')
-    expect(absent.count).toBe(22) // 28 项定义清单 - 1 lsp 门控 - 5 配置默认关
+    expect(absent.count).toBe(19) // 28 项定义清单 - 1 lsp 门控 - 5 配置默认关 - 3 S4 默认关
     expect(absent.gatedOff.map(g => g.configKey)).toEqual(expect.arrayContaining(['tools.trace', 'tools.events']))
     const present = await registerStateTools(mkCtx({ query: async () => ({ kind: 'hover', hover: null }) }), identity, { config: { codeIntel: { lsp: true } } })
     expect(present.lspAvailable).toBe(true)
     expect(present.skipped).toEqual(expect.arrayContaining(GATED5)) // lsp 在场；配置门控仍在
     expect(present.skipped).not.toContain('omd_lsp_query')
     expect(present.tools).toContain('omd_lsp_query')
-    expect(present.count).toBe(23)
+    expect(present.count).toBe(20) // S4：原 23 − notepad_prune − ast_grep×2
     // 配置禁用同样不注册（codeIntel.lsp=false）
     const disabled = await registerStateTools(mkCtx({ query: async () => ({}) }), identity, { config: { codeIntel: { lsp: false } } })
     expect(disabled.skipped).toEqual(expect.arrayContaining(['omd_lsp_query', ...GATED5]))
-    // 开关打开 → 默认关的 5 个全部回来（tools.trace / tools.events）
-    const on = await registerStateTools(mkCtx({ query: async () => ({}) }), identity, { config: { codeIntel: { lsp: true }, tools: { trace: true, events: true } } })
+    // 开关打开 → 默认关的全部回来（tools.trace / tools.events + S4 的 tools.notepadPrune / codeIntel.astGrep）
+    const on = await registerStateTools(mkCtx({ query: async () => ({}) }), identity, { config: { codeIntel: { lsp: true, astGrep: true }, tools: { trace: true, events: true, notepadPrune: true } } })
     expect(on.skipped).toEqual([])
     expect(on.count).toBe(28)
     expect(on.gatedOff).toEqual([])

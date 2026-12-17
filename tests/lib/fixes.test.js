@@ -92,7 +92,7 @@ test('storage 不可用时 memoryTools 归 skipped 且记忆工具不注册（�
   // 一期 dsh-native：状态面工具进程内直注册（28 个）+ 0.9.0 四新能力直注 5 个，与 storage 无关；仅记忆工具（4 个）缺席
   expect(reg.tools.filter(t => t.name.startsWith('omd_memory_'))).toHaveLength(0)
   // 二期②：storage 缺席 → state/hud 依赖面（7 个）一并缺席，其余照常；0.9.1：lsp 缝缺席 → omd_lsp_query 门控不注册 → 25
-  expect(reg.tools).toHaveLength(20) // 26 - lsp_query - 5 默认关（trace×4/events_read）
+  expect(reg.tools).toHaveLength(12) // S4：原 20 − 8（诊断族 5 + notepad_prune + ast_grep×2 默认关）
 })
 
 // ---------- H1：宿主包不许顶层静态 import（缺席时 import 阶段崩，probe 没机会跑） ----------

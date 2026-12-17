@@ -53,8 +53,11 @@ test('apply 全量注册：1 section + 1 context + skill + 3 命令 + 4 记忆�
   expect(reg.contexts).toHaveLength(1)
   expect(reg.skills).toHaveLength(1)   // A2 契约：角色卡退出模型目录，仅技能注册（fixture 规模；真实 assets 是 50 技能+33 角色卡不注册）
   expect(reg.commands).toHaveLength(3)
-  expect(reg.tools).toHaveLength(31)   // 38 定义 − lsp_query（mock 无 ctx.lsp 缝）− 5 默认关（trace×4/events_read）− omd_delegate（mock 无 subagents 缝）
-  // 真实宿主上有 subagents 缝 → 默认注册 32（无缝）/ 33（有 lsp 缝）；本文件的 31/32 比真值各少 1（独立评审 2026-12-09 MEDIUM）
+  // S4（2026-12-17）：默认再关 8 个——诊断族 5（tools.diagnostics=false）+ omd_notepad_prune（tools.notepadPrune=false）
+  // + omd_ast_grep_search/replace（codeIntel.astGrep=false）。38 定义 − lsp_query（mock 无 ctx.lsp 缝）− 5 默认关
+  // （trace×4/events_read）− 8（S4 新增默认关）− omd_delegate（mock 无 subagents 缝）= 23。
+  expect(reg.tools).toHaveLength(23)
+  // 真实宿主上有 subagents 缝 → 默认注册 24（无缝）/ 25（有 lsp 缝）；本文件的 23/24 比真值各少 1（独立评审 2026-12-09 MEDIUM）
   // §7-2 核验：dsh-system-prompt 的 section/context 均强制有限 order；text 必须同步求值
   expect(Number.isFinite(reg.sections[0].order)).toBe(true)
   expect(Number.isFinite(reg.contexts[0].order)).toBe(true)
@@ -78,7 +81,7 @@ test('storage ok → probeReport.storage=ok 且 4 个记忆工具真实注册（
   expect(probeReport.stateTools.status).toBe('ok')
   expect(reg.tools.filter(t => t.name.startsWith('omd_memory_')).map(t => t.name).sort())
     .toEqual(['omd_memory_delete', 'omd_memory_get', 'omd_memory_list', 'omd_memory_set'])
-  expect(reg.tools.filter(t => !t.name.startsWith('omd_memory_'))).toHaveLength(27) // 32 - lsp_query - 5 默认关（mock ctx 无 lsp 缝）
+  expect(reg.tools.filter(t => !t.name.startsWith('omd_memory_'))).toHaveLength(19) // 32 - lsp_query - 5 默认关 - 8 S4 默认关（mock ctx 无 lsp 缝）
   // hooksBridge unavailable 不进降级公告（二期前置项）
   expect(reg.contexts[0].text()).not.toContain('hooksBridge')
 })
@@ -89,7 +92,8 @@ test('0.9.0 四新能力独立注册：probe 四项 ok（defend 带 mode=monitor
   await mkdir(join(assetsRoot, 'skills', 'x'), { recursive: true })
   await writeFile(join(assetsRoot, 'skills', 'x', 'SKILL.zh.md'), '---\nname: x\ndescription: d\n---\nbody\n')
   await mkdir(join(assetsRoot, 'agents'), { recursive: true })
-  const { probeReport } = await setup(ctx, Config.parse({}), { assetsRoot, defineTool: (x) => x })
+  // S4：本用例验证四新能力的**注册面**，故显式开 tools.diagnostics（默认关时它们不注册，见 S4-C2）。
+  const { probeReport } = await setup(ctx, Config.parse({ tools: { diagnostics: true } }), { assetsRoot, defineTool: (x) => x })
   expect(probeReport.contextAudit.status).toBe('ok')
   expect(probeReport.lookout.status).toBe('ok')
   expect(probeReport.interventions.status).toBe('ok')
@@ -117,7 +121,7 @@ test('0.9.1 宿主 ctx.lsp 缝在场 → omd_lsp_query 注册（32 工具）、p
   await writeFile(join(assetsRoot, 'skills', 'x', 'SKILL.zh.md'), '---\nname: x\ndescription: d\n---\nbody\n')
   const { probeReport } = await setup(ctx, Config.parse({}), { assetsRoot, defineTool: (x) => x })
   expect(reg.tools.map(t => t.name)).toContain('omd_lsp_query')
-  expect(reg.tools).toHaveLength(32) // 真值 33：mock 无 subagents 缝，omd_delegate 未注册
+  expect(reg.tools).toHaveLength(24) // S4：原 32 − 8 默认关；真值 25：mock 无 subagents 缝，omd_delegate 未注册
   expect(probeReport.codeIntel.detail ?? '').not.toContain('未注册')
 })
 
@@ -142,7 +146,8 @@ test('0.9.0 四新能力任一失败独立降级：probe 记 failure、其余与
   await mkdir(join(assetsRoot, 'skills', 'x'), { recursive: true })
   await writeFile(join(assetsRoot, 'skills', 'x', 'SKILL.zh.md'), '---\nname: x\ndescription: d\n---\nbody\n')
   await mkdir(join(assetsRoot, 'agents'), { recursive: true })
-  const { probeReport } = await setup(ctx, Config.parse({}), { assetsRoot, defineTool: (x) => x })
+  // S4：本用例验证 contextAudit 注册失败的**独立降级**，故显式开 tools.diagnostics（默认关时根本不注册）。
+  const { probeReport } = await setup(ctx, Config.parse({ tools: { diagnostics: true } }), { assetsRoot, defineTool: (x) => x })
   expect(probeReport.contextAudit.status).toBe('failure')
   expect(probeReport.contextAudit.detail).toContain('audit boom')
   expect(probeReport.lookout.status).toBe('ok')
