@@ -164,6 +164,23 @@ test('S3 瘦身：关键词 hook 段与技能分层段移出协议（实现叙�
   expect(text).not.toContain('零成本直通')
 })
 
+test('S6：协议含「## 外部检索通道（DSH）」段且行数 ≤14；五要点齐备', () => {
+  const text = renderProtocol({ config: Config.parse({}), probeReport: {}, roles: [] })
+  const lines = text.split('\n')
+  const i = lines.findIndex(l => l.startsWith('## 外部检索通道（DSH）'))
+  expect(i, '缺 ## 外部检索通道（DSH）段').toBeGreaterThanOrEqual(0)
+  const j = lines.findIndex((l, k) => k > i && l.startsWith('## '))
+  const section = lines.slice(i, j < 0 ? lines.length : j)
+  expect(section.length, '外部检索通道段超 14 行').toBeLessThanOrEqual(14)
+  // 五要点（与宿主 tool:web_search 段「web_search 之后跟 web_fetch」同向，不另立取页次序）
+  expect(text).toContain('web_search / web_fetch = 宿主 dsh-tool-web')
+  expect(text).toContain('read_page / x_search = modsearch bundle')
+  expect(text).toContain('tools.web_search({ queries: [...] })')
+  expect(text).toContain('工具列表里没有 read_page 时用 web_fetch')
+  expect(text).toContain('检索即成本')
+  expect(text).toContain('引用宿主实际返回的 URL')
+})
+
 test('team 技能承载宿主工作法与五阶段纪律，双语正文均可独立执行', async () => {
   const { readFile } = await import('node:fs/promises')
   const { join, dirname } = await import('node:path')

@@ -63,6 +63,22 @@ test('S2 omd-doctor 确定性直出：probe 矩阵 + 会话锚 + .omd 实测；�
   } finally { await rm(ws, { recursive: true, force: true }) }
 })
 
+test('S6：/omd-doctor 能力矩阵同步显示 probeReport.webLane 行（新增探测行不得在 doctor 面缺席）', async () => {
+  const { ctx, registered } = makeCtx()
+  await registerCommands(ctx, fakeCreateUserMessage, {
+    probeReport: {
+      core: { status: 'ok' },
+      webLane: { status: 'partial', available: ['web_search', 'web_fetch'], missing: ['read_page', 'x_search'], detail: 'read_page/x_search 未注册（modsearch bundle 未启用）' },
+    },
+  })
+  const followup = vi.fn()
+  const doctor = registered.find(c => c.name === 'omd-doctor')
+  const r = await doctor.handler({ rawInput: '', agent: { followup, session: { header: {} } } })
+  expect(r.text).toContain('webLane')
+  expect(r.text).toContain('partial')
+  expect(r.text).toContain('modsearch bundle 未启用')
+})
+
 test('S2 omd-doctor 异常路径：failure 项触发 followup 请助手介入', async () => {
   const { ctx, registered } = makeCtx()
   await registerCommands(ctx, fakeCreateUserMessage, {
