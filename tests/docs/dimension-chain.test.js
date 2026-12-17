@@ -152,7 +152,10 @@ describe('Layer 1：恒跑层（git 内事实，fresh clone 可分发）', () =>
       ],
     }
     const tails = {
-      '.omd/plans/upgrade-tracking.md': '- **仍 gated**：IC-18（dsh 0.2.x stable 上游触发）。', // 台账最后一个非空行（2026-12-10 评估轮附记）
+      // 台账最后一个非空行（2026-12-17 附记：V-3 判定 + 两项上游跟进 + 待复查标记）。
+      // 2026-12-10 的旧末行 '- **仍 gated**：IC-18（dsh 0.2.x stable 上游触发）。' 仍在文件内（上方 sentinels 之外），
+      // 只是被 2026-12-17 追加的新节挤离尾部——按本断言注释的约定「向文件追加新节时必须同步更新这里的末行」更新。
+      '.omd/plans/upgrade-tracking.md': '- **待复查标记（S1-C5）**：**若后续 DSH 版本实现了 eager/defer 机制（或本机路由切到支持 tool search 的模型），V-3 的三路判定需重跑**——重跑入口 = 重跑 S1 的两条扫描断言（dsh-tools 树四标识、core/profile 树 tool_search），并据结果决定 1-B 是否从 Config 开关切到延迟加载。',
       'docs/feature-parity-audit.md': '| A4 清单"team 12 测试"为旧数（实际 31） | 台账以实测为准，已更正 |', // parity 最后一个非空行
     }
     for (const [file, needles] of Object.entries(sentinels)) {

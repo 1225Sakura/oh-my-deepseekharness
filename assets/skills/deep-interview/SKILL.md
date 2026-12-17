@@ -170,8 +170,8 @@ Round {n} complete.
 ### 2f: Soft limits
 
 - **Round 3+**: allow early exit ("enough", "let's go", "build it") — with a warning showing the still-unclear dimensions.
-- **Round 10**: soft warning — "Current ambiguity: {score}%. Continue or proceed with current clarity?"
-- **Round 20**: hard cap — proceed with current clarity, noting the risk.
+- **Soft-warning round**: soft warning — "Current ambiguity: {score}%. Continue or proceed with current clarity?" (take the round number from the protocol section's deep-interview config; do not hardcode it here)
+- **Hard-cap round**: hard cap — proceed with current clarity, noting the risk. (take the round number from the protocol section's deep-interview config; do not hardcode it here)
 
 ## Phase 3: Challenge Modes
 
