@@ -462,5 +462,17 @@ lhe S1/S3/S4 疑点④终局（2026-10-29，root-caused）：effort 登记属实
 - **BEFORE（S4 前，32 工具）**：schema 8,410 字符 / 3,239 token；协议 2,254 + 目录 2,868 + 运行时 0；首轮固定负载合计 13,568 字符 / **6,044 token**。
 - **AFTER（S4 后，24 工具）**：schema 6,085 字符 / 2,295 token；协议 2,254 + 目录 2,868 + 运行时 0；首轮固定负载合计 11,235 字符 / **5,100 token**。
 - **delta**：schema −2,325 字符 / −944 token；首轮固定负载 −2,333 字符 / **−944 token**（−15.6%）。
+- **口径订正（独立 verifier 2026-12-17 指出）**：上行「schema 8,410 / 6,085」是**逐工具投影求和**口径（ToolSchema 形状），而「合计 13,568 / 11,235」用的是 `JSON.stringify(工具数组)` 口径（实测 8,443 / 6,110）——两者差 33 / 25 字符。token 数（3,239 / 2,295 / 6,044 / 5,100）经 verifier 复算完全一致。
 - **注**：运行时 context 在本测量中为 0 字符（mock 宿主四工具全在场、无降级公告的「全 ok」态）；真实会话有活跃模式或降级时会更长。
 - **口径**：两次数值均用 `lib/context-audit.js` 的 `estimateTokens`（CJK 每字 1 token，其余每 4 字符 1 token），同一脚本同一次运行测得，口径一致；未用宿主 `tokenMeter.estimateMessage`（mock 宿主无该服务）。
+
+## 2026-12-17 附记（omd 提示词 + websearch 优化全轮收口：1-0/1-A/1-B/2-A/2-B/2-C/3-A/3-B）
+
+- **范围**：1-0+1-A+1-B（系统提示）/ 2-A+2-B+2-C（websearch）/ 3-A+3-B（run_code 错误）。用户 2026-12-17 裁决。
+- **关键实测数字**：常驻固定负载 **13,435 → 11,358 字符（−2,077，−15.4%）** = 协议 2,977 字符（**5,015 字节**，门禁 5,120）+ 工具 schema 6,085 字符 + 技能目录 2,296 字符 + 运行时 0 字符（**四工具全在场、无降级公告的「全 ok」态**；web 通道缺席时运行时约 117 字符）。默认注册工具 32 → 24；首轮提示 token 6,044 → 5,100（−944，−15.6%）。**注**：协议字节在独立 verifier 评审后由 4,995 升至 5,015——verifier 指出「最多带 10 个 query」把可配置默认值写成固定上限，改为「默认上限 10 个 query（部署可调）」+20 字节，仍在门禁内。**注**：H1 开放决策曾估「约 10,400 可达」——实测为 11,420，未达该估计（协议段因 S6/S8/S9 新增 web 通道、批量预算、run_code 纪律三段而回涨 442 字符）；把常驻压到 10,400 以下需动 `omd_delegate` 的 811 字符参数 schema（属 1-C，本轮未做）。
+- **S0 的 V-1 结论**：tools/pre-execute 缝**覆盖 PTC 内层**（源码确证：dsh-tool-registry-ptc/src/ptc.ts:427「prepare = pre-execute/guards」、:440「await prepare (pre-execute/guards)」、:647 `await executor.prepare(input)`；dsh-tools/src/pipeline.ts:315 发出 'tools/pre-execute'）。探针机制实测可用（1 条记录，hasParent=false）；`hasParent===true` 的经验确证为残留项——headless 一次性 profile 进不了 PTC 形态（92 个扁平工具、has run_code=false）。
+- **S1 的 V-3 结论**：本部署可用的瘦身机制**只有 Config 开关**。dsh-tools 树 31 文件 `eagerTools`/`deferUnlistedTools`/`tool_search`/`tool_schema` 各 0 命中；DSH core 7,992 文件与 profile 5,144 文件 `tool_search` 各 0 命中；lib/ 44 文件 `deferLoading` 0 命中。
+- **ast_grep 默认关闭的证据强度**：**低**——该工具族为 0.9.0 新增，观测窗口仅约 1 周；全量语料 3,198 会话 / 424,253 次调用实测零调用，不等于长期无用。设 `codeIntel.astGrep: true` 即恢复。
+- **最重工具清单**：`omd_delegate` **1,110 字符（占全开 9,918 的 11.2%）** = description 245 + parameters 811，是最大单块；它有 371 次调用**不能关**，参数 schema 可按 tool-design.md「Put parameter rules on the parameter」压缩——属 1-C 范围，本轮只出清单未改。
+- **两项上游跟进**：(1) **DSH 原生 eager/defer**——profile 的 cordis.patch.yml 已配 `deferUnlistedTools: true` + `eagerTools: [..., tool_search, tool_schema]`，但当前 dsh 0.3.0-rc.3 的 dsh-tools 全树无这四个标识，配置键为惰性；一旦上游实现，1-B 可从「默认关闭」升级为「延后加载但保留能力」（严格更好）。(2) **Anthropic defer_loading**——官方契约要求 tool search 作加载器，而 DSH 无 tool catalog 搜索器，且 `dsh-llm` 的延迟投影依赖路由 `toolUpdate` 能力、Anthropic 支持模型列表不含本机 `sakura/glm-5.4`。
+- **本轮记录收口**：本节为 S11 追加的收口记录；上文各轮附记（V-3 判定、1-B 瘦身、首轮 token 实测）仍原样保留。

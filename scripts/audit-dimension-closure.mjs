@@ -132,6 +132,7 @@ const MAP = {
   'omd:scripts/audit-upstream-forms.mjs': ['D16'],
   'omd:scripts/install-local.ps1': ['D16'],
   'omd:scripts/verify-host-turn.mjs': ['D16'], // 真实轮次启动验证入口
+  'omd:scripts/verify-v1-pre-execute-e2e.mjs': ['D16'], // S0：tools/pre-execute 缝对 PTC 内层的覆盖验证（探针 + 真实轮次）
   'omd:scripts/verify-cancel-e2e.mjs': ['D16'], // /omd-cancel 对真宿主 goals 服务的真实轮次验证
   'omd:scripts/verify-delegate-e2e.mjs': ['D16'], // omd_delegate 对真宿主 dsh-subagent 的真实轮次验证
   'omd:scripts/preflight-host.mjs': ['D16'], // 新宿主线的预飞行（临时安装 → oracle + 三脚本 → 先证明再纳入）

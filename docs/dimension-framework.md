@@ -375,6 +375,7 @@
 | `omd:scripts/audit-upstream-forms.mjs` | D16 |
 | `omd:scripts/install-local.ps1` | D16 |
 | `omd:scripts/verify-host-turn.mjs` | D16 |
+| `omd:scripts/verify-v1-pre-execute-e2e.mjs` | D16 |
 | `omd:scripts/verify-cancel-e2e.mjs` | D16 |
 | `omd:scripts/verify-delegate-e2e.mjs` | D16 |
 | `omd:scripts/preflight-host.mjs` | D16 |

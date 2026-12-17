@@ -155,7 +155,7 @@ describe('Layer 1：恒跑层（git 内事实，fresh clone 可分发）', () =>
       // 台账最后一个非空行。**每次向 upgrade-tracking.md 追加新节后必须同步更新本行**（本断言注释的约定），
       // 否则 L1g 立即红——2026-12-17 同一天内两次追加各踩一次（轮 1 追加 V-3 附记、轮 4 追加 1-B 附记）。
       // 历史末行（'- **仍 gated**：IC-18…'、'- **待复查标记（S1-C5）**：…'）仍在文件内，只是被新节挤离尾部。
-      '.omd/plans/upgrade-tracking.md': '- **口径**：两次数值均用 `lib/context-audit.js` 的 `estimateTokens`（CJK 每字 1 token，其余每 4 字符 1 token），同一脚本同一次运行测得，口径一致；未用宿主 `tokenMeter.estimateMessage`（mock 宿主无该服务）。',
+      '.omd/plans/upgrade-tracking.md': '- **本轮记录收口**：本节为 S11 追加的收口记录；上文各轮附记（V-3 判定、1-B 瘦身、首轮 token 实测）仍原样保留。',
       'docs/feature-parity-audit.md': '| A4 清单"team 12 测试"为旧数（实际 31） | 台账以实测为准，已更正 |', // parity 最后一个非空行
     }
     for (const [file, needles] of Object.entries(sentinels)) {
