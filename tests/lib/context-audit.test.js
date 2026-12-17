@@ -57,12 +57,17 @@ test('auditContext：协议段超基线触发膨胀建议；runtimeContext >1500
   expect(r.estimateTokens).toBe(42)
 })
 
-function mockCtx({ schemas, assembly, meter } = {}) {
+// mock 对齐宿主**真实** API：ctx.tools.getAll()（dsh-tools/src/index.ts:387）。
+// 旧 mock 只给 schemas()——而 dsh 0.3.0-rc.3 **没有 schemas()**，于是「镜子」把一个在生产上恒空的
+// 实现测成了绿的（2026-12-17 独立评审发现）。
+function mockCtx({ schemas, assembly, meter, legacySchemasOnly = false } = {}) {
   const reg = []
   return {
     reg,
     ctx: {
-      tools: { register: d => reg.push(d), schemas: () => schemas ?? [] },
+      tools: legacySchemasOnly
+        ? { register: d => reg.push(d), schemas: () => schemas ?? [] }
+        : { register: d => reg.push(d), getAll: () => schemas ?? [] },
       systemPrompt: { assemble: async () => assembly ?? {} },
       ...(meter !== undefined ? { tokenMeter: { estimateMessage: meter } } : {}),
     },
@@ -90,5 +95,35 @@ test('registerContextAuditTool：注册 omd_context_audit；execute 切片 omd �
   registerContextAuditTool(broken.ctx, d => d, { assets: { skills: [] } })
   const out2 = await broken.reg[0].execute({}, {})
   expect(out2.omd.protocolChars).toBe(0)
+  expect(Array.isArray(out2.advice)).toBe(true)
+})
+
+// ---------- 2026-12-17 独立评审发现的回归：宿主真实 API 是 getAll() 而非 schemas() ----------
+
+test('回归：宿主真实 API getAll() 被使用（schemas() 在 dsh 0.3.0-rc.3 不存在，旧实现恒回落 []）', async () => {
+  // 真实形状：getAll() 返回 ToolDefinition（含 execute/output 等模型不可见字段）
+  const def = { name: 'omd_state_write', description: 'd'.repeat(50), parameters: { a: 1 }, output: { schema: {} }, isConcurrencySafe: () => true, execute: async () => {} }
+  const { ctx, reg } = mockCtx({ schemas: [def], assembly: {} })
+  registerContextAuditTool(ctx, d => d, { assets: { skills: [] }, config: {} })
+  const out = await reg[0].execute({}, { agent: {} })
+  expect(out.tools.count).toBe(1)
+  expect(out.tools.omdCount).toBe(1)
+  expect(out.tools.topHeaviest[0].name).toBe('omd_state_write')
+  // 投影到 ToolSchema 形状（模型可见面）：不得把 execute/output 算进常驻字符
+  const projected = JSON.stringify({ name: def.name, description: def.description, parameters: def.parameters }).length
+  expect(out.tools.omdChars).toBe(projected)
+  expect(out.tools.omdChars).toBeLessThan(JSON.stringify(def).length)
+})
+
+test('回归：只有 schemas() 的旧宿主仍能工作（回退路径）；两者都无则不崩', async () => {
+  const legacy = mockCtx({ schemas: [schema('omd_x', 'y'.repeat(40))], assembly: {}, legacySchemasOnly: true })
+  registerContextAuditTool(legacy.ctx, d => d, { assets: { skills: [] }, config: {} })
+  const out = await legacy.reg[0].execute({}, { agent: {} })
+  expect(out.tools.omdCount).toBe(1)
+
+  const none = { reg: [], ctx: { tools: { register: d => none.reg.push(d) }, systemPrompt: { assemble: async () => ({}) } } }
+  registerContextAuditTool(none.ctx, d => d, { assets: { skills: [] }, config: {} })
+  const out2 = await none.reg[0].execute({}, { agent: {} })
+  expect(out2.tools.count).toBe(0)
   expect(Array.isArray(out2.advice)).toBe(true)
 })
