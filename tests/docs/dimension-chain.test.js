@@ -152,10 +152,10 @@ describe('Layer 1：恒跑层（git 内事实，fresh clone 可分发）', () =>
       ],
     }
     const tails = {
-      // 台账最后一个非空行（2026-12-17 附记：V-3 判定 + 两项上游跟进 + 待复查标记）。
-      // 2026-12-10 的旧末行 '- **仍 gated**：IC-18（dsh 0.2.x stable 上游触发）。' 仍在文件内（上方 sentinels 之外），
-      // 只是被 2026-12-17 追加的新节挤离尾部——按本断言注释的约定「向文件追加新节时必须同步更新这里的末行」更新。
-      '.omd/plans/upgrade-tracking.md': '- **待复查标记（S1-C5）**：**若后续 DSH 版本实现了 eager/defer 机制（或本机路由切到支持 tool search 的模型），V-3 的三路判定需重跑**——重跑入口 = 重跑 S1 的两条扫描断言（dsh-tools 树四标识、core/profile 树 tool_search），并据结果决定 1-B 是否从 Config 开关切到延迟加载。',
+      // 台账最后一个非空行。**每次向 upgrade-tracking.md 追加新节后必须同步更新本行**（本断言注释的约定），
+      // 否则 L1g 立即红——2026-12-17 同一天内两次追加各踩一次（轮 1 追加 V-3 附记、轮 4 追加 1-B 附记）。
+      // 历史末行（'- **仍 gated**：IC-18…'、'- **待复查标记（S1-C5）**：…'）仍在文件内，只是被新节挤离尾部。
+      '.omd/plans/upgrade-tracking.md': '- **口径**：两次数值均用 `lib/context-audit.js` 的 `estimateTokens`（CJK 每字 1 token，其余每 4 字符 1 token），同一脚本同一次运行测得，口径一致；未用宿主 `tokenMeter.estimateMessage`（mock 宿主无该服务）。',
       'docs/feature-parity-audit.md': '| A4 清单"team 12 测试"为旧数（实际 31） | 台账以实测为准，已更正 |', // parity 最后一个非空行
     }
     for (const [file, needles] of Object.entries(sentinels)) {

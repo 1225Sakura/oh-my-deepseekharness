@@ -3,8 +3,10 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Config } from '../../lib/config.js'
+import { setup } from '../../lib/index.js'
 import { loadAssets, registerAssets } from '../../lib/skills.js'
 import { renderProtocol } from '../../lib/protocol.js'
+import { OMD_TOOL_SCHEMA_BUDGET_CHARS, OMD_TOOL_SCHEMA_MIN_CHARS, sumToolSchemaChars } from '../../lib/context-audit.js'
 
 const assetsRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets')
 const skillDirs = readdirSync(join(assetsRoot, 'skills'), { withFileTypes: true })
@@ -66,4 +68,57 @@ test('门禁：静态协议 ≤5120 字节（三期瘦身后 2368，路由表/�
   const bytes = Buffer.byteLength(text, 'utf8')
   expect(bytes).toBeLessThanOrEqual(5120)
   expect(bytes).toBeGreaterThanOrEqual(2000) // 防止把协议误删到失去路由职责
+})
+
+// ---------- S5（2026-12-17）：omd 工具 schema 常驻预算门禁 ----------
+//
+// 阈值锚定：上限 6,500 对应默认配置实测 6,085（S4 关闭 8 个低频工具后；基线 8,410）留约 400 字符余量；
+// 下限 3,000 防误删致能力面塌缩。**这是工程余量而非文献阈值**——Anthropic 只给「tool selection accuracy
+// degrades once you exceed 30–50 available tools」的区间，arXiv 2605.24660（机会校正度量 BoR）亦未给出
+// 硬性工具数上限。统计口径 = lib/context-audit.js 的 sumToolSchemaChars（投影到宿主 ToolSchema 形状
+// {name, description, parameters} 后取 JSON 长度），与 summarizeTools 的 omdChars 同归因。
+
+/** 启动真实 setup() 的最小 mock 宿主；subagents 缝须提供 startActivation，否则 omd_delegate 不注册（lib/delegate.js:114）。 */
+function mockHost() {
+  const reg = { sections: [], contexts: [], skills: [], commands: [], tools: [], effects: [] }
+  const ctx = {
+    systemPrompt: { section: s => reg.sections.push(s), context: c => reg.contexts.push(c), assemble: async () => ({ sections: reg.sections, contexts: reg.contexts }) },
+    skills: { register: s => reg.skills.push(s) },
+    commands: { register: c => reg.commands.push(c) },
+    tools: { register: t => reg.tools.push(t), schemas: () => reg.tools },
+    storage: { domain: { open: async () => ({ table: () => ({ get() {}, async put() {}, async delete() {} }), async close() {} }) } },
+    effect: fn => reg.effects.push(fn),
+    on: () => {},
+    logger: { warn() {}, info() {}, error() {} },
+    subagents: { startActivation: async () => ({}), getProvider: () => ({}), resolveMaxDepth: () => undefined },
+  }
+  return { ctx, reg }
+}
+
+test('门禁：默认配置下 omd_* 工具 schema 常驻字符落在 [3000, 6500]（S5）', async () => {
+  const { ctx, reg } = mockHost()
+  await setup(ctx, Config.parse({}), { assetsRoot, defineTool: x => x })
+  const chars = sumToolSchemaChars(reg.tools)
+  expect(chars, 'omd 工具 schema 超预算').toBeLessThanOrEqual(OMD_TOOL_SCHEMA_BUDGET_CHARS)
+  expect(chars, 'omd 工具 schema 低于下限——疑似误删致能力面塌缩').toBeGreaterThanOrEqual(OMD_TOOL_SCHEMA_MIN_CHARS)
+})
+
+test('门禁：预算常量值钉住（S5-C3——常量不可运行时改写，故负向验证改为断言常量值 + 直接调统计函数）', () => {
+  expect(OMD_TOOL_SCHEMA_BUDGET_CHARS).toBe(6500)
+  expect(OMD_TOOL_SCHEMA_MIN_CHARS).toBe(3000)
+})
+
+test('门禁：统计函数对人为超限集合确实报超限（S5-C3 负向验证：证明这道门禁真的会红）', () => {
+  const overLimit = Array.from({ length: 40 }, (_, i) => ({ name: `omd_probe_${i}`, description: 'x'.repeat(400), parameters: {} }))
+  expect(sumToolSchemaChars(overLimit)).toBeGreaterThan(OMD_TOOL_SCHEMA_BUDGET_CHARS)
+  // 非 omd_ 前缀不计入（与 summarizeTools 的 omdChars 同归因口径）
+  expect(sumToolSchemaChars([{ name: 'read', description: 'y'.repeat(9000), parameters: {} }])).toBe(0)
+  expect(sumToolSchemaChars(null)).toBe(0) // 非数组安全
+})
+
+test('门禁：统计实现不硬编码工具名（S5-C4 自检——工具集合由 setup() 真实注册面决定，非清单）', () => {
+  const src = readFileSync(fileURLToPath(import.meta.url), 'utf8')
+  // 出现 8 个以上连续 'omd_xxx' 字面量的数组即视为硬编码清单（会让门禁测的是清单而非真实注册面）
+  const hardcoded = src.match(/\[(?:\s*'omd_[a-z_]+'\s*,?){8,}\]/g) ?? []
+  expect(hardcoded, '门禁源码出现硬编码的 omd_ 工具名数组').toEqual([])
 })

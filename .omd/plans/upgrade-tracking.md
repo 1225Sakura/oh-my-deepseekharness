@@ -456,3 +456,11 @@ lhe S1/S3/S4 疑点④终局（2026-10-29，root-caused）：effort 登记属实
 - **只撤工具面**：defend 三条安全缝（agent/pre-step / tools/pre-execute / tools/post-execute）与 interventions 五条事件订阅照常注册——实测断言全绿。故 `defend.mode` 的 monitor/enforce 行为与 HUD 干预信号**零变化**。
 - **不在关闭集合内**：`omd_hud_render`(2 次) / `omd_hud_summary`(1 次) / `omd_lsp_query`(1 次) —— hud 是 HUD 数据面、lsp 走宿主 `ctx.lsp` 缝。
 - **反向风险评估（DSH tool-design.md「Evaluate total work: saving context is useful only if it does not cause more searches, repeated reads, or mistakes」）**：关闭 8 个工具省 2,325 字符，但若模型因此需要它们而多走弯路则净收益为负。本轮以 12 次 / 424,253 次为据判定风险低；若后续观测到模型反复尝试调用这些能力（表现为 UNKNOWN_TOOL 错误或绕路），应立即把对应开关打开。
+
+## 2026-12-17 附记（S5：首轮提示 token 实测 —— DSH tool-design.md「Measure the change」）
+
+- **BEFORE（S4 前，32 工具）**：schema 8,410 字符 / 3,239 token；协议 2,254 + 目录 2,868 + 运行时 0；首轮固定负载合计 13,568 字符 / **6,044 token**。
+- **AFTER（S4 后，24 工具）**：schema 6,085 字符 / 2,295 token；协议 2,254 + 目录 2,868 + 运行时 0；首轮固定负载合计 11,235 字符 / **5,100 token**。
+- **delta**：schema −2,325 字符 / −944 token；首轮固定负载 −2,333 字符 / **−944 token**（−15.6%）。
+- **注**：运行时 context 在本测量中为 0 字符（mock 宿主四工具全在场、无降级公告的「全 ok」态）；真实会话有活跃模式或降级时会更长。
+- **口径**：两次数值均用 `lib/context-audit.js` 的 `estimateTokens`（CJK 每字 1 token，其余每 4 字符 1 token），同一脚本同一次运行测得，口径一致；未用宿主 `tokenMeter.estimateMessage`（mock 宿主无该服务）。
