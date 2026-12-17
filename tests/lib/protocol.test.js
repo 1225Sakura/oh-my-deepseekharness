@@ -181,6 +181,30 @@ test('S6：协议含「## 外部检索通道（DSH）」段且行数 ≤14；五
   expect(text).toContain('引用宿主实际返回的 URL')
 })
 
+test('S8：外部检索通道段含批量/失败降级/并发闸/单轮预算（S8-C1/C2/C3）', () => {
+  const text = renderProtocol({ config: Config.parse({}), probeReport: {}, roles: [] })
+  // C1(a) 批量上限——DSH 依据：dsh-tool-web/lib/index.js:967 `searchMaxQueries: z.number().default(10)`
+  expect(text).toContain('10 个 query')
+  expect(text).toContain('批量而非多轮')
+  // C1(b) 批量失败中止——依据：dsh-tool-web/src/search.ts:253-258「A failed search aborts its siblings,
+  // and this function waits for every search to settle before rethrowing the first failure」+ :285-292
+  expect(text).toContain('批量中任一查询失败会中止其余并抛掉已得结果')
+  expect(text).toContain('降级为逐个')
+  // C1(c) 并发闸——依据：dsh-web-search-deepseek/src/provider.ts:1-5「Each search costs a model turn」
+  expect(text).toContain('并发检索度 <= 2')
+  // C2 PTC 批量：合并为一次 tools.web_search 而非开多个 run_code 程序
+  expect(text).toContain('run_code')
+  expect(text).toContain('合并为一次')
+  // C3 单轮预算三项 + 超时降级 + 超限即停
+  expect(text).toContain('检索轮数 <= 3')
+  expect(text).toContain('取页次数 <= 5')
+  expect(text).toContain('60,000 字符')
+  expect(text).toContain('超时即降级而非重试')
+  expect(text).toContain('超限即停并向用户报告')
+  // 硬约束（S2）：协议文本不得含源文件行号引用——上述 DSH 依据只写在测试注释里，不进渲染文本
+  expect(text).not.toMatch(/[\w./-]+\.(?:js|ts|mjs|cjs|md|json|yml):\d+/)
+})
+
 test('team 技能承载宿主工作法与五阶段纪律，双语正文均可独立执行', async () => {
   const { readFile } = await import('node:fs/promises')
   const { join, dirname } = await import('node:path')

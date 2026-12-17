@@ -1,7 +1,69 @@
 // tests/lib/intervene.test.js
 // 0.9.0 干页面：台账记录 + 签名聚合 + 三条规则 + 快照/渲染 + 事件订阅（监听器不抛）+ 工具注册
 import { test, expect } from 'vitest'
-import { countsFor, createLedger, errorSignature, detectInterventions, snapshot, renderInterventions, registerInterventions, teammatesFor, REPEATED_ERROR_THRESHOLD } from '../../lib/intervene.js'
+import { countsFor, createLedger, errorSignature, detectInterventions, snapshot, renderInterventions, registerInterventions, teammatesFor, REPEATED_ERROR_THRESHOLD, DUPLICATE_WEB_QUERY_THRESHOLD } from '../../lib/intervene.js'
+
+// ---------- S8（2026-12-17）：重复 web_search query 检测 ----------
+//
+// 【并发上限推导（S8-C4）】协议段写「并发检索度 <= 2」配「检索轮数 <= 3」，故单轮内上游检索次数 <= 6。
+// 推导链：(1) 每次 web_search 调用是一次上游模型轮——dsh-web-search-deepseek/src/provider.ts:1-5
+// 「Each search costs a model turn」；(2) 批量调用内多个 query 并发执行——dsh-tool-web/src/search.ts:254-255
+// 「multiple queries run concurrently and are merged into one normalized result」；
+// (3) 故并发度直接乘在成本上：并发 2 × 轮数 3 = 单轮 6 次上游检索。取 2 而非更高，是把「批量合并」
+// 的收益（省轮次）与「并发翻倍」的代价（单轮成本）折中——批量上限 10 个 query 仍受并发度约束。
+// 【DSH 依据位置】批量上限 10：dsh-tool-web/lib/index.js:967 `searchMaxQueries: z.number().default(10)`；
+// 批量失败中止：dsh-tool-web/src/search.ts:253-258「A failed search aborts its siblings, and this function
+// waits for every search to settle before rethrowing the first failure」+ :285-292 `controller.abort(error)`
+// 与 `if (firstFailure !== undefined) throw firstFailure.error`（已得结果在 merge 前被抛掉）。
+
+test('S8：同一会话内重复 web_search query >= 2 次 → 台账记一条 duplicate-web-query', () => {
+  expect(DUPLICATE_WEB_QUERY_THRESHOLD).toBe(2)
+  const l = createLedger()
+  l.recordToolResult('s1', { isError: false, name: 'web_search', args: { queries: ['React 19 hooks', 'vite config'] } }, 1000)
+  l.recordToolResult('s1', { isError: false, name: 'web_search', args: { queries: ['  react 19 HOOKS '] } }, 2000)
+  const e = l.sessions.get('s1')
+  // 规范化：去空白 + 大小写不敏感 → 同一条
+  expect(e.webQueries.get('react 19 hooks').count).toBe(2)
+  expect(e.webQueries.size).toBe(2)
+  const dup = detectInterventions(e, { now: 3000 }).filter(i => i.code === 'duplicate-web-query')
+  expect(dup).toHaveLength(1)
+  expect(dup[0].severity).toBe('info')
+  expect(dup[0].message).toContain('react 19 hooks')
+  expect(dup[0].message).toContain('2 次')
+  // 未重复的 query 不报
+  expect(dup.some(d => d.message.includes('vite'))).toBe(false)
+})
+
+test('S8：非 web_search 工具、单次 query、缺 args 均不误报；旧 entry 无 webQueries 不崩', () => {
+  const l = createLedger()
+  l.recordToolResult('s1', { isError: false, name: 'web_fetch', args: { url: 'https://x' } }, 1000)
+  l.recordToolResult('s1', { isError: false, name: 'web_search', args: { queries: ['only once'] } }, 2000)
+  l.recordToolResult('s1', { isError: false, name: 'web_search' }, 3000) // 无 args（向后兼容）
+  const e = l.sessions.get('s1')
+  expect(e.webQueries.size).toBe(1)
+  expect(detectInterventions(e, { now: 4000 }).filter(i => i.code === 'duplicate-web-query')).toHaveLength(0)
+  // 旧形状 entry（无 webQueries 字段）不崩
+  expect(() => detectInterventions({ errorBuckets: new Map(), toolErrorAt: [], teammates: new Map() }, { now: 1 })).not.toThrow()
+})
+
+test('S8：tools/result 订阅把 exec.arguments 传给台账（重复 query 检测的数据源）', () => {
+  const handlers = {}
+  const ctx = {
+    on: (event, fn) => { handlers[event] = fn; return () => {} },
+    tools: { register: () => {} },
+  }
+  const handle = registerInterventions(ctx, d => d, { registerTools: false })
+  const sid = 'sess-dup'
+  const exec = { name: 'web_search', arguments: { queries: ['dup q'] }, agent: { session: { header: { id: sid, cwd: '/w' } } } }
+  handlers['tools/result'](exec, { isError: false })
+  handlers['tools/result'](exec, { isError: false })
+  // 真断言：台账经 handle.ledger 取得，且计数确为 2（无 ?? 兜底——兜底会让断言在台账缺席时仍通过）
+  const entry = handle.ledger.sessions.get(sid)
+  expect(entry, '台账未收到 tools/result 事件').toBeDefined()
+  expect(entry.webQueries.get('dup q').count).toBe(2)
+  const dup = detectInterventions(entry, { now: Date.now() }).filter(i => i.code === 'duplicate-web-query')
+  expect(dup).toHaveLength(1)
+})
 
 test('errorSignature：数字/路径/引号归一，同源错误同桶；空→unknown', () => {
   const a = errorSignature(new Error('ENOENT: no such file, open \'C:\\x\\y\\a.ts\' line 42'))
