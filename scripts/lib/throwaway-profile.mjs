@@ -211,31 +211,47 @@ export function killTree(pid) {
  * @returns {{ skipped: string | null }} skipped 非空表示拒绝执行及原因。
  */
 export function cleanupThrowaway({ sourceDir, testDir, workDir, pid }) {
-  // 双保险：源目录缺席即拒绝；testDir 是源目录的祖先（含相等、含 ~/.dsh 这类穿越结果）即拒绝
-  if (typeof sourceDir !== 'string' || sourceDir.length === 0) return { skipped: 'source-dir 缺席（拒绝清理）' };
-  if (isAncestorOrSelf(testDir, sourceDir)) return { skipped: 'test-dir 是 source-dir 的祖先或同一目录（拒绝清理）' };
+  // 双保险：源目录缺席即拒绝；testDir 是源目录的祖先（含相等、含 ~/.dsh 这类穿越结果）即拒绝。拒绝一律打 WARNING：调用方大多不看 skipped（评审 2026-12-17）
+  const refuse = (why) => { try { console.error('WARNING [throwaway-profile] 清理被拒绝：' + why); } catch { /* 控制台不可用 */ } return { skipped: why }; };
+  if (typeof sourceDir !== 'string' || sourceDir.length === 0) return refuse('source-dir 缺席（拒绝清理）');
+  if (isAncestorOrSelf(testDir, sourceDir)) return refuse('test-dir 是 source-dir 的祖先或同一目录（拒绝清理）');
   killTree(pid);
+  // testDir 本身是链接（指向源目录的 junction 等）：守卫按路径字符串比较不认链接——按链接拒绝，否则会先摘掉源 node_modules 里的链接（评审 2026-12-17 反例 1）
+  if (typeof testDir === 'string' && isLink(testDir)) return refuse('test-dir 本身是链接（junction/symlink），拒绝清理');
   const nm = typeof testDir === 'string' ? join(testDir, 'node_modules') : null;
-  if (nm && existsSync(nm)) {
-    if (isLink(nm)) { // 整体 junction（源 profile 装着 omd 的旧布局）：只删链接
-      if (process.platform === 'win32') spawnSync('cmd', ['/c', 'rmdir', nm], { encoding: 'utf8' });
-      else spawnSync('rm', [nm], { encoding: 'utf8' });
-    } else {
-      // 自带布局（真目录 + junction）：把 node_modules 子树里仍是链接的条目都摘掉（顶层，以及 @scope/ 真目录里的）——只删链接，不穿透
-      try { for (const p of reparsePointsUnder(nm)) rmdirLink(p); } catch { /* 已消失 */ }
-    }
+  // isLink 而不是 existsSync：悬空的 junction existsSync 为假，摘链接分支会被跳过而闸却仍报重解析点 → 永久拒绝（评审 2026-12-17 反例 2）
+  if (nm && isLink(nm)) {
+    // 整体 junction（源 profile 装着 omd 的旧布局，或悬空链接）：只删链接
+    if (process.platform === 'win32') spawnSync('cmd', ['/c', 'rmdir', nm], { encoding: 'utf8' });
+    else spawnSync('rm', [nm], { encoding: 'utf8' });
+  } else if (nm && existsSync(nm)) {
+    // 自带布局（真目录 + junction）：把 node_modules 子树里仍是链接的条目都摘掉（顶层，以及 @scope/ 真目录里的）——只删链接，不穿透
+    try { for (const p of reparsePointsUnder(nm)) rmdirLink(p); } catch { /* 已消失 */ }
   }
   if (typeof testDir === 'string') {
     if (existsSync(testDir)) {
       // 递归删除前的闸：目录里若还有重解析点就拒绝（不清理、如实报告）——绝不给 rmSync 穿越到源目录的机会
       let left = [];
       try { left = reparsePointsUnder(testDir); } catch { /* 已消失 */ }
-      if (left.length) return { skipped: 'test-dir 内仍有重解析点，拒绝递归删除：' + left.slice(0, 3).join(', ') };
+      if (left.length) return refuse('test-dir 内仍有重解析点，拒绝递归删除：' + left.slice(0, 3).join(', '));
     }
     rmSync(testDir, { recursive: true, force: true });
   }
   if (typeof workDir === 'string' && !samePath(workDir, sourceDir)) rmSync(workDir, { recursive: true, force: true });
   return { skipped: null };
+}
+
+/**
+ * 清残留 profile 的 node_modules（上次被硬杀留下的）。node_modules 若是指向源 node_modules 的**整体 junction**（三个真实轮次脚本 source 模式的布局），
+ * 只删链接本身——扫进去会穿过 junction 把源 node_modules 里的链接逐个删掉（评审 2026-12-17 沙箱复现：源里的 omd link 没了）。
+ * 真目录（自带布局）→ 摘掉子树里的链接。返回仍残留的链接（调用方据此决定是否硬退出）。
+ */
+export function sweepStaleNodeModules(testDir) {
+  const nm = join(testDir, 'node_modules');
+  if (isLink(nm)) { rmdirLink(nm); return existsSync(nm) ? [nm] : []; }
+  if (!existsSync(nm)) return [];
+  for (const p of reparsePointsUnder(nm)) rmdirLink(p);
+  return reparsePointsUnder(nm);
 }
 
 /** 脚本致命退出：守卫类错误不清理（传 null），其余清理后退出。 */

@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { join, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
-import { FatalError, samePath, assertDistinctProfiles, cleanupThrowaway, isAncestorOrSelf, resolveSeamsDir, rmdirLink, reparsePointsUnder, linkOwnNodeModules, ensureOmdInTestProfile, readDefaultModel, withDefaultModel, readProviderModels, OMD_PKG } from '../../scripts/lib/throwaway-profile.mjs'
+import { FatalError, samePath, assertDistinctProfiles, cleanupThrowaway, isAncestorOrSelf, resolveSeamsDir, rmdirLink, reparsePointsUnder, linkOwnNodeModules, ensureOmdInTestProfile, readDefaultModel, withDefaultModel, readProviderModels, sweepStaleNodeModules, OMD_PKG } from '../../scripts/lib/throwaway-profile.mjs'
 
 describe('assertDistinctProfiles：一次性 profile 不得与源 profile 同名或同目录', () => {
   test('同名 / 大小写变体 / 同目录不同写法 → FatalError；不同 → 通过', () => {
@@ -231,6 +231,54 @@ describe('一次性 profile 自带 node_modules（2026-12-17：宿主升级重�
     const noBlock = withDefaultModel('- id: other\n  config:\n    provider: x\n', 'sakura', 'k3')
     expect(noBlock.ok).toBe(false)
     expect(readDefaultModel(noBlock.text)).toBeNull()
+  })
+})
+
+describe('评审修复（2026-12-17）：残留清理与 cleanup 的链接边界', () => {
+  const win = process.platform === 'win32'
+  const mkSrc = () => { // 源 node_modules：一个真包目录 + 一个链接条目（模拟 pnpm 的链接布局）
+    const src = mkdtempSync(join(tmpdir(), 'omd-tp-src-'))
+    mkdirSync(join(src, 'node_modules', 'realpkg'), { recursive: true })
+    writeFileSync(join(src, 'node_modules', 'realpkg', 'index.js'), 'x')
+    spawnSync('cmd', ['/c', 'mklink', '/J', join(src, 'node_modules', 'linkedpkg'), join(src, 'node_modules', 'realpkg')], { encoding: 'utf8' })
+    return src
+  }
+  test.runIf(win)('sweepStaleNodeModules：残留 profile 的 node_modules 是指向源的整体 junction → 只删这个链接，源里的链接条目完好；真目录布局 → 摘子树链接', () => {
+    const src = mkSrc(), stale = mkdtempSync(join(tmpdir(), 'omd-tp-stale-'))
+    spawnSync('cmd', ['/c', 'mklink', '/J', join(stale, 'node_modules'), join(src, 'node_modules')], { encoding: 'utf8' })
+    expect(existsSync(join(stale, 'node_modules', 'realpkg', 'index.js'))).toBe(true)
+    expect(sweepStaleNodeModules(stale)).toEqual([])
+    expect(existsSync(join(stale, 'node_modules'))).toBe(false)
+    expect(existsSync(join(src, 'node_modules', 'linkedpkg')), '源里的链接条目必须还在').toBe(true) // 旧实现会把它删掉
+    expect(existsSync(join(src, 'node_modules', 'realpkg', 'index.js'))).toBe(true)
+    mkdirSync(join(stale, 'node_modules', '@scope'), { recursive: true })
+    spawnSync('cmd', ['/c', 'mklink', '/J', join(stale, 'node_modules', '@scope', 'x'), join(src, 'node_modules', 'realpkg')], { encoding: 'utf8' })
+    expect(sweepStaleNodeModules(stale)).toEqual([])
+    expect(existsSync(join(stale, 'node_modules', '@scope', 'x'))).toBe(false)
+    expect(existsSync(join(src, 'node_modules', 'realpkg', 'index.js'))).toBe(true)
+    expect(sweepStaleNodeModules(stale)).toEqual([])
+    rmSync(stale, { recursive: true, force: true }); rmSync(src, { recursive: true, force: true })
+  })
+  test.runIf(win)('cleanupThrowaway：testDir 本身是指向源的 junction → 拒绝（按链接判），源完好；悬空的 node_modules junction → 删链接并清目录；拒绝时打 WARNING', () => {
+    const src = mkSrc(), holder = mkdtempSync(join(tmpdir(), 'omd-tp-holder-'))
+    spawnSync('cmd', ['/c', 'mklink', '/J', join(holder, 'evil'), src], { encoding: 'utf8' })
+    const warned = []
+    const origErr = console.error; console.error = (m) => { warned.push(String(m)); origErr(m) }
+    let r
+    try { r = cleanupThrowaway({ sourceDir: src, testDir: join(holder, 'evil'), workDir: null }) } finally { console.error = origErr }
+    expect(r.skipped).toMatch(/本身是链接/)
+    expect(warned.some((w) => w.includes(r.skipped))).toBe(true)
+    expect(existsSync(join(src, 'node_modules', 'linkedpkg')), '源里的链接条目必须还在').toBe(true)
+    expect(existsSync(join(src, 'node_modules', 'realpkg', 'index.js'))).toBe(true)
+    spawnSync('cmd', ['/c', 'rmdir', join(holder, 'evil')], { encoding: 'utf8' }) // 只删链接
+    expect(existsSync(join(src, 'node_modules', 'realpkg', 'index.js'))).toBe(true)
+    const d = mkdtempSync(join(tmpdir(), 'omd-tp-dangling-'))
+    spawnSync('cmd', ['/c', 'mklink', '/J', join(d, 'node_modules'), join(d, 'nope')], { encoding: 'utf8' })
+    expect(existsSync(join(d, 'node_modules'))).toBe(false)
+    expect(cleanupThrowaway({ sourceDir: src, testDir: d, workDir: null }).skipped).toBeNull()
+    expect(existsSync(d)).toBe(false)
+    expect(existsSync(join(src, 'node_modules', 'realpkg', 'index.js'))).toBe(true)
+    rmSync(holder, { recursive: true, force: true }); rmSync(src, { recursive: true, force: true })
   })
 })
 

@@ -297,4 +297,24 @@ test('hud-cockpit P4 编队泳道：team 模式活跃 → detail.handoffs = 已�
     expect((await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE })).detail.handoffs).toBeUndefined()
   } finally { await rm(cwd, { recursive: true, force: true }); await rm(other, { recursive: true, force: true }) }
 })
+test('hud-cockpit P2.5 评审修复 ?lang=：面板按宿主 UI 语言请求目录文案（en → 模式名英文），非法值回落 Config.language；handler 透传；MCP 卡不受影响', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
+  try {
+    await makeStateTools({ stateDir: '.omd', table: MOCK_TABLE }).write({ cwd, sessionId: 's1', mode: 'ralph', state: { active: true, current_phase: 'verify', iteration: 1 } })
+    const en = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, lang: 'en' })
+    expect(en.modeCatalog.find((m) => m.mode === 'ralph').label).toBe('Ralph loop')
+    expect(en.detail.modes[0].label).toBe('Ralph loop')
+    expect(en.card).toContain('Ralph loop') // 面板卡随语言（MCP 卡走 createSummaryReader 不传 lang，仍是中文）
+    const fallback = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, lang: 'xx', config: { language: 'zh' } })
+    expect(fallback.detail.modes[0].label).toBe('Ralph 循环')
+    const handler = makeHudHandler({ stateDir: '.omd', stateTable: MOCK_TABLE })
+    const res = mockRes()
+    await handler({ method: 'GET', url: '/oh-my-dsh/hud.json?cwd=' + encodeURIComponent(cwd) + '&lang=en' }, res)
+    expect(JSON.parse(res.body).detail.modes[0].label).toBe('Ralph loop')
+    const res2 = mockRes()
+    await handler({ method: 'GET', url: '/oh-my-dsh/hud.json?cwd=' + encodeURIComponent(cwd) + '&lang=fr' }, res2)
+    expect(JSON.parse(res2.body).detail.modes[0].label).toBe('Ralph 循环') // 非法值回落
+  } finally { await rm(cwd, { recursive: true, force: true }) }
+})
+
 

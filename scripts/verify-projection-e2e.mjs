@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { FatalError, assertDistinctProfiles, cleanupThrowaway, killTree, fatal, resolveSeamsDir, rmdirLink, reparsePointsUnder, linkOwnNodeModules, ensureOmdInTestProfile, OMD_PKG } from './lib/throwaway-profile.mjs';
+import { FatalError, assertDistinctProfiles, cleanupThrowaway, killTree, fatal, resolveSeamsDir, rmdirLink, reparsePointsUnder, linkOwnNodeModules, ensureOmdInTestProfile, sweepStaleNodeModules, OMD_PKG } from './lib/throwaway-profile.mjs';
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 
 // 探针插件源码（在一次性 profile 的 node_modules 里落成 omd-probe/index.js）
@@ -63,9 +63,9 @@ function removeOwnJunctions() { // 先 rmdir 自己建的 junction（只删链�
   junctions.length = 0;
   junctions.push(...stuck);
 }
-function clearStaleProfile() { // 启动时清上次（可能被硬杀）留下的 profile：先摘 node_modules 顶层的链接，再过同一道闸，才允许递归删
-  const nm = join(TEST, 'node_modules');
-  if (existsSync(nm)) for (const p of reparsePointsUnder(nm)) rmdirLink(p); // 自带布局的链接藏在 @scope/ 真目录里：扫子树，不只扫顶层
+function clearStaleProfile() { // 启动时清上次（可能被硬杀）留下的 profile：先摘 node_modules 里的链接，再过同一道闸，才允许递归删
+  // 整体 junction 布局（别的脚本用同一个 --test-profile 名留下）只删链接本身——扫进去会穿透到源 node_modules（评审 2026-12-17）
+  if (sweepStaleNodeModules(TEST).length) { stopOwnInstance(); console.error('FATAL 残留 profile 的 node_modules 里还有摘不掉的链接，拒绝清理（不清理、硬退出）'); process.exit(2) }
   assertNoReparse();
 }
 function assertNoReparse() { // 任何递归删除之前的同一道闸：目录里若还有重解析点就拒绝（不清理、硬退出）

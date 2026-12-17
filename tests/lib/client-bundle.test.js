@@ -236,7 +236,7 @@ test('⑤ HudPanel 初始渲染：加载中分支（effect 注册轮询）', asy
   const flat = JSON.stringify(tree)
   expect(flat).toContain('omd 编排状态') // B3′：面板标题随 HudPanel 重写同步
   expect(flat).toContain('加载中') // NB-a：加载中分支断言原样保留
-  expect(react.effects).toHaveLength(3) // NB-a：轮询 effect 已注册（fetch/setInterval 在 effect 内，沙箱不执行）；第 2 个是 P2.5 的语言订阅（运行时缺席时不订阅）；第 3 个是 P4 的偏好落盘
+  expect(react.effects).toHaveLength(4) // NB-a：轮询 effect 已注册（fetch/setInterval 在 effect 内，沙箱不执行）；第 2 个是 P2.5 的语言订阅（运行时缺席时不订阅）；第 3 个是 P4 的偏好落盘
 })
 
 test('⑥ AC7 idle：渲染下发 modeCatalog（模式名+中文名同现）+ 空态引导 + 记忆中文标签', async () => {
@@ -1232,7 +1232,7 @@ test('55 P2.5 apply：宿主 locale 服务是可选依赖——有则绑定（gu
   expect(b.calls.find((c) => c.id && c.guide).guide[0].description()).toContain('五要素')
   // HudPanel：绑定了带 subscribe 的运行时 → 第 2 个 effect 返回退订函数；切换语言 → setter 收到新版本号
   const { react } = seedPanel(loaderCalls, idlePayload())
-  expect(react.effects).toHaveLength(3) // 轮询 + 语言订阅 + P4 偏好落盘；沙箱里 effect 不自动执行
+  expect(react.effects).toHaveLength(4) // 轮询 + 语言订阅 + P4 偏好落盘 + 会话切换复位；沙箱里 effect 不自动执行
   expect(react.effects[1]()).toBeUndefined() // 未绑定运行时：订阅 effect 执行后不返回退订函数
   const { loaderCalls: lc2 } = await loadBundle()
   const react2 = fakeReact([idlePayload(), null])
@@ -1449,5 +1449,95 @@ test('61 「最近活动」不再拼出「刚刚前」：不足一分钟只说�
   const idle = snapPayload({ summary: { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 0, manual: 0 } }, lastActivity: { mode: 'ralph', updatedAt: '2026-02-06T10:00:10.000Z' }, detail: { primary: null, modes: [] } }) // 待命卡读顶层 lastActivity
   expect(nodeText(byKey(seedP4(loaderCalls, idle).tree, 'say')[0])).toContain('刚刚')
   expect(nodeText(seedP4(loaderCalls, idle).tree)).not.toContain('刚刚前')
+})
+
+
+// ---- 2026-12-17 独立评审修复（P2 REQUEST CHANGES）：真 React 元素 / 用户内容 / 嵌入句中的时长 / 词典完整性 / ?lang= / 会话切换复位 ----
+/** 真 React 元素形状的假 React：{$$typeof,type,key,ref,props}，children 在 props.children；cloneElement 记录调用。 */
+function realShapeReact(seeds = []) {
+  const base = fakeReact(seeds)
+  const clones = []
+  return { ...base, clones, createElement: (type, props, ...children) => ({ $$typeof: Symbol.for('react.element'), type, key: props && props.key != null ? String(props.key) : null, ref: undefined, props: { ...(props || {}), ...(children.length ? { children: children.length === 1 ? children[0] : children } : {}) } }),
+    cloneElement: (el, props) => { clones.push(el); return { ...el, props: { ...el.props, ...props } } } }
+}
+test('62 真 React 元素：英文环境 localize 走 cloneElement（保 $$typeof / key / ref），只在文案变化时克隆；组件节点与 data-raw 节点原样；沙箱形状的输出不带 $$typeof', async () => {
+  const { loaderCalls } = await loadBundle()
+  const react = realShapeReact([snapPayload(), null])
+  const ex = materialize(loaderCalls[0], react)
+  ex.bindLocale(enRt())
+  const tree = ex.HudPanel()
+  const walk = (n, out = []) => { if (Array.isArray(n)) { n.forEach((c) => walk(c, out)); return out } if (!n || typeof n !== 'object') return out; out.push(n); walk(n.props.children, out); return out } // 真 React 形状：children 在 props 里
+  const els = walk(tree)
+  expect(els.length).toBeGreaterThan(20)
+  for (const n of els) expect(typeof n.$$typeof, JSON.stringify(n.type)).toBe('symbol') // 丢 $$typeof = 宿主 Minified error #31（英文环境整块空白）
+  expect(react.clones.length).toBeGreaterThan(5)
+  expect(react.clones.every((el) => typeof el.$$typeof === 'symbol')).toBe(true)
+  const texts = (n, out = []) => { if (typeof n === 'string') out.push(n); else if (Array.isArray(n)) n.forEach((c) => texts(c, out)); else if (n && typeof n === 'object') texts(n.props && n.props.children, out); return out.join('|') }
+  expect(texts(tree)).toContain('Healthy') // 文案确实翻了
+  // 中文环境：整棵树原样（同一引用），不克隆
+  const reactZh = realShapeReact([snapPayload(), null])
+  const exZh = materialize(loaderCalls[0], reactZh)
+  const tZh = exZh.HudPanel()
+  expect(reactZh.clones).toEqual([])
+  expect(exZh.__i18n.localize(tZh)).toBe(tZh) // 中文环境：同一引用
+  // 沙箱形状（假 React）：输出仍是 {type, props, children}，没有 $$typeof
+  const fake = seedPanel(loaderCalls, snapPayload())
+  const fakeEx = materialize(loaderCalls[0], fakeReact([snapPayload(), null]))
+  fakeEx.bindLocale(enRt())
+  const ft = fakeEx.HudPanel()
+  expect(findNodes(ft, (n) => n && n.$$typeof)).toEqual([])
+})
+
+test('63 用户内容不被规则改写：目标句「第 3 轮之后重构登录模块」、待办「评分 10 分」「重试 3 次」、提问「你：怎么看这个方案」、轮次摘要的回答，在英文环境逐字保留；界面标签照译', async () => {
+  const { loaderCalls } = await loadBundle()
+  const faces = { goal: { goal: { objective: '第 3 轮之后重构登录模块', phase: 'active', maxGoalRounds: 10 }, roundsStarted: 3 }, todos: [{ content: '评分 10 分', status: 'pending' }, { content: '重试 3 次', status: 'pending' }], userQuestions: { active: [{ callId: 'c', questions: [{ header: '确认', question: '你：怎么看这个方案' }], state: 'pending' }], settled: [] }, omdActivity: ACTIVITY, turnOutline: [{ turn: 2, seq: 9, prompt: '把评审发现修掉', response: '已修完并补了测试' }] } // 与选中的第 2 轮对上
+  const props = hostProps(faces).props
+  const react = fakeReact([snapPayload({ detail: { primary: 'ralph', modes: [modeEntry({ prompt_echo: '第 3 轮之后重构登录模块' })] } }), null, undefined, 2, undefined, undefined, 0, { preset: null, hide: {} }, false])
+  const ex = materialize(loaderCalls[0], react)
+  ex.bindLocale(enRt())
+  const flat = JSON.stringify(ex.HudPanel(props))
+  expect(flat).toContain('第 3 轮之后重构登录模块')
+  expect(flat).toContain('评分 10 分')
+  expect(flat).toContain('重试 3 次')
+  expect(flat).toContain('你：怎么看这个方案')
+  expect(flat).not.toContain('Turn 3: 之后')
+  expect(flat).not.toContain('10m')
+  expect(flat).not.toContain('评分 ×')
+  expect(flat).toContain('You: 把评审发现修掉') // 前缀译、内容原样
+  expect(flat).toContain('Reply: 已修完并补了测试')
+  expect(flat).toContain('Goal') // 界面标签照译
+  expect(flat).toContain('Needs you')
+})
+
+test('64 嵌在句中的时长可译（评审复现：「Fetched 5 分钟」「Stale · last update 3 小时前」）；词典每条都译得出且非空；缓存有界、超长串不进缓存', async () => {
+  const { loaderCalls } = await loadBundle()
+  const ex = materialize(loaderCalls[0], fakeReact([]))
+  ex.bindLocale(enRt())
+  const t9 = ex.__i18n.t9
+  expect(t9('上次活动 ralph · 5 分钟前')).toBe('Last activity ralph · 5 min ago')
+  expect(t9('状态已超过阈值（30 分钟）未更新 · 上次 3 小时前')).toBe('Stale for over 30 min · last update 3h ago')
+  expect(t9('状态超过阈值未更新 · 上次 2 小时前')).toBe('Stale · last update 2h ago')
+  expect(t9('最近取数 5 分钟')).toBe('Fetched 5 min')
+  expect(t9('x · 用时 1 小时 2 分 3 秒')).toBe('x · took 1h 2m 3s') // 用时只以片段形式出现
+  // 词典完整性：每条整句词条都非空、与键不同、译后无中文
+  for (const [k, v] of Object.entries(ex.__i18n.exact)) { expect(v, k).toBeTruthy(); expect(v, k).not.toBe(k); expect(CJK.test(v), k + ' → ' + v).toBe(false) }
+  // 缓存有界：450 个不同的中文串之后缓存被清过一次（条数 < 450）；超长串原样返回且不进缓存
+  for (let i = 0; i < 450; i++) t9('缓存压力测试 ' + i + ' 次')
+  expect(ex.__i18n.cacheSize()).toBeLessThan(450)
+  const before = ex.__i18n.cacheSize()
+  const long = '长'.repeat(300)
+  expect(t9(long)).toBe(long)
+  expect(ex.__i18n.cacheSize()).toBe(before)
+})
+
+test('66 会话切换复位：第 4 个 effect 以 [cwd, sessionId] 为依赖，执行时清空清单展开态与选中的轮次', async () => {
+  const { loaderCalls } = await loadBundle()
+  const react = fakeReact([snapPayload(), null])
+  const ex = materialize(loaderCalls[0], react)
+  ex.HudPanel()
+  expect(react.effects).toHaveLength(4)
+  react.effects[3]()
+  expect(react.states[5].calls).toEqual([{}]) // expanded → {}
+  expect(react.states[3].calls).toEqual([null]) // selectedTurn → null
 })
 

@@ -9,9 +9,9 @@
 | 项 | 值 | 依据 |
 |---|---|---|
 | `engines.dsh` | `>=0.2.2-rc.1 <0.3.0-0 \|\| >=0.3.0-rc.3 <0.4.0-0` | 宿主 `dsh-app-boot` 以 `semver.satisfies(v, range, { includePrerelease: true })` 判定；有 `engines.dsh` 时它独自决定，peer 范围被忽略。0.2.3 线于 2026-12-09 **先收窄到 `<0.2.3-0`、预飞行全绿后再放宽**（见 §1.1）；0.3.0 线于 2026-12-17 **预飞行全绿后以并集纳入**，下界逐字等于验证过的运行版本 `0.3.0-rc.3`（rc.1 / rc.2 / alpha 未验证，不纳入；见 §1.2） |
-| 实测版本 | **0.2.2-rc.5**（历史，devDeps 精确钉死）与 **0.3.0-rc.3**（2026-12-17，全局 npm） | `tests/package-peer-range.test.js` 对本机已安装宿主真实版本断言（宿主升级越界即红——2026-12-17 正是它先报的红） |
+| 实测版本 | **0.2.2-rc.5**（历史）与 **0.3.0-rc.3**（2026-12-17，全局 npm；devDeps 同日精确钉死到同一版本——link 安装时 omd 的宿主包按真实路径解析到仓内副本，钉旧版就会与 0.3.0 宿主混用，独立评审发现） | `tests/package-peer-range.test.js` 对本机已安装宿主真实版本断言（宿主升级越界即红——2026-12-17 正是它先报的红） |
 | Node | `>=22.19.0` | 宿主同款下限（`zlib.zstdDecompressSync` 等） |
-| 宿主 bundled | 0.2.2-rc.5：cosmokit 1.9.0 / schemastery 3.19.0 / cordis 4.1.0；0.3.0-rc.3：schemastery 3.20.1 / cordis 4.2.1 | peer `@deepseek-ai/schemastery ^3.18.2`；仓内 devDeps `@deepseek-ai/cordis 4.1.0` |
+| 宿主 bundled | 0.2.2-rc.5：cosmokit 1.9.0 / schemastery 3.19.0 / cordis 4.1.0；0.3.0-rc.3：schemastery 3.20.1 / cordis 4.2.1 | peer `@deepseek-ai/schemastery ^3.18.2`；仓内 devDeps 与 0.3.0-rc.3 对齐：`@deepseek-ai/cordis 4.2.1`、`@deepseek-ai/schemastery ^3.20.1`、`@deepseek-ai/dsh-* 0.3.0-rc.3` |
 
 **下限为什么是 0.2.2-rc.1**（0.9.1 从 `0.2.0-rc.1` 抬上来）：
 
@@ -195,3 +195,7 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 - **0.2.2-rc.1～rc.4 没有单独实测**：按线成员身份纳入 range；若某个 rc 缺 subagent-names 之类特性，只有 probe 矩阵会暴露。
 - **`scan-all-archives.mjs` / `fix-profile-junctions-*.ps1` 仍在 `~/.dsh/cache`**，不在仓内（本仓收了 `scripts/verify-host-turn.mjs` 与 `scripts/verify-cancel-e2e.mjs` 两个真实轮次入口）。junction 脚本 2026-12-02 起对齐 scoped 名 `@deepseek-ai/{cosmokit,schemastery}`（profile 内 20 处 import 全是 scoped、裸名 0 处）。
 - **历史存档里的旧 kind `oh-my-dsh:keyword-hook`** 只在 omd 自身的识别面兼容；宿主侧 v4 对任何非空非 `plugin` 的 kind 都准入，无需迁移。
+- **React 19 客户端（2026-12-17 独立评审实测）**：中文路径在宿主真 React 19.3.1（无头 Chromium）下渲染与气泡都正常；英文路径曾整块空白（`localize` 手拼元素丢了 `$$typeof` → Minified error #31），已改为 `cloneElement` 并有单测。**真实浏览器里的英文面板仍未经人眼目检**——尺子量的是静态预览页，假 React 的元素形状与真 React 不同，这正是它当时看不见的原因。
+- **0.3.0 的 chat 预设只保留网页工具**（升级指南 v0.3.0-rc.1/rc.2）：chat 预设的会话里 `omd_*` 工具会 `UNKNOWN_TOOL`，而 omd 的协议注入仍在宣传它们（关键词触发的指引、`/omd-doctor` 命令追问）。agent 预设的会话不受影响（三个真实轮次脚本与放行门都在 agent 预设下跑）。待决策：按会话预设裁剪注入，还是只在文案里声明「chat 预设下不可用」。
+- **Computer Use 默认开启**（0.3.0）：与 omd 无接缝，仅记一笔。
+- **0.3.0-rc.1 / rc.2 / alpha 没有单独实测**：按并集范围挡在外面；rc.3 没有升级指南目录，对照表以 rc.2 及之前的条目为准。

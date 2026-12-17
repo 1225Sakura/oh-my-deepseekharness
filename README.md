@@ -1,6 +1,6 @@
 # oh-my-dsh (omd)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 578 passed](https://img.shields.io/badge/tests-578%20passed-brightgreen)](./tests)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 585 passed](https://img.shields.io/badge/tests-585%20passed-brightgreen)](./tests)
 
 **DeepSeek Harness 的多智能体编排层** —— OMC / OMX 编排理念的 dsh 宿主适配实现。
 Multi-agent orchestration layer for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), adapted from:
@@ -146,7 +146,8 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 1. **0.3.0 宿主线纳入**：宿主升到 0.3.0-rc.3 后，旧范围 `>=0.2.2-rc.1 <0.3.0-0` 把 omd 挡在外面（`incompatible-version`），升级还把 profile 里 omd 的条目重写掉了。按「先收窄挡住 → 预飞行 → 再纳入」：oracle 真模块判据全绿、真实轮次三脚本（注入落盘 / autopilot 激活与 `/omd-cancel` / `omd_delegate` 派发）ALL PASS、放行门 ALL PASS，范围以并集放宽到 `>=0.2.2-rc.1 <0.3.0-0 || >=0.3.0-rc.3 <0.4.0-0`。**零产品代码改动**；面板读的 10 个官方投影键在位。
 2. **真实轮次门不再依赖源 profile 的安装状态**（`scripts/lib/throwaway-profile.mjs`）：一次性 profile 自带 node_modules 并 link 工作树的 omd；默认路由的密钥不在环境里时只在一次性 profile 里切到有凭据的 provider（模型从 patch 读，不写死）；「有模型输出」不再被报错回显蒙混；清理统一为「先摘链接 → 无重解析点 → 才递归删」。
 3. **装回 profile**：走宿主的插件安装入口（GUI 的 Plugins › Add plugin，或 agent 侧的 `install_bundle`，目标为包目录）——不手改 profile 的 `package.json`、不在 profile 目录跑 pnpm；装回后 `application: applied` 即生效，无需重启（本次升级把 omd 的依赖与 bundle 条目从 profile 里摘掉了）。
-4. **hud-cockpit P4 收口**：team 模式活跃时新增「编队泳道」卡（五段流水线轨道 + 每个队员一条泳道；hud.json 的 detail 新增 `handoffs`，仅 team 活跃时下发）；脚注「设置」可切预设（服务端默认 / 精简 / 聚焦 / 完整）并收起计数 / 上下文 / 活动 / 记忆四张卡，偏好只存浏览器本地；镜子新增编队 / 设置 / 三并发压测三个场景，尺子 16 场景 × 亮暗 × 中英 × 三档宽 198/198。
+4. **独立评审修复（P2 REQUEST CHANGES → 已修）**：英文环境面板整块空白——`localize` 手拼元素丢了 `$$typeof`，真 React 19 下抛 Minified error #31（假 React 的元素形状恰好与输出同形，测试与镜子都看不见）；现走 `cloneElement`，并有真元素形状的单测。规则不再改写用户内容（目标句 / 待办 / 提问 / 轮次摘要标 `data-raw` 原样放过）。嵌在句中的时长可译（「5 分钟前」「30 分钟」）。面板目录文案随 `?lang=`（宿主 UI 语言）而不是只跟 `Config.language`；MCP 卡不动。devDeps 与 0.3.0-rc.3 对齐（link 安装时宿主包按真实路径解析到仓内副本）。
+5. **hud-cockpit P4 收口**：team 模式活跃时新增「编队泳道」卡（五段流水线轨道 + 每个队员一条泳道；hud.json 的 detail 新增 `handoffs`，仅 team 活跃时下发）；脚注「设置」可切预设（服务端默认 / 精简 / 聚焦 / 完整）并收起计数 / 上下文 / 活动 / 记忆四张卡，偏好只存浏览器本地；镜子新增编队 / 设置 / 三并发压测三个场景，尺子 16 场景 × 亮暗 × 中英 × 三档宽 198/198。
 
 ### 迁移说明 / Migration（0.9.1 兼容加固，对 dsh 0.2.2-rc.5）
 
@@ -222,7 +223,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 ## 开发 / Development
 
 ```bash
-npm test            # vitest 全量（61 files / 578 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
+npm test            # vitest 全量（61 files / 585 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
 npm run test:watch
 ```
 
