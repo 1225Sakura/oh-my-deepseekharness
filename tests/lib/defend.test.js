@@ -1,7 +1,7 @@
 // tests/lib/defend.test.js
 // 0.9.0 omd_defend：规则分级（含覆盖）+ 三面扫描（文本/工具调用/工具结果）+ 决策纯函数 + 台账 + 三缝注册（off/monitor/enforce）+ 两工具
 import { test, expect } from 'vitest'
-import { tierFor, DEFAULT_TIERS, extractPaths, scanText, scanToolCall, scanToolResult, decidePre, decidePost, createLedgerDefend, registerDefend, INJECTION_PATTERNS, SENSITIVE_PATH_PATTERNS, DEFEND_MODES } from '../../lib/defend.js'
+import { tierFor, DEFAULT_TIERS, extractPaths, scanText, scanToolCall, scanToolResult, decidePre, decidePost, createLedgerDefend, registerDefend, INJECTION_PATTERNS, SENSITIVE_PATH_PATTERNS, DEFEND_MODES, RUNCODE_ERASABLE_CODE, RUNCODE_TOOL_NAMES, checkErasableSyntax, erasableSyntaxAvailable } from '../../lib/defend.js'
 
 test('tierFor：默认前缀分级；精确 code 覆盖 > 前缀覆盖 > 默认；未知 → ask', () => {
   expect(tierFor('inject.ignore-previous')).toBe('ask')
@@ -13,7 +13,130 @@ test('tierFor：默认前缀分级；精确 code 覆盖 > 前缀覆盖 > 默认�
   expect(tierFor('inject.exfil', { 'inject.': 'allow', 'inject.exfil': 'block' })).toBe('block') // 精确优先
   expect(tierFor('inject.role-reset', { 'inject.': 'block' })).toBe('block')
   expect(tierFor('path.env', { 'path.': 'allow' })).toBe('allow')
-  expect(Object.keys(DEFAULT_TIERS).sort()).toEqual(['destructive.', 'inject.', 'path.', 'path.env', 'secret.'])
+  // S10 新增 runcode.erasable（默认 block——确定性质量门禁，非安全询问）
+  expect(tierFor(RUNCODE_ERASABLE_CODE)).toBe('block')
+  expect(tierFor(RUNCODE_ERASABLE_CODE, { [RUNCODE_ERASABLE_CODE]: 'ask' })).toBe('ask')
+  expect(Object.keys(DEFAULT_TIERS).sort()).toEqual(['destructive.', 'inject.', 'path.', 'path.env', 'runcode.erasable', 'secret.'])
+})
+
+// ---------- S10（2026-12-17）：run_code erasable-syntax 预检 ----------
+//
+// 【承载机制】经 ctx.tools.guard() 注册，**不是**新增 pre-execute 监听器。依据 DSH practices.md：
+// 「A denial that must hold regardless of order is a ctx.tools.guard(); a guard is synchronous, so a decision
+// that must await something, such as asking the user, returns ask from tools/pre-execute」。
+// ToolGuard（contracts.ts:510-519）返回 string | ToolGuardDenial | undefined——无 allow 结果，故监听器顺序
+// 无法把拒绝翻回放行；且在所有 pre-execute 监听器之后、工具体之前求值。
+// 【稳定性】node:module.stripTypeScriptTypes 为 **1.2 Release candidate**（Added in v23.2.0 / v22.13.0），非 experimental。
+
+test('S10 C1：四种拒绝形态各被识别、两种通过形态不被误伤', () => {
+  expect(erasableSyntaxAvailable()).toBe(true) // 本仓 Node 24 恒真；缺席时预检整体 skipped
+  for (const [label, src] of [
+    ['enum', 'enum E { A, B }'],
+    ['namespace', 'namespace N { export const x = 1 }'],
+    ['parameter property', 'class C { constructor(private x: number) {} }'],
+    ['import equals', 'import fs = require("node:fs")'],
+  ]) {
+    const r = checkErasableSyntax(src)
+    expect(r.status, label).toBe('blocked')
+    expect(r.code, label).toBe(RUNCODE_ERASABLE_CODE)
+    expect(r.msg, label).toContain('erasable TypeScript')
+  }
+  for (const [label, src] of [
+    ['type annotation', 'const x: number = 1'],
+    ['satisfies', 'const y = { a: 1 } satisfies Record<string, number>'],
+  ]) expect(checkErasableSyntax(src).status, label).toBe('ok')
+})
+
+test('S10 C8：预检不改执行语义——合法放行、非法拦截；解析器非本规则错误时 fail-open', () => {
+  expect(checkErasableSyntax('await tools.pwsh({ description: "x", command: "y" })').status).toBe('ok')
+  expect(checkErasableSyntax('enum E { A }').status).toBe('blocked')
+  // 代码本身有语法错（非 ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX）→ fail-open，交给宿主解析器报错
+  expect(checkErasableSyntax('const x = ;').status).toBe('ok')
+  expect(checkErasableSyntax('').status).toBe('ok')
+  expect(checkErasableSyntax(undefined).status).toBe('ok')
+  expect(checkErasableSyntax(42).status).toBe('ok')
+})
+
+test('S10 C2/C3：guard 常驻注册；monitor 模式返回 undefined（不改变决策），enforce+block 才拒绝', () => {
+  const mk = (mode) => {
+    const guards = []
+    const ctx = { tools: { register: () => {}, guard: (g) => { guards.push(g); return () => {} } }, on: () => () => {}, logger: { warn() {} } }
+    const h = registerDefend(ctx, d => d, { config: { defend: { mode } } })
+    return { guards, h }
+  }
+  const runCode = { name: 'run_code', arguments: { code: 'enum E { A }' } }
+  // monitor：guard 注册了，但返回 undefined（决策未改变）
+  const m = mk('monitor')
+  expect(m.h.runcodeGuard.registered).toBe(true)
+  expect(m.h.runcodeGuard.available).toBe(true)
+  expect(m.guards).toHaveLength(1)
+  expect(m.guards[0](runCode)).toBeUndefined()
+  // enforce + block：返回拒绝理由
+  const e = mk('enforce')
+  const reason = e.guards[0](runCode)
+  expect(typeof reason).toBe('string')
+  expect(reason).toContain('erasable TypeScript')
+  // 合法 code 不拦
+  expect(e.guards[0]({ name: 'run_code', arguments: { code: 'const x: number = 1' } })).toBeUndefined()
+  // 非 run_code 工具不拦
+  expect(e.guards[0]({ name: 'pwsh', arguments: { command: 'enum E { A }' } })).toBeUndefined()
+  // tier 覆盖为 ask → guard 不拒绝（ask 语义归 pre-execute）
+  const a = { tools: { register: () => {}, guard: (g) => { a.g = g; return () => {} } }, on: () => () => {}, logger: { warn() {} } }
+  registerDefend(a, d => d, { config: { defend: { mode: 'enforce', tiers: { [RUNCODE_ERASABLE_CODE]: 'ask' } } } })
+  expect(a.g(runCode)).toBeUndefined()
+})
+
+test('S10 C7：guard 对 PTC 内层调用（exec.parent 在场）同样生效——语料 86.5% 的调用走该形态', () => {
+  const guards = []
+  const ctx = { tools: { register: () => {}, guard: (g) => { guards.push(g); return () => {} } }, on: () => () => {}, logger: { warn() {} } }
+  registerDefend(ctx, d => d, { config: { defend: { mode: 'enforce' } } })
+  const g = guards[0]
+  // PTC 内层标记：contracts.ts:270-278「Presence also marks the call as a program call rather than a model-direct call」
+  const inner = { name: 'run_code', arguments: { code: 'namespace N { export const x = 1 }' }, parent: { token: 'tok-1', host: undefined } }
+  expect(typeof g(inner)).toBe('string')
+  // 顶层（无 parent）同样生效
+  expect(typeof g({ name: 'run_code', arguments: { code: 'enum E { A }' } })).toBe('string')
+})
+
+test('S10 C6：预检中位耗时 <= 10 ms（200 次样本）', () => {
+  const samples = []
+  for (let i = 0; i < 200; i++) {
+    const t0 = performance.now()
+    checkErasableSyntax('const x: number = 1\nawait tools.pwsh({ description: "d", command: "c" })\n')
+    samples.push(performance.now() - t0)
+  }
+  samples.sort((a, b) => a - b)
+  const median = samples[Math.floor(samples.length / 2)]
+  expect(median).toBeLessThanOrEqual(10)
+})
+
+test('S10 C3：台账记录留在 pre-execute 监听器（monitor 记台账 + 返回 next()），拦截归 guard', async () => {
+  const handlers = {}
+  const ctx = {
+    tools: { register: () => {}, guard: () => () => {} },
+    on: (ev, fn) => { handlers[ev] = fn; return () => {} },
+    logger: { warn() {} },
+  }
+  const h = registerDefend(ctx, d => d, { config: { defend: { mode: 'monitor' } } })
+  let nexted = false
+  await handlers['tools/pre-execute']({ name: 'run_code', arguments: { code: 'enum E { A }' } }, () => { nexted = true })
+  expect(nexted).toBe(true) // monitor 恒放行
+  // 台账把每条检测摊平进 items（createLedgerDefend.record: items.push({ at, ...d })）
+  const codes = h.ledger.items.map(d => d.code)
+  expect(codes).toContain(RUNCODE_ERASABLE_CODE) // 台账记到了
+  expect(h.ledger.stats.byCode[RUNCODE_ERASABLE_CODE]).toBe(1)
+  expect(h.ledger.stats.bySeam['pre-execute']).toBeGreaterThanOrEqual(1)
+})
+
+test('S10：ctx.tools.guard 缺席（宿主旧版本）→ 预检不注册、不抛错', () => {
+  const ctx = { tools: { register: () => {} }, on: () => () => {}, logger: { warn() {} } }
+  const h = registerDefend(ctx, d => d, { config: { defend: { mode: 'enforce' } } })
+  expect(h.runcodeGuard.registered).toBe(false)
+  expect(() => h.dispose()).not.toThrow()
+})
+
+test('S10：RUNCODE_TOOL_NAMES 覆盖宿主 PTC 入口工具', () => {
+  expect(RUNCODE_TOOL_NAMES).toContain('run_code')
 })
 
 test('extractPaths：常见键 + 数组展开 + 非对象安全', () => {
