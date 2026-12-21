@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { renderRuntimeSnapshot, readActiveModesFromTable, renderWebLaneLine } from '../../lib/runtime.js'
+import { renderRuntimeSnapshot, readActiveModesFromTable, renderWebLaneLine, collectWebLaneStates } from '../../lib/runtime.js'
 import { projectKey } from '../../lib/memory.js'
 
 test('无活跃模式时返回空串（不占上下文）', () => {
@@ -49,29 +49,74 @@ test('S5 readActiveModesFromTable：锚定 cwd 读活跃模式（active=true + _
   expect(text).toContain('恢复指引')
 })
 
-// ---------- S6（2026-12-17）：DSH web 通道公告行 ----------
+// ---------- S6（2026-12-17）→ E2 修订（2026-12-21）：DSH web 通道公告行 ----------
+//
+// E2 根因：PTC 会话里 ctx.tools.getAll() 只返回程序入口 run_code（dsh-tools/src/index.ts:380），
+// 旧实现拿加载期 probe 的 available 当注册面 → 把实际可用的 web_search/web_fetch 误报为缺席。
+// 现改为按 agent scope 现采：collectWebLaneStates(ctx, agent)。PTC root 下不可判定 → null（不公告）。
 
-test('S6 renderWebLaneLine：四工具全在场且就绪 → 空串（零常驻增量）', () => {
-  const all = ['web_search', 'web_fetch', 'read_page', 'x_search']
-  expect(renderWebLaneLine({ registered: all, visible: {} })).toBe('')
-  expect(renderWebLaneLine({ registered: all, visible: { web_search: true, web_fetch: true, read_page: true, x_search: true } })).toBe('')
+const ALL4 = { web_search: 'usable', web_fetch: 'usable', read_page: 'usable', x_search: 'usable' }
+
+test('S6/E2 renderWebLaneLine：四工具全部 usable → 空串（零常驻增量）', () => {
+  expect(renderWebLaneLine({ states: ALL4 })).toBe('')
+  expect(renderWebLaneLine({ states: null })).toBe('')
+  expect(renderWebLaneLine({})).toBe('')
 })
 
-test('S6 renderWebLaneLine：read_page/x_search 缺席 → 公告含回退建议', () => {
-  const line = renderWebLaneLine({ registered: ['web_search', 'web_fetch'], visible: {} })
+test('S6/E2 renderWebLaneLine：read_page/x_search 缺席 → 公告含回退建议', () => {
+  const line = renderWebLaneLine({ states: { ...ALL4, read_page: 'missing', x_search: 'missing' } })
   expect(line).toContain('外部检索')
   expect(line).toContain('web_search/web_fetch 可用')
   expect(line).toContain('read_page/x_search 缺席')
   expect(line).toContain('用 web_fetch 取原文')
 })
 
-test('S6 renderWebLaneLine：「已注册但本路由未就绪」与「未注册」是两种不同 detail', () => {
-  const notReady = renderWebLaneLine({ registered: ['web_search', 'web_fetch', 'read_page', 'x_search'], visible: { web_search: false } })
+test('S6/E2 renderWebLaneLine：「已注册但本路由未就绪」与「缺席」是两种不同 detail', () => {
+  const notReady = renderWebLaneLine({ states: { ...ALL4, web_search: 'notReady' } })
   expect(notReady).toContain('web_search 已注册但本路由未就绪')
   expect(notReady).not.toContain('缺席')
-  const notRegistered = renderWebLaneLine({ registered: ['web_fetch'], visible: {} })
+  const notRegistered = renderWebLaneLine({ states: { ...ALL4, web_search: 'missing' } })
   expect(notRegistered).toContain('缺席')
   expect(notRegistered).not.toContain('已注册但本路由未就绪')
+})
+
+test('E2 collectWebLaneStates：PTC root（getAll(agent) 只含 run_code）→ null（不可判定，不公告）', () => {
+  const tools = {
+    getAll: (scope) => scope ? [{ name: 'run_code' }] : [{ name: 'web_search' }],
+    get: () => undefined,
+  }
+  expect(collectWebLaneStates({ tools }, { id: 'a1' })).toBeNull()
+})
+
+test('E2 collectWebLaneStates：原生 root 按 agent scope 现采（全可用 → 全 usable）', () => {
+  const defs = Object.fromEntries(Object.keys(ALL4).map(n => [n, { name: n }]))
+  const tools = {
+    getAll: () => [{ name: 'read' }],
+    get: (name, scope) => (scope ? defs[name] : undefined),
+  }
+  expect(collectWebLaneStates({ tools }, { id: 'a1' })).toEqual(ALL4)
+})
+
+test('E2 collectWebLaneStates：本 agent 不可见但有注册（notReady）vs 无注册（missing）', () => {
+  const tools = {
+    getAll: () => [{ name: 'read' }],
+    get: (name, scope) => {
+      if (scope) return name === 'web_fetch' ? { name } : undefined
+      return name === 'web_search' || name === 'web_fetch' || name === 'read_page' ? { name } : undefined
+    },
+  }
+  const s = collectWebLaneStates({ tools }, { id: 'a1' })
+  expect(s.web_fetch).toBe('usable')
+  expect(s.web_search).toBe('notReady')
+  expect(s.read_page).toBe('notReady')
+  expect(s.x_search).toBe('missing')
+})
+
+test('E2 collectWebLaneStates：无 agent / 无 getAll / getAll 抛错 → null（不谎报）', () => {
+  expect(collectWebLaneStates({ tools: {} }, undefined)).toBeNull()
+  expect(collectWebLaneStates({ tools: {} }, { id: 'a1' })).toBeNull()
+  expect(collectWebLaneStates({ tools: { getAll() { throw new Error('boom') }, get() {} } }, { id: 'a1' })).toBeNull()
+  expect(collectWebLaneStates(null, { id: 'a1' })).toBeNull()
 })
 
 test('S6 renderRuntimeSnapshot：webLaneLine 空则零增量；非空则进运行时 context', () => {

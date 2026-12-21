@@ -189,3 +189,50 @@ test('D5-A 接线：web 宿主上 apply 注册的 hud.json 路由，经 index.js
     expect(warns.filter(w => /HUD 上下文面缺席/.test(w))).toEqual([])
   } finally { await rm(assetsRoot, { recursive: true, force: true }) }
 })
+
+// ---------- E2/E3（2026-12-21）：web 通道公告按 agent scope 现采；webLane 不进通用降级列表 ----------
+
+test('E2/E3：PTC root（getAll(agent) 只返回 run_code）下不误报外部检索缺席/未就绪；webLane 不进通用降级列表', async () => {
+  const { ctx, reg } = mockCtx()
+  const assetsRoot = await mkdtemp(join(tmpdir(), 'omd-'))
+  try {
+    await mkdir(join(assetsRoot, 'skills', 'x'), { recursive: true })
+    await writeFile(join(assetsRoot, 'skills', 'x', 'SKILL.zh.md'), '---\nname: x\ndescription: d\n---\nbody\n')
+    await mkdir(join(assetsRoot, 'agents'), { recursive: true })
+    const { probeReport } = await setup(ctx, Config.parse({}), { assetsRoot, defineTool: (x) => x })
+    // probe.webLane 仍在（供 /omd-doctor 参考），但运行时公告不再用它
+    expect(probeReport.webLane).toBeDefined()
+    // E3：webLane 不进通用降级列表（否则同一件事公告两遍）
+    expect(reg.contexts[0].text()).not.toContain('webLane')
+    // E2：模拟 PTC root —— getAll(agent) 只返回 run_code 程序入口；get 只认 run_code
+    ctx.tools.getAll = (scope) => (scope ? [{ name: 'run_code' }] : [{ name: 'web_search' }, { name: 'web_fetch' }])
+    ctx.tools.get = (name) => (name === 'run_code' ? { name } : undefined)
+    const text = reg.contexts[0].text({ agent: { session: { header: { cwd: assetsRoot } } } })
+    expect(text).not.toContain('外部检索')
+    expect(text).not.toContain('已注册但本路由未就绪')
+    expect(text).not.toContain('web_search')
+    expect(text).not.toContain('web_fetch')
+    expect(text).not.toContain('webLane')
+  } finally { await rm(assetsRoot, { recursive: true, force: true }) }
+})
+
+test('E2：原生 root 下按 ctx.tools.get(name, agent) 现采 —— 真正的缺席才报缺席（且 webLane 不重复公告）', async () => {
+  const { ctx, reg } = mockCtx()
+  const assetsRoot = await mkdtemp(join(tmpdir(), 'omd-'))
+  try {
+    await mkdir(join(assetsRoot, 'skills', 'x'), { recursive: true })
+    await writeFile(join(assetsRoot, 'skills', 'x', 'SKILL.zh.md'), '---\nname: x\ndescription: d\n---\nbody\n')
+    await mkdir(join(assetsRoot, 'agents'), { recursive: true })
+    await setup(ctx, Config.parse({}), { assetsRoot, defineTool: (x) => x })
+    // 原生 root：getAll(agent) 不含 run_code；web_search/web_fetch 可用，read_page/x_search 真缺席
+    const defs = { web_search: { name: 'web_search' }, web_fetch: { name: 'web_fetch' } }
+    ctx.tools.getAll = () => [{ name: 'read' }]
+    ctx.tools.get = (name, scope) => (scope ? defs[name] : (defs[name] ?? undefined))
+    const text = reg.contexts[0].text({ agent: { session: { header: { cwd: assetsRoot } } } })
+    expect(text).toContain('外部检索')
+    expect(text).toContain('web_search/web_fetch 可用')
+    expect(text).toContain('read_page/x_search 缺席')
+    expect(text).toContain('read_page 缺席时用 web_fetch 取原文')
+    expect(text).not.toContain('webLane')
+  } finally { await rm(assetsRoot, { recursive: true, force: true }) }
+})
