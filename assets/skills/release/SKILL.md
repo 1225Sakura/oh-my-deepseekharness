@@ -83,7 +83,7 @@ With Conventional Commits, draft from `git log <prev-tag>..HEAD --no-merges --fo
 
 ## Step 6 — Execute
 
-1. **Bump** every version source file (`edit` tool).
+1. **Bump** every version source file (prefer `apply_patch`; use `edit`/`write` when the host does not expose it).
 2. **Run tests** — the test-gate command; paste real output.
 3. **Commit** — `git add <version files> CHANGELOG.md`, message `chore(release): bump version to vX.Y.Z` (dsh `git_commit` is fine).
 4. **Tag** — `git tag -a vX.Y.Z -m "vX.Y.Z"` (annotated preferred).

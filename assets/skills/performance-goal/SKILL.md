@@ -11,7 +11,7 @@ Use this skill when the user asks to optimize performance and wants a goal-orien
 
 ## Contract
 
-- Durable workflow state lives under `.omd/perf/<slug>/` (plain files: `state.json`, `checkpoints.md`) — **OMX's `omx performance-goal` CLI has no dsh equivalent**; write and read these artifacts with the `write` / `read` / `edit` file tools instead of shelling out to a CLI.
+- Durable workflow state lives under `.omd/perf/<slug>/` (plain files: `state.json`, `checkpoints.md`) — **OMX's `omx performance-goal` CLI has no dsh equivalent**; read and write these artifacts with the host's file tools (`read`; prefer `apply_patch` for edits, falling back to `edit`/`write` when absent or for small changes) instead of shelling out to a CLI.
 - The dsh native goal tools (`create_goal` / `get_goal` / `update_goal`) own the active-session focus and continuation accounting — they replace Codex goal mode. `create_goal` must set `max_goal_rounds` (default 10).
 - No optimization work may start until an evaluator command and a pass/fail contract exist.
 - Do not call `update_goal` with action `complete` until the evaluator has a passing checkpoint and a completion audit proves the objective is done. `update_goal` requires the exact `goal_id` and `revision` from a fresh `get_goal` call — always read before writing.

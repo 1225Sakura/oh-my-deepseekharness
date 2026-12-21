@@ -19,6 +19,7 @@ import { spawnSync } from 'node:child_process'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { FatalError, assertDistinctProfiles, cleanupThrowaway, fatal, resolveSeamsDir, ensureOmdInTestProfile, linkOwnNodeModules, readDefaultModel, withDefaultModel, readProviderModels, OMD_PKG } from './lib/throwaway-profile.mjs'
+import { snapshotSourceProfile, sameSourceProfileSnapshot } from './lib/preflight-checks.mjs';
 
 // ---- 参数 ----
 const argv = process.argv.slice(2)
@@ -31,6 +32,8 @@ const TIMEOUT_MS = Number(flag('timeout-ms', '300000'));
 const DEFAULT_PENDING = ['ui-git-graph', 'better-sidebar', 'ssh-ops', 'remote-ssh', 'ds-harness-remote'];
 const ALLOW_PENDING = new Set([...DEFAULT_PENDING, ...String(flag('allow-pending', '')).split(',').filter(Boolean)]);
 const WEB = join(HOME, '.dsh', 'profiles', SRC_PROFILE);
+const SOURCE_GUARD_ENTRIES = ['package.json', 'node_modules/@sakura12/oh-my-deepseekharness/package.json', 'node_modules/dsh-file-mount/lib/index.js'];
+const sourceBefore = snapshotSourceProfile(WEB, SOURCE_GUARD_ENTRIES);
 const TEST = join(HOME, '.dsh', 'profiles', TEST_PROFILE);
 const HOST_ROOT = process.env.DSH_HOST_ROOT || join(HOME, 'AppData', 'Roaming', 'npm', 'node_modules', '@deepseek-ai', 'dsh');
 const HOST = resolveSeamsDir(HOST_ROOT); // 嵌套（全局安装）与平铺（npm --prefix 临时安装，预飞行）两种布局都可
@@ -172,7 +175,7 @@ if (!archive) {
 // ---- 5. 收尾：先删 junction（rmdir），再删目录（统一走 cleanupThrowaway；--keep 只删 junction 保留目录）----
 if (KEEP) { if (existsSync(join(TEST, 'node_modules'))) spawnSync('cmd', ['/c', 'rmdir', join(TEST, 'node_modules')], { encoding: 'utf8' }); rmSync(work, { recursive: true, force: true }) }
 else cleanupThrowaway(cleanupArgs());
-check('web profile 的真实 node_modules 完好（跑前跑后一个样；清理只删链接）', existsSync(join(WEB, 'node_modules', '@sakura12', 'oh-my-deepseekharness', 'package.json')) === omd.inTree && existsSync(join(WEB, 'node_modules', 'dsh-file-mount', 'lib', 'index.js')));
+check('web profile 的真实 node_modules 完好（跑前跑后一个样；清理只删链接）', sameSourceProfileSnapshot(sourceBefore, snapshotSourceProfile(WEB, SOURCE_GUARD_ENTRIES)));
 if (!KEEP) check('一次性 profile 已清理', !existsSync(TEST));
 
 console.log(failures === 0 ? 'ALL CHECKS PASSED' : failures + ' CHECK(S) FAILED');

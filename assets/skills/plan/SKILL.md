@@ -21,6 +21,7 @@ Plan creates comprehensive, actionable work plans through intelligent interactio
 - Consensus uses RALPLAN-DR short mode by default; `--deliberate` or explicit high-risk signals (auth/security, migration, destructive/irreversible change, production incident, compliance/PII, public API breakage) switch to deliberate mode.
 - **Planning/execution boundary:** planning modes inspect context and produce plan/spec artifacts only. Artifacts are marked `pending approval` unless the user explicitly opted into execution this turn or via the structured approval UI. Before that approval: no mutation-oriented shell commands, no source edits, no commits/pushes/PRs, no execution-skill invocation, no implementation delegation.
 - **Mode selection:** when a plan compares omd execution modes (autopilot goal-loop, ralph fresh-agent loop, team pipeline), name exactly one primary loop authority for the work and follow the protocol layer's mode-mutual-exclusion contract (MVP: modes never run simultaneously).
+- **Conditional host Plan mode integration:** only when the current host session is already in Plan mode and `exit_plan_mode` is on the tool surface, submit the final plan through `exit_plan_mode` for user approval (if the user asks for plan revisions, revise and resubmit). Never switch host Plan mode yourself, and never use both `ask_user_question` and `exit_plan_mode` to request the same approval. When Plan mode is inactive or the tool is absent, keep the `pending approval` / `ask_user_question(--interactive)` flow.
 </Execution_Policy>
 
 <Steps>

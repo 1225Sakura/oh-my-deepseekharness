@@ -9,7 +9,7 @@ metadata:
 
 把简报拆成一组有序 story，把 start/checkpoint/blocker/failure 事件记进持久的 append-only 台账，并用 dsh 原生 goal 工具驱动当前会话。台账扛得住会话重启与 worktree；goal 工具让活着的会话保持聚焦。
 
-**移植映射（OMC → dsh）。** OMC 用 `omc ultragoal` CLI 写 `.omc/ultragoal/` 产物 + 打印交接文本给 Claude Code 的 `/goal` 斜杠命令（shell 碰不到 `/goal` 状态）。在 omd 里两半都是一等的：持久产物就是 `.omd/ultragoal/` 下的文件（用 `write`/`edit` 写），会话 goal 直接用 `create_goal` / `get_goal` / `update_goal` 管理——不需要交接间接层。`/goal` 快照对账那套（`--claude-goal-json`）**已舍弃**：dsh goal 状态是权威源，`get_goal` 直接可查。
+**移植映射（OMC → dsh）。** OMC 用 `omc ultragoal` CLI 写 `.omc/ultragoal/` 产物 + 打印交接文本给 Claude Code 的 `/goal` 斜杠命令（shell 碰不到 `/goal` 状态）。在 omd 里两半都是一等的：持久产物就是 `.omd/ultragoal/` 下的文件（优先用 `apply_patch` 写，宿主不提供时用 `write`/`edit`），会话 goal 直接用 `create_goal` / `get_goal` / `update_goal` 管理——不需要交接间接层。`/goal` 快照对账那套（`--claude-goal-json`）**已舍弃**：dsh goal 状态是权威源，`get_goal` 直接可查。
 
 ## 工作流
 

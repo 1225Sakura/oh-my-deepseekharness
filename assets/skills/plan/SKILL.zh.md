@@ -21,6 +21,7 @@ plan 通过智能交互产出全面、可执行的工作计划：按请求具体
 - 共识默认 RALPLAN-DR short 模式；`--deliberate` 或显式高风险信号（auth/安全、数据迁移、破坏性/不可逆变更、生产事故、合规/PII、公共 API 破坏）切 deliberate 模式。
 - **规划/执行边界**：规划模式只看上下文、只产计划/规格产物。除非用户在当轮或结构化批准 UI 显式同意执行，产物标记 `pending approval`。批准之前：不跑改动型 shell 命令、不改源码、不 commit/push/开 PR、不调用执行技能、不委派实现任务。
 - **模式选型**：计划涉及 omd 执行模式对比（autopilot goal 循环、ralph fresh-agent 循环、team 流水线）时，为工作指定唯一的主循环权威，并遵循协议层的模式互斥契约（MVP：模式不并存）。
+- **宿主 Plan 模式条件式接入**：仅当宿主当前会话已处于 Plan 模式且工具面存在 `exit_plan_mode` 时，最终计划经 `exit_plan_mode` 呈交用户批准（返回“继续规划”则修订后重交）；不得自行切换宿主 Plan 模式，也不得同时用 `ask_user_question` 与 `exit_plan_mode` 重复请求同一批准。Plan 模式未激活或工具缺席时，沿用 `pending approval` / `ask_user_question(--interactive)` 流程。
 </执行策略>
 
 <步骤>

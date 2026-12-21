@@ -1,5 +1,7 @@
 # omd 全维度审查框架（16 维登记权威）
 
+> **Status: superseded（2026-12-21，历史参考）。** 本文档含已失效路径（`mcp-server/`、`lib/team.js`、`lib/heartbeat.js` 已删除），不再作为优化或当前实现的事实源；活跃优化决策索引见 [docs/optimization/README.md](optimization/README.md)，宿主兼容见 [docs/host-compat.md](host-compat.md)。下方 16 维登记内容保留供历史追溯。
+>
 > 地位：本文档是 16 维（D1-D16）的**登记权威**（应然面）；映射闭包的**机器权威**是 `scripts/audit-dimension-closure.mjs` 的 MAP 表（实然枚举）——本文 §6 映射表键集须与脚本 MAP 键集**逐字一致**，由 `tests/docs/dimension-chain.test.js` L1e 互断断言兜底（防双源漂移）。
 > 链路面：问题生命周期台账 = `.omd/plans/upgrade-tracking.md`「## 全维度问题链台账（IC）」节（五段表 + 排序表 + 上游观察节）。
 > 对照面：45 点逐行重评权威段 = `docs/feature-parity-audit.md`「# v0.4.4 重基线（2026-10） › ## 45 点逐行重评」；节锚一律带父节路径，**禁指存档段、禁行号引用**。

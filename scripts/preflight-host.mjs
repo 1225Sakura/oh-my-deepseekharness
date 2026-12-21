@@ -18,11 +18,12 @@
 // 用法：node scripts/preflight-host.mjs --version 0.2.3-alpha.4 [--dir <安装目录>] [--skip-install] [--e2e]
 //   默认只跑 oracle（npm test 全量，零模型消耗）；--e2e 追加三个真实轮次脚本（消耗数轮模型，约 10–15 分钟）.
 // 退出码：0 全绿；1 有红；2 致命（已还原 engines）；130 真实轮次被 Ctrl+C 中断（未跑完，engines 已还原）。
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url'; // URL.pathname 会百分号编码——仓路径含空格/非 ASCII 时直接 ENOENT
 import { spawnSync } from 'node:child_process';
 import { FatalError, fatal } from './lib/throwaway-profile.mjs';
+import { buildNpmInvocation, summarizeVitestReport } from './lib/preflight-checks.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (name, dflt) => { const i = argv.indexOf('--' + name); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : dflt; };
@@ -45,6 +46,11 @@ function run(cmd, env, opts = {}) {
   const r = spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', cmd], { cwd: REPO, encoding: 'utf8', env: { ...process.env, ...env }, maxBuffer: 64 * 1024 * 1024, ...opts });
   return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
 }
+function runNpm(args, env) {
+  const inv = buildNpmInvocation(args);
+  const r = spawnSync(inv.command, inv.args, { cwd: REPO, encoding: 'utf8', env: { ...process.env, ...env }, maxBuffer: 64 * 1024 * 1024 });
+  return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
+}
 
 // ---- 1. 临时安装（两遍：peer-deps 先装主体，--force 补齐互钉的 peer）----
 const BIN = join(HOST_ROOT, 'lib', 'bin.js')
@@ -63,7 +69,7 @@ if (!SKIP_INSTALL) {
   if (!existsSync(PJ)) writeFileSync(PJ, JSON.stringify({ name: 'dsh-preflight', private: true, version: VERSION }, null, 2));
   console.log('== 安装 @deepseek-ai/dsh@' + VERSION + ' → ' + DIR + '（两遍：主体 + peer）');
   for (const extra of ['--legacy-peer-deps', '--force']) {
-    const r = run('npm install --prefix "' + DIR + '" "@deepseek-ai/dsh@' + VERSION + '" ' + extra + ' --no-audit --no-fund --loglevel=error', {});
+    const r = runNpm(['install', '--prefix', DIR, '@deepseek-ai/dsh@' + VERSION, extra, '--no-audit', '--no-fund', '--loglevel=error'], {});
     if (r.code !== 0) fatal('npm install ' + extra + ' 失败（exit ' + r.code + '）：' + r.out.slice(-600));
   }
 }
@@ -71,11 +77,21 @@ if (!existsSync(BIN)) fatal('宿主 bin 不存在：' + BIN);
 console.log('== 预飞行宿主：' + HOST_ROOT);
 
 // ---- 2. oracle 套件（不放宽 engines：contract 与包安装无关，只有真实轮次需要被宿主放行）----
-const oracle = run('npx vitest run tests/compat tests/lib/delegate-contract.test.js tests/package-peer-range.test.js', { DSH_HOST_ROOT: HOST_ROOT });
-const oracleLines = oracle.out.split('\n');
-for (const l of oracleLines) if (/^\s+×|FAIL|→/.test(l)) red.push(l.trim());
-const summary = oracleLines.filter(l => /Test Files|Tests /.test(l)).map(l => l.trim());
-console.log('== oracle（含对预飞行宿主的范围断言）: ' + summary.join(' | '));
+// 结构化读取 Vitest JSON 报告：通过测试的 stderr 警告/测试名里的箭头符号不是失败（2026-12-21 预飞假红教训）。
+const ORACLE_JSON = join(DIR, 'vitest-oracle.json');
+try { rmSync(ORACLE_JSON, { force: true }); } catch { /* 首次运行无旧报告 */ }
+const oracleRun = spawnSync(process.execPath, [join(REPO, 'node_modules', 'vitest', 'vitest.mjs'), 'run', 'tests/compat', 'tests/lib/delegate-contract.test.js', 'tests/package-peer-range.test.js', '--reporter=json', '--outputFile', ORACLE_JSON], { cwd: REPO, encoding: 'utf8', env: { ...process.env, DSH_HOST_ROOT: HOST_ROOT }, maxBuffer: 64 * 1024 * 1024 });
+const oracleOut = (oracleRun.stdout || '') + (oracleRun.stderr || '');
+let oracleSummary = '无报告';
+try {
+  const report = JSON.parse(readFileSync(ORACLE_JSON, 'utf8'));
+  const verdict = summarizeVitestReport(report, oracleRun.status);
+  oracleSummary = verdict.summary;
+  red.push(...verdict.red);
+} catch (e) {
+  red.push('oracle 报告不可读（exit=' + oracleRun.status + '）：' + String(e?.message ?? e) + ' / ' + oracleOut.slice(-500));
+}
+console.log('== oracle（含对预飞行宿主的范围断言）: ' + oracleSummary);
 for (const l of red) console.log('RED  ' + l);
 const oracleRed = red.length;
 red = [];

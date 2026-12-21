@@ -27,6 +27,8 @@ ralplan --interactive "任务描述"
 
 ralplan 是规划模块。它可以查看上下文、起草或更新计划产物，但除非用户在当轮或结构化批准 UI 中显式同意执行，产物必须标记 `pending approval`。显式执行批准之前，它**不得**运行改动型 shell 命令、编辑源码、commit、push、开 PR、调用执行技能或委派实现任务。
 
+- **与宿主 Plan 模式的条件式协作**：若当前会话已处于宿主 Plan 模式且 `exit_plan_mode` 在工具面，共识计划完成后用 `exit_plan_mode` 呈交完整计划作为批准入口；用户要求继续规划则修订后重交。不得自行切换宿主 Plan 模式，不得用 `exit_plan_mode` 与 `ask_user_question` 同时请求同一批准；Plan 模式未激活或工具缺席时沿用原流程。
+-
 ## 角色映射（omd MVP 名册）
 
 OMC 的 Architect/Critic 环节映射到 omd MVP 名册：
@@ -52,7 +54,7 @@ OMC 的 Architect/Critic 环节映射到 omd MVP 名册：
 
    > **同一固定快照的独立串行评审。** Architect 与 Critic 绝不并行；两方都不改快照；结果只由 Planner 在两份评审都完成后综合进修订。
 5. **复审循环（最多 5 轮）**：Critic 任何非 `APPROVE` 裁决都跑完整闭环——Planner 综合两份评审 → 修订 → Architect → Critic → 重复。5 轮仍未 `APPROVE`，把最佳版本交给用户并注明未达共识。
-6. Critic 批准后，计划标记 `pending approval`（除非执行已被显式批准）。*仅 --interactive*：用 `ask_user_question` 呈现：批准经 team 执行（推荐）/ 批准经 ralph 执行 / 先压缩上下文再回来批准 / 要求修改 / 否决。否则输出计划即停。
+6. Critic 批准后，计划标记 `pending approval`（除非执行已被显式批准）。若宿主当前会话已处于 Plan 模式且 `exit_plan_mode` 在工具面，则以 `exit_plan_mode` 呈交完整计划作为批准入口（此时不再用 `ask_user_question` 重复请求同一批准）；否则 *仅 --interactive* 用 `ask_user_question` 呈现：批准经 team 执行（推荐）/ 批准经 ralph 执行 / 先压缩上下文再回来批准 / 要求修改 / 否决；非 --interactive 输出计划即停。
 7. *仅 --interactive*：批准后经 `skill` 工具调用 `team` 技能（并行执行，推荐）或 `ralph` 技能（带验证的顺序执行）——绝不直接实现。
 
 ## 产出

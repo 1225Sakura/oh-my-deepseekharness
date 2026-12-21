@@ -10,7 +10,7 @@
 |---|---|---|
 | `engines.dsh` | `>=0.2.2-rc.1 <0.3.0-0 \|\| >=0.3.0-rc.3 <0.4.0-0` | 宿主 `dsh-app-boot` 以 `semver.satisfies(v, range, { includePrerelease: true })` 判定；有 `engines.dsh` 时它独自决定，peer 范围被忽略。0.2.3 线于 2026-12-09 **先收窄到 `<0.2.3-0`、预飞行全绿后再放宽**（见 §1.1）；0.3.0 线于 2026-12-17 **预飞行全绿后以并集纳入**，下界逐字等于验证过的运行版本 `0.3.0-rc.3`（rc.1 / rc.2 / alpha 未验证，不纳入；见 §1.2） |
 | 实测版本 | **0.2.2-rc.5**（历史）与 **0.3.0-rc.3**（2026-12-17，全局 npm；devDeps 同日精确钉死到同一版本——link 安装时 omd 的宿主包按真实路径解析到仓内副本，钉旧版就会与 0.3.0 宿主混用，独立评审发现） | `tests/package-peer-range.test.js` 对本机已安装宿主真实版本断言（宿主升级越界即红——2026-12-17 正是它先报的红） |
-| Node | `>=22.19.0` | 宿主同款下限（`zlib.zstdDecompressSync` 等） |
+| Node | 宿主 0.3.0 线要求 `^24.22.3 \|\| >=26.13.1`；omd 包内 `engines.node` 仍声明 `>=22.19.0`，**实际组合以较严者为准** | 已装宿主 `package.json`；[0.3.0-rc.1 release notes](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1) 写明最低要求调整；包 metadata 与宿主对齐待单独批准（见 docs/optimization/registry.md HOST-003） |
 | 宿主 bundled | 0.2.2-rc.5：cosmokit 1.9.0 / schemastery 3.19.0 / cordis 4.1.0；0.3.0-rc.3：schemastery 3.20.1 / cordis 4.2.1 | peer `@deepseek-ai/schemastery ^3.18.2`；仓内 devDeps 与 0.3.0-rc.3 对齐：`@deepseek-ai/cordis 4.2.1`、`@deepseek-ai/schemastery ^3.20.1`、`@deepseek-ai/dsh-* 0.3.0-rc.3` |
 
 **下限为什么是 0.2.2-rc.1**（0.9.1 从 `0.2.0-rc.1` 抬上来）：
@@ -93,7 +93,7 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 
 | 服务键 | 宿主包 | 硬/软 | omd 用途 |
 |---|---|---|---|
-| `tools` | `@deepseek-ai/dsh-tools` | 硬 | `ctx.tools.register(defineTool(...))` 38 个 `omd_*` 工具定义（默认注册 33 个——有 `ctx.lsp` 缝；无缝宿主 32：`omd_trace_*`×4 与 `omd_events_read` 默认关再 −1）；leaf-guard `tools.restrict` |
+| `tools` | `@deepseek-ai/dsh-tools` | 硬 | `ctx.tools.register(defineTool(...))` 38 个 `omd_*` 工具定义（默认注册 25 个——有 `ctx.lsp` 缝；无缝宿主 24：默认关闭 13 个——`omd_trace_*`×4、`omd_events_read`、`omd_notepad_prune`、diagnostics 族 5 个、`omd_ast_grep_*`×2；`omd_lsp_query` 另按 `ctx.lsp` 能力探测门控）；leaf-guard `tools.restrict` |
 | `skills` | `@deepseek-ai/dsh-skill` | 硬 | 50 个技能目录注册 |
 | `systemPrompt` | `@deepseek-ai/dsh-system-prompt` | 硬 | 协议 section(order 100) + 运行时 context(order 130) |
 | `commands` | `@deepseek-ai/dsh-commands` | 硬 | `/omd` `/omd-doctor` `/omd-cancel` |
@@ -135,7 +135,7 @@ omd 写入会话流的生产者 kind（单一来源 `lib/sources.js`）：
 宿主 0.2.2-rc.5 **未随宿主分发** `@deepseek-ai/dsh-lsp`（seam）与 `dsh-lsp-stdio`（stdio 提供方）——宿主树没有这两个包，`ctx.lsp` 缝不存在。0.9.1 起的处置：
 
 - `registerStateTools` 按能力探测门控：缝缺席时 **不注册** `omd_lsp_query`（注册一个必然报错的工具只会污染 schema、诱导模型空耗一轮）；`skipped: ['omd_lsp_query']` 回传，`probeReport.codeIntel.detail` 如实说明原因（不再指引安装一个本宿主线不存在的包）。
-- 定义仍留在 `collectSpecs` 的 28 项清单（文档计数契约不变）：**内置 38 个工具定义；默认注册 33 个（有 `ctx.lsp` 缝）/ 32 个（无缝宿主——dsh 0.2.2-rc.5 实况：`omd_trace_*`×4 与 `omd_events_read` 默认关，`omd_lsp_query` 按能力探测门控）**。
+- 定义仍留在 `collectSpecs` 的 28 项清单（文档计数契约不变）：**内置 38 个工具定义；默认注册 25 个（有 `ctx.lsp` 缝）/ 24 个（无缝宿主）**——默认关闭 13 个（`omd_trace_*`×4、`omd_events_read`、`omd_notepad_prune`、diagnostics 族 5 个、`omd_ast_grep_*`×2），`omd_lsp_query` 另按 `ctx.lsp` 能力探测门控；与 [README.md](../../README.md) 的默认数对齐（最小 mock 无 lsp/subagent 缝时测得 23）。
 - 缝在场（宿主后续版本分发 dsh-lsp）时自动注册；`codeintel.mjs` 的 4 操作适配器（definition/references/implementation/hover）不变。
 - `host-seams.test.js` 有一条**实况绊线**：断言宿主树没有 `dsh-lsp`——宿主分发后它变红，提醒更新降级文案与 README。
 

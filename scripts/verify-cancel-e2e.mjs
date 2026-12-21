@@ -25,6 +25,7 @@ import zlib from 'node:zlib';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { FatalError, assertDistinctProfiles, cleanupThrowaway, killTree, fatal, resolveSeamsDir, ensureOmdInTestProfile, linkOwnNodeModules, readDefaultModel, withDefaultModel, readProviderModels, OMD_PKG } from './lib/throwaway-profile.mjs';
+import { snapshotSourceProfile, sameSourceProfileSnapshot } from './lib/preflight-checks.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (name, dflt) => { const i = argv.indexOf('--' + name); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : dflt; };
@@ -34,6 +35,8 @@ const TEST_PROFILE = flag('test-profile', 'webtest2');
 const KEEP = argv.includes('--keep');
 const READY_TIMEOUT_MS = Number(flag('ready-timeout-ms', '900000')); // 人类轮次可能很长（模型把多步塞进一个 run_code；2026-12-09 预飞行实测 >5 分钟）
 const WEB = join(HOME, '.dsh', 'profiles', SRC_PROFILE);
+const SOURCE_GUARD_ENTRIES = ['package.json', 'node_modules/@sakura12/oh-my-deepseekharness/package.json', 'node_modules/dsh-file-mount/lib/index.js'];
+const sourceBefore = snapshotSourceProfile(WEB, SOURCE_GUARD_ENTRIES);
 const TEST = join(HOME, '.dsh', 'profiles', TEST_PROFILE);
 const HOST_ROOT = process.env.DSH_HOST_ROOT || join(HOME, 'AppData', 'Roaming', 'npm', 'node_modules', '@deepseek-ai', 'dsh');
 const HOST = resolveSeamsDir(HOST_ROOT); // 嵌套（全局安装）与平铺（npm --prefix 临时安装，预飞行）两种布局都可
@@ -215,7 +218,7 @@ if (KEEP) killTree(child && child.exitCode === null ? child.pid : undefined)
 else cleanupThrowaway(cleanupArgs())
 await sleep(1000);
 check('一次性实例已停（PID ' + (child?.pid ?? '-') + '）', (() => { try { process.kill(child.pid, 0); return false; } catch { return true; } })());
-check('源 profile 真实 node_modules 完好（跑前跑后一个样；清理只删链接）', existsSync(join(WEB, 'node_modules', '@sakura12', 'oh-my-deepseekharness', 'package.json')) === omd.inTree && existsSync(join(WEB, 'node_modules', 'dsh-file-mount', 'lib', 'index.js')));
+check('源 profile 真实 node_modules 完好（跑前跑后一个样；清理只删链接）', sameSourceProfileSnapshot(sourceBefore, snapshotSourceProfile(WEB, SOURCE_GUARD_ENTRIES)));
 if (!KEEP) check('一次性 profile 已清理', !existsSync(TEST));
 console.log(failures === 0 ? 'ALL CHECKS PASSED' : failures + ' CHECK(S) FAILED');
 process.exit(failures === 0 ? 0 : 1);

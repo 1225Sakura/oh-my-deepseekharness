@@ -129,7 +129,7 @@ when-to-use: <when-to-use>
    - `content`——编辑完整 markdown 正文
    - `rename`——重命名（移动目录并更新 frontmatter 的 `name`）
    - `cancel`——不改退出
-5. **对所选字段**：展示当前值、询问新值、更新 YAML frontmatter 或正文、用 `edit`/`write` 写回
+5. **对所选字段**：展示当前值、询问新值、更新 YAML frontmatter 或正文、优先用 `apply_patch`，否则用 `edit`/`write` 写回
 6. **报告成功**并附改动摘要
 
 ---
@@ -446,7 +446,7 @@ when-to-use: 改动 [system A] 与 [system B] 之间的集成时
 ## 实现注意
 
 1. **YAML 解析**：只做 frontmatter 提取；对未知键格式优雅降级
-2. **文件操作**：用 `read`/`write`/`edit` 工具；新文件绝不用 `edit`
+2. **文件操作**：用宿主文件工具（`read`；修改优先 `apply_patch`，否则 `write`/`edit`）；新文件用 `write`/`apply_patch` 创建，不用 `edit`
 3. **用户确认**：破坏性操作必须确认
 4. **清晰反馈**：用 ✓ / ✗ / →
 5. **作用域解析**：内置作用域只读；写入只发生在 user 或 project 作用域

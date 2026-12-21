@@ -83,7 +83,7 @@ release [version] [--refresh]
 
 ## 第 6 步 —— 执行
 
-1. **bump** 每个版本来源文件（`edit` 工具）。
+1. **bump** 每个版本来源文件（优先 `apply_patch`；宿主未提供该工具时用 `edit`/`write`）。
 2. **跑测试** —— 测试门禁命令；贴真实输出。
 3. **commit** —— `git add <版本文件> CHANGELOG.md`，message `chore(release): bump version to vX.Y.Z`（可用 dsh `git_commit`）。
 4. **打 tag** —— `git tag -a vX.Y.Z -m "vX.Y.Z"`（优先 annotated）。

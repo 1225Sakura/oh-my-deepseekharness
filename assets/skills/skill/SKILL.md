@@ -130,7 +130,7 @@ Edit an existing skill interactively.
    - `content` — edit the full markdown body
    - `rename` — rename the skill (move directory, update frontmatter `name`)
    - `cancel` — exit without changes
-5. **For the selected field:** show the current value, ask for the new value, update the YAML frontmatter or content, write back with `edit`/`write`
+5. **For the selected field:** show the current value, ask for the new value, update the YAML frontmatter or content, preferring `apply_patch` and falling back to `edit`/`write`
 6. **Report success** with a summary of changes
 
 ---
@@ -447,7 +447,7 @@ Good skills are:
 ## Implementation Notes
 
 1. **YAML parsing:** frontmatter extraction only; reject unknown-key formats gracefully
-2. **File operations:** use `read`/`write`/`edit` tools; never `edit` for new files
+2. **File operations:** use the host's file tools (`read`; prefer `apply_patch` for edits, otherwise `write`/`edit`); create new files with `write`/`apply_patch`, never `edit`
 3. **User confirmation:** always confirm destructive operations
 4. **Clear feedback:** use checkmarks (✓), crosses (✗), arrows (→)
 5. **Scope resolution:** built-in scope is read-only; writes only ever target user or project scope

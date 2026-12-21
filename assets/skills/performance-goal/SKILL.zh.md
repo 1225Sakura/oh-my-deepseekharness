@@ -11,7 +11,7 @@ metadata:
 
 ## 契约
 
-- 持久工作流状态放在 `.omd/perf/<slug>/`（普通文件：`state.json`、`checkpoints.md`）——**OMX 的 `omx performance-goal` CLI 在 dsh 下无对应面**；用 `write` / `read` / `edit` 文件工具读写这些产物，而不是 shell 调 CLI。
+- 持久工作流状态放在 `.omd/perf/<slug>/`（普通文件：`state.json`、`checkpoints.md`）——**OMX 的 `omx performance-goal` CLI 在 dsh 下无对应面**；用宿主可用的文件工具（`read`；修改优先 `apply_patch`，不可用或小改时用 `edit`/`write`）读写这些产物，而不是 shell 调 CLI。
 - dsh 原生 goal 工具（`create_goal` / `get_goal` / `update_goal`）持有当前会话的焦点与续跑记账——替代 Codex goal mode。`create_goal` 必须设 `max_goal_rounds`（默认 10）。
 - evaluator 命令与 pass/fail 契约存在之前，任何优化工作不得开始。
 - evaluator 有通过的 checkpoint 且完成审计证明目标达成之前，不许以 `complete` 调 `update_goal`。`update_goal` 需要来自一次新鲜 `get_goal` 的精确 `goal_id` 与 `revision`——永远先读再写。

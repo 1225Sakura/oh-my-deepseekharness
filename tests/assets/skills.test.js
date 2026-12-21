@@ -164,3 +164,23 @@ test('D4-A：git-master 角色卡带提交信息内容规则（双语同步）',
     expect(card).toMatch(/交付散文标准|delivery-prose standard/)
   }
 })
+
+test('Host-first 对齐：Team 模式前置、宿主 Plan 模式条件式批准、文件编辑优先 apply_patch（双语同步）', async () => {
+  const read = (skill, zh) => readFile(join(SKILLS, skill, zh ? 'SKILL.zh.md' : 'SKILL.md'), 'utf8')
+  for (const zh of [false, true]) {
+    const team = await read('team', zh)
+    expect(team).toContain(zh ? 'Agent Teams / Team 模式' : 'Agent Teams / Team mode is enabled')
+    expect(team).toContain(zh ? '不自动切换宿主 Team 模式' : 'never toggles host Team mode automatically')
+    const plan = await read('plan', zh)
+    expect(plan).toContain('exit_plan_mode')
+    expect(plan).toContain(zh ? '不得自行切换宿主 Plan 模式' : 'Never switch host Plan mode yourself')
+    expect(plan).toContain(zh ? '工具缺席时' : 'the tool is absent')
+    const ralplan = await read('ralplan', zh)
+    expect(ralplan).toContain('exit_plan_mode')
+    expect(ralplan).toContain(zh ? '不得自行切换宿主 Plan 模式' : 'Never switch host Plan mode yourself')
+    for (const skill of ['performance-goal', 'release', 'ultragoal', 'skill']) {
+      const text = await read(skill, zh)
+      expect(text, skill + ' (' + (zh ? 'zh' : 'en') + ') missing apply_patch fallback').toContain('apply_patch')
+    }
+  }
+})

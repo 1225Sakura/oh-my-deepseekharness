@@ -18,10 +18,12 @@ team 的运行时就是宿主。先 `list_agents` 看清名册与可用工具面
 | 给队员发消息 | `send_message({ agent: <name>, message })` | 恒在；**按名寻址**，名来自 `omd_delegate` 返回的 `name` 或 `list_agents` |
 | 看名册 | `list_agents` → `{ name, status, description }` 行 | 恒在；根代理名固定 `lead` |
 | 等变更 | `wait_agent({ timeout_ms })` | 恒在 |
-| 共享任务板 | `team_task_create/get/list/update` | 仅宿主挂载 agent-team 包时；缺席时任务表落 `.omd/plans/team-<slug>.md` |
+| 共享任务板 | `team_task_create/get/list/update` | 仅当宿主挂载 agent-team 包**且当前会话已开启 Agent Teams / Team 模式**时可见（新会话默认关闭）；缺席时先请用户在宿主开启 Team 模式，或显式回退 `.omd/plans/team-<slug>.md` 任务表 |
 | 打断队员 | `interrupt_agent({ agent })` | **内置预置默认关闭**；缺席时靠 `send_message` 下 shutdown 指令 + `list_agents` 确认 |
 
 命名规则：小写字母开头，仅小写字母/数字/连字符，≤32 字符；`lead` 为根保留；省略时宿主默认 `agent-1`、`agent-2`…。**派发时显式命名**（如 `reviewer`、`impl-auth`），队员回报与后续 `send_message` 都靠这个名字。
+
+若工具面没有 `team_task_*`：不要声称正在使用原生任务板——告知用户可在宿主当前会话开启 Agent Teams（使用智能体团队），或说明本轮采用文件任务表降级；omd 不自动切换宿主 Team 模式。
 
 omd 只贡献三样东西：
 

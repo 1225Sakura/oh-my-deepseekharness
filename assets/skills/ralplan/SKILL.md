@@ -27,6 +27,8 @@ ralplan --interactive "task description"
 
 Ralplan is a planning module. It may inspect context and draft or update plan artifacts, but it MUST mark them `pending approval` unless the user has explicitly opted into execution in the current turn or via the structured approval UI. Before explicit execution approval it MUST NOT run mutation-oriented shell commands, edit source files, commit, push, open PRs, invoke execution skills, or delegate implementation tasks.
 
+- **Conditional host Plan mode collaboration:** if the current session is already in host Plan mode and `exit_plan_mode` is on the tool surface, submit the complete plan through `exit_plan_mode` as the approval entry after consensus; if the user requests plan revisions, revise and resubmit. Never switch host Plan mode yourself, and never use both `exit_plan_mode` and `ask_user_question` to request the same approval. When Plan mode is inactive or the tool is absent, keep the original flow.
+-
 ## Role mapping (omd MVP roster)
 
 The OMC Architect/Critic passes map onto the omd MVP roster:
@@ -52,7 +54,7 @@ Spawn each pass as a `subagent` (load the role card with the `skill` tool first)
 
    > **Independent sequential reviews of one fixed plan snapshot.** Never run Architect and Critic in parallel. Neither review mutates the snapshot. Results are combined only by the Planner during revision, after both reviews complete.
 5. **Re-review loop (max 5 iterations)**: any non-`APPROVE` Critic verdict runs the full closed loop — Planner synthesizes both reviews → revise → Architect → Critic → repeat. If 5 iterations pass without `APPROVE`, present the best version to the user with a note that consensus was not reached.
-6. On Critic approval, mark the plan `pending approval` unless execution was already explicitly approved. *(--interactive only)* Present via `ask_user_question`: Approve via team (Recommended) / Approve via ralph / Compact then return for approval / Request changes / Reject. Otherwise output the plan and stop.
+6. On Critic approval, mark the plan `pending approval` unless execution was already explicitly approved. If the current host session is already in Plan mode and `exit_plan_mode` is on the tool surface, submit the complete plan through `exit_plan_mode` as the approval entry (do not also use `ask_user_question` for the same approval). Otherwise *(--interactive only)* present via `ask_user_question`: Approve via team (Recommended) / Approve via ralph / Compact then return for approval / Request changes / Reject; without --interactive, output the plan and stop.
 7. *(--interactive only)* On approval: invoke the `team` skill (parallel execution, recommended) or the `ralph` skill (sequential with verification) via the `skill` tool — never implement directly.
 
 ## Output

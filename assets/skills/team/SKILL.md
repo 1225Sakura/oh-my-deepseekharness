@@ -18,10 +18,12 @@ The runtime is the host. Run `list_agents` first to see the roster and the avail
 | Message a teammate | `send_message({ agent: <name>, message })` | Always; **address by name** — the name comes from `omd_delegate`'s returned `name` or from `list_agents` |
 | See the roster | `list_agents` → `{ name, status, description }` rows | Always; the root agent is named `lead` |
 | Wait for changes | `wait_agent({ timeout_ms })` | Always |
-| Shared task board | `team_task_create/get/list/update` | Only when the host mounts the agent-team package; otherwise keep the task table in `.omd/plans/team-<slug>.md` |
+| Shared task board | `team_task_create/get/list/update` | Visible only when the host mounts the agent-team package **and Agent Teams / Team mode is enabled for this session** (new sessions default off); if absent, ask the user to enable Team mode in the host or explicitly fall back to the `.omd/plans/team-<slug>.md` task table |
 | Interrupt a teammate | `interrupt_agent({ agent })` | **Disabled by default in built-in presets**; when absent, send a shutdown `send_message` and confirm via `list_agents` |
 
 Naming rules: lowercase letter first, then lowercase letters/digits/hyphens, ≤32 chars; `lead` is reserved for the root; omitted names default to `agent-1`, `agent-2`, … **Name teammates explicitly at dispatch** (e.g. `reviewer`, `impl-auth`) — reports and follow-up `send_message` calls both rely on that name.
+
+If `team_task_*` is absent from the tool surface: do not claim the native task board is in use — tell the user they can enable Agent Teams in the current host session, or say this run is using the file task-table fallback; omd never toggles host Team mode automatically.
 
 omd contributes exactly three things:
 
