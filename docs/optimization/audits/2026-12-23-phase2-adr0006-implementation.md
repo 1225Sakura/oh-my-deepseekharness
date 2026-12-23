@@ -1,10 +1,10 @@
 # ADR-0006 r5 Phase 2 实施报告（2026-12-23）
 
-- **状态**：已实施（用户 2026-12-23 二次签批「批准」后）；代码提交 **`6fbf353`**（前序文档提交到 `8ffef14`）。
+- **状态**：**Verified**（用户 2026-12-23 二次签批「批准」后实施；独立代码复核首轮 REVISE C1–C4 → 修复 → 复核 **PASS**，EV-53）。初始代码提交 **`6fbf353`**，修复 **`7f8f30a`**（前序文档提交到 `8ffef14`）。
 - **范围**：只做 ADR-0006 r5 的 Evidence Contract Layer 1；未安装任何宿主、未跑真实 PTC/HOST 探测、未发版。
-- **测试**：全量 `npm test` → **63 files / 651 tests passed**（原 63 files / 631；新增 `tests/state/prd-evidence.test.js` 19 tests + context-budget 1 测试）；`npm test` 含静态 0-LLM 断言与 schema 门。
+- **测试**：全量 `npm test` → **63 files / 656 tests passed**（初始 631；新增 `tests/state/prd-evidence.test.js` 24 tests（初版 19 + C1–C4 回归 5）+ context-budget 1 测试）；`npm test` 含静态 0-LLM 断言与 schema 门。
 - **Schema 预算**：`sumToolSchemaChars(默认 24 工具)` **6,085 → 6,367**，净增 **282 chars**（≤415，余 133）；`omd_*` 工具仍 24 个，未新增默认工具；`prd_check` 545（291→545）、`prd_status` 228（200→228）；4 个可选参数全部上线，`strict` 未加 describe。
-- **证据**：EV-52。
+- **证据**：EV-52（初始实现）、EV-53（代码复核 C1–C4 + PASS）；[代码复核卡](2026-12-23-phase2-adr0006-code-review.md)。
 
 ## 1. 改动文件
 
@@ -12,11 +12,11 @@
 |---|---|
 | `lib/state/lib/prd-evidence.mjs`（新） | `validatePrdLedger`（顺序重放）、`parseEvidenceContract`、`criteriaRevisionOf`、`snapshotIdentity`/`sameSnapshotIdentity`、`observationPath`（sha256(storyId)）、`collectGitSnapshot`（固定 argv，execFile 无 shell / timeout / maxBuffer，可注入 execGit）、`checkDefinitionError`、`checkObservationEnvelope`、`evaluateObservationCriteria`、`hashRepoFile`、`verdictFromViolations` |
 | `lib/state/tools/prd.mjs` | 4 个可选 schema 字段（`criterionIds` / `criteriaRevision` / `architectVerify` / `strict`）；legacy 完全保留；strict `prd_check`：重放台账、校验 check、读 Observation v1、实际 Git 核对、写 verification snapshot、清/绑 `architectVerified`；`prd_amend` 增 criteriaRevision+1/删 check/清状态；`prd_uncheck` 清状态；`prd_status({strict:true})` 返回 `gateReport`；export `buildGateReport` |
-| `tests/state/prd-evidence.test.js`（新） | 19 tests，覆盖 S1–S31 主链（见 §3）；含真实临时 git repo（init/commit/switch/detach） |
+| `tests/state/prd-evidence.test.js`（新） | 24 tests（初版 19 + C1–C4 回归 5），覆盖 S1–S31 主链（见 §3）；含真实临时 git repo（init/commit/switch/detach） |
 | `tests/lib/context-budget.test.js` | 新增 1 条 Phase 2 预算测试：`sumToolSchemaChars - 6085 ≤ 415` |
 | `assets/templates/prd-template.json` | 增加 strict 示例 `evidenceContract`、`criteriaRevision`、criterion `check` |
 | `assets/skills/ralph/SKILL.{zh,}.md` | 只改正文（frontmatter 未动，技能目录净增 0）：strict 模式、Observation v1、criterionIds/criteriaRevision、architectVerify 自报边界、amend 后 check 重建、签字失效；`docs/context-budget` 全绿 |
-| `README.md` | 测试徽章/正文 631→651；files 62→63 |
+| `README.md` | 测试徽章/正文 631→651→656；files 62→63 |
 
 ## 2. 实现要点（与 ADR r5 对齐）
 
@@ -45,7 +45,7 @@
 
 - 未安装或修改任何宿主 DSH（遵守用户 Y3=丙；本轮无需临时安装）；未重跑 HOST-004 PTC。
 - 仍是**流程性 attestation**：`architectVerified` 可被任何能调用工具者自签、`verifierFreshContext`/`ranBy` 是 Observation 自报；`Observation v1` 由独立 verifier/采集器写（本实现定义合约、读与校验；没有内置 CLI 采集器/模型自动生成）。
-- `buildGateReport` 从已存 `story.verification` 快照 + 当前实际 Git 生成（不重新执行 observation criteria）；新的 `prd_check` 才重新验证 Observation。
+- **C4 修复后**：`prd_status({strict:true})` 的 `gateReportNow` 会重新读取当前 Observation 并调用 `evaluateObservationCriteria`、并入 violations 重算 verdict。导出的离线 `buildGateReport` 仍只是「已存 verification snapshot + 当前 Git」的 snapshot 摘要，**不重读 Observation**，不要直接拿它当最终 gate（Critic 非阻断建议）。
 - 旧 `status()` 的 warnings 保留旧逻辑（历史兼容，不升级为 strict 失败）；strict 以 gateReport 为准。
 - 未提交/未跟踪的根 `optimization/` 仍是原始输入快照。
 
@@ -53,3 +53,23 @@
 
 - 代码+测试+stocks/template：`6fbf353 feat(prd): implement ADR-0006 r5 Evidence Contract Layer 1`。
 - 记分文档 EV-52/登记/ADR 状态为随后的 docs commit。
+
+
+## 6. 代码复核修复（EV-53）
+
+独立 Critic 对 `6fbf353` 的只读复核：首轮 **REVISE（C1–C4）** → 修复提交 **`7f8f30a`** → 第二轮 **PASS（无剩余阻断）**。
+
+| # | 修复 |
+|---|---|
+| C1 | `parsePorcelainZ` 保留 `{xy,path}`；`collectGitSnapshot` 只过滤 `xy==='??'` 的忽略 untracked；tracked `.omd` 文件修改仍 dirty |
+| C2 | strict `prd_amend` 改任何字段前拒绝空/全空白 `reason`/`evidence`（throw、不写文件） |
+| C3 | strict `prd_check` 空 `acceptanceCriteria` / 空 `criterionIds` → fail `CRITERIA_UNBOUND`；`buildGateReport` 空 stories → `BLOCKED_CONFIG_INVALID`、空 criteria → `CRITERIA_UNBOUND`；不可归属 ledger 违规进顶层并保留 |
+| C4 | `gateReportNow` 重新读取当前 Observation（envelope / expectedBranch / actual Git 对账 / `evaluateObservationCriteria`），合并去重后重算 row/top verdict；`buildGateReport` 导出仍 snapshot-only |
+| 非阻断 | `blockedReason:''` 判 invalid；`hashRepoFile` 的 `..name` 前缀误拒修正 |
+
+第二轮 Critic 自己复跑 `npm test` → **63 files / 656 tests passed**，schema 6,367（+282 ≤415）不变，24 工具。新增 5 条 C1–C4 回归测试。详见 [代码复核卡](2026-12-23-phase2-adr0006-code-review.md)。
+
+## 7. 提交补充
+
+- **`7f8f30a`** `fix(prd): close C1-C4 from independent Phase 2 code review`（代码 + tests + README 656）。
+- 随后 docs commit：EV-53、代码复核卡、状态 Verified。

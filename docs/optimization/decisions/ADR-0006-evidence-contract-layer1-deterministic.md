@@ -1,10 +1,10 @@
 # ADR-0006：Evidence Contract Layer 1 — 确定性 `prd.mjs` 证据绑定、fail-closed 台账与 gate-report（r5）
 
-- **Status**：**Accepted（2026-12-23 独立 Critic r5 PASS（EV-51）+ 用户二次签批「批准」）→ 已实施（Phase 2，提交 `6fbf353`，EV-52）**
+- **Status**：**Verified（2026-12-23）** — Critic r5 PASS（EV-51）→ 用户二次签批 → 实施 `6fbf353`（EV-52）→ 代码复核首轮 REVISE C1–C4 → 修复 `7f8f30a` → 复核 **PASS**（EV-53）
 - **Date**：2026-12-22（v1）／2026-12-23（r2）／2026-12-23（r3）／2026-12-23（r4）／2026-12-23（r5）　**Owner**：lead（草案）／用户（终审）　**Deciders**：用户
-- **Implementation**：2026-12-23 用户二次签批后执行，commit `6fbf353`；见 [Phase 2 实施报告](../audits/2026-12-23-phase2-adr0006-implementation.md) / EV-52。
+- **Implementation**：2026-12-23 用户二次签批后执行，初始 commit `6fbf353` + C1–C4 修复 `7f8f30a`；见 [Phase 2 实施报告](../audits/2026-12-23-phase2-adr0006-implementation.md) / EV-52、[代码复核卡](../audits/2026-12-23-phase2-adr0006-code-review.md) / EV-53。
 - **Supersedes / Superseded by**：—（原地修订；历史评审见 [Critic v1 REVISE](../audits/2026-12-23-adr0006-critic.md)、[Critic r2 复审 REVISE](../audits/2026-12-23-adr0006-critic-r2.md)、[Critic r3 复审 REVISE](../audits/2026-12-23-adr0006-critic-r3.md)、[Critic r4 复审 REVISE](../audits/2026-12-23-adr0006-critic-r4.md)、[Critic r5 PASS](../audits/2026-12-23-adr0006-critic-r5.md)）
-- **相关**：[charter](../charter.md)、[roadmap](../roadmap.md) Phase 2、[Stage B 报告](../audits/2026-12-21-evidence-contract-stage-b.md)、[Phase 0 / HOST-004](../audits/2026-12-23-phase0-host004.md)、EV-47 / EV-48 / EV-49 / EV-50 / EV-51
+- **相关**：[charter](../charter.md)、[roadmap](../roadmap.md) Phase 2、[Stage B 报告](../audits/2026-12-21-evidence-contract-stage-b.md)、[Phase 0 / HOST-004](../audits/2026-12-23-phase0-host004.md)、EV-47 / EV-48 / EV-49 / EV-50 / EV-51 / EV-52 / EV-53
 - **一句话**：把 Layer 1 收窄到**可确定性验证的事实**——strict PRD（含 `acceptanceCriteria[].check`）、序列重放台账、`criteriaRevision`、**以当前 Git 复核**的 Observation v1、自定三态 `omd.gate-report.v1`；预算只用 415 chars 余量（设计 269，余 146）；**不声称拦截 Stage B 8/8**。
 
 ## 1. Context
@@ -160,7 +160,7 @@
 
 ### D5 — `omd.gate-report.v1` 与**唯一** violations 枚举（R4）
 
-**自定 schema，不再称“与 dsh-doublecheck 同构”**（EV-40 只读过元数据，没审过其源码）。`prd_status({strict:true})` 返回对象附 `gateReport`；离线 `buildGateReport(prd, {now, snapshot, snapshotCode})` 同形。**默认不写文件**；要存由调用方显式落 `.omd/`。
+**自定 schema，不再称“与 dsh-doublecheck 同构”**（EV-40 只读过元数据，没审过其源码）。`prd_status({strict:true})` 返回对象附 `gateReport`；离线 `buildGateReport(prd, {now, snapshot, snapshotCode})` 同形（**只是 snapshot 摘要，不重读 Observation**；`prd_status({strict:true})` 的 `gateReportNow` 才按 C4 重读当前 Observation 并合并违规）。**默认不写文件**；要存由调用方显式落 `.omd/`。
 ```json
 {
   "schemaVersion": "omd.gate-report.v1",
@@ -260,7 +260,7 @@ A 复用现有宿主/社区（原生 Ralph 无独立验证；gungnir 不兼容 0
 
 ## 7. Acceptance & Verification / Rollback / Review / Approval
 
-- **Implementation（2026-12-23，commit `6fbf353`）**：已按 §D1–§D5 实现（新 `lib/state/lib/prd-evidence.mjs`、改 `lib/state/tools/prd.mjs`、`tests/state/prd-evidence.test.js` 19 测试 + context-budget 预算测试、模板与 ralph 双语技能）。`npm test` **63 files / 651 tests passed**；schema **6,085 → 6,367**（净 +282 ≤415，余 133），工具 24 个。见 [实施报告](../audits/2026-12-23-phase2-adr0006-implementation.md) / EV-52。
+- **Implementation（2026-12-23，commit `6fbf353` + 修复 `7f8f30a`）**：已按 §D1–§D5 实现（新 `lib/state/lib/prd-evidence.mjs`、改 `lib/state/tools/prd.mjs`、`tests/state/prd-evidence.test.js` 19→24 测试 + context-budget 预算测试、模板与 ralph 双语技能）。**`npm test` 63 files / 656 tests passed**；schema **6,085 → 6,367**（净 +282 ≤415，余 133），工具 24 个。独立代码复核首轮 REVISE C1–C4 → 修复 → 复核 PASS（EV-53）。见 [实施报告](../audits/2026-12-23-phase2-adr0006-implementation.md) / EV-52。
 - Rollback：新参数全部可选、旧字段不变；`evidenceContract` 只在新 PRD；不改旧数据；实现回归可 `git revert 6fbf353`。
 - Review trigger：`prd.mjs`/Ralph 技能再漂移；宿主出现原生 caller 身份/只读文件授权。
-- **Approval history**：2026-12-22 用户 `P4甲+S2甲` 立项；2026-12-23 X2=甲 → Critic v1 **REVISE** → r2 → Critic r2 复审 **REVISE（R1–R6）** → r3 → Critic r3 复审 **REVISE（N1–N4）** → r4 → Critic r4 复审 **REVISE（N5）** → **r5** → Critic 对 r5 复核 **PASS**（EV-51，无剩余阻断）→ **用户 2026-12-23 二次签批「批准」** → 实施 **`6fbf353`**（EV-52）。
+- **Approval history**：2026-12-22 用户 `P4甲+S2甲` 立项；2026-12-23 X2=甲 → Critic v1 **REVISE** → r2 → Critic r2 复审 **REVISE（R1–R6）** → r3 → Critic r3 复审 **REVISE（N1–N4）** → r4 → Critic r4 复审 **REVISE（N5）** → **r5** → Critic 对 r5 复核 **PASS**（EV-51，无剩余阻断）→ **用户 2026-12-23 二次签批「批准」** → 实施 **`6fbf353`**（EV-52）→ 代码复核 REVISE C1–C4 → 修复 **`7f8f30a`** → 复核 **PASS**（EV-53）→ **Verified**。
