@@ -959,7 +959,7 @@ test('59 P4 设置卡与本地偏好（ADR-0005 后只剩固定负载/记忆两�
   const minimal = snapPayload({ preset: 'minimal', detail: { ...teamDetail(), context: cx } })
   const prefs = { preset: 'full', hide: { memory: true } }
   const { tree } = seedP4(loaderCalls, minimal, prefs, true)
-  expect(byKey(tree, 'meta')).toHaveLength(0) // 数据面诊断已移除
+  expect(byKey(tree, 'meta')).toHaveLength(1) // F1：full 恢复维护诊断（focused/minimal 不渲染）
   expect(byKey(tree, 'lanes')).toHaveLength(1)
   expect(byKey(tree, 'mem')).toEqual([]) // hide.memory 仍生效
   expect(byKey(tree, 'card-context')).toHaveLength(1)
@@ -1098,11 +1098,39 @@ test('ADR-0005 HUD 编排覆盖层：宿主 useProjection 零调用，已移除�
   const h = hostProps({ goal: GOAL, todos: TODOS, userQuestions: QUESTIONS, subagent: { mode: 'one-shot', label: 'smoke-1' }, subagentTiming: { settledMs: 75000 }, tokenUsage: USAGE, modelSelection: MODEL, omdActivity: { turns: [], recent: [], skills: [], totals: { calls: 0, errors: 0, dispatches: 0 } }, turnOutline: {} }, { pressure: { contextWindow: 200000, projectedTokens: 90000 }, breakdown: { systemTokens: 30000, toolsTokens: 25000, messageTokens: 35000 } })
   const { tree, flat } = seedPanel(loaderCalls, snapPayload({ preset: 'full' }), null, h.props)
   expect(h.calls).toEqual([]) // 不再读写宿主通用投影
-  for (const k of ['quest', 'crew', 'cost', 'activity', 'skills', 'counts', 'meta']) expect(byKey(tree, k), k).toHaveLength(0)
+  for (const k of ['quest', 'crew', 'cost', 'activity', 'skills', 'counts']) expect(byKey(tree, k), k).toHaveLength(0)
+  expect(byKey(tree, 'meta')).toHaveLength(1) // full 专属维护诊断（F1）
   expect(flat).not.toContain('谁在干活')
   expect(flat).not.toContain('代价')
   expect(flat).not.toContain('活动时间线')
   expect(flat).not.toContain('推理档位')
   expect(flat).not.toContain('窗口占用')
   expect(flat).toContain('记忆')
+})
+
+
+test('F1 full-only 维护诊断/数据源：full 出，focused 不出；英语可本地化', async () => {
+  const { loaderCalls } = await loadBundle()
+  const full = seedPanel(loaderCalls, snapPayload({ preset: 'full' }))
+  expect(byKey(full.tree, 'meta')).toHaveLength(1)
+  const mt = nodeText(byKey(full.tree, 'meta')[0])
+  expect(mt).toContain('数据源（维护诊断）')
+  expect(mt).toContain('cwd')
+  expect(mt).toContain('D:/omd')
+  expect(mt).toContain('最近取数')
+  expect(mt).toContain('数据来源')
+  const foc = seedPanel(loaderCalls, snapPayload({ preset: 'focused' }))
+  expect(byKey(foc.tree, 'meta')).toHaveLength(0)
+  const ex = materialize(loaderCalls[0], fakeReact([]))
+  ex.bindLocale(enRt())
+  const fs2 = await seedPanel(loaderCalls, snapPayload({ preset: 'full' }))
+  expect(fs2.flat).toContain('数据源（维护诊断）') // 中文 locale 原样；英文模式下由 localize 覆盖（53 总闸已跑全场景）
+})
+
+test('F2 旧宿主投影口径已删除：「需要你」只说 omd 干预台账；源码不再留旧词条', async () => {
+  const code = await readFile(BUNDLE, 'utf8')
+  for (const old of ['待回答的提问', 'contextPressure', 'contextBreakdown', 'omdActivity', 'tokenUsage', 'userQuestions', 'subagentTiming', '宿主投影', '宿主会话投影']) {
+    expect(code, old).not.toContain(old)
+  }
+  expect(code).toContain('omd 干预台账')
 })
