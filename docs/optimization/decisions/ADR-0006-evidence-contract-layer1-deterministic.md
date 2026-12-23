@@ -1,14 +1,15 @@
 # ADR-0006：Evidence Contract Layer 1 — 确定性 `prd.mjs` 证据绑定、fail-closed 台账与 gate-report（r5）
 
-- **Status**：**Proposed（r5，2026-12-23 按独立 Critic 对 r4 的复审 N5 最小修订；独立 Critic 2026-12-23 复核 PASS（EV-51，无阻断）；待用户二次签批；零代码实施）**
+- **Status**：**Accepted（2026-12-23 独立 Critic r5 PASS（EV-51）+ 用户二次签批「批准」）→ 已实施（Phase 2，提交 `6fbf353`，EV-52）**
 - **Date**：2026-12-22（v1）／2026-12-23（r2）／2026-12-23（r3）／2026-12-23（r4）／2026-12-23（r5）　**Owner**：lead（草案）／用户（终审）　**Deciders**：用户
+- **Implementation**：2026-12-23 用户二次签批后执行，commit `6fbf353`；见 [Phase 2 实施报告](../audits/2026-12-23-phase2-adr0006-implementation.md) / EV-52。
 - **Supersedes / Superseded by**：—（原地修订；历史评审见 [Critic v1 REVISE](../audits/2026-12-23-adr0006-critic.md)、[Critic r2 复审 REVISE](../audits/2026-12-23-adr0006-critic-r2.md)、[Critic r3 复审 REVISE](../audits/2026-12-23-adr0006-critic-r3.md)、[Critic r4 复审 REVISE](../audits/2026-12-23-adr0006-critic-r4.md)、[Critic r5 PASS](../audits/2026-12-23-adr0006-critic-r5.md)）
 - **相关**：[charter](../charter.md)、[roadmap](../roadmap.md) Phase 2、[Stage B 报告](../audits/2026-12-21-evidence-contract-stage-b.md)、[Phase 0 / HOST-004](../audits/2026-12-23-phase0-host004.md)、EV-47 / EV-48 / EV-49 / EV-50 / EV-51
 - **一句话**：把 Layer 1 收窄到**可确定性验证的事实**——strict PRD（含 `acceptanceCriteria[].check`）、序列重放台账、`criteriaRevision`、**以当前 Git 复核**的 Observation v1、自定三态 `omd.gate-report.v1`；预算只用 415 chars 余量（设计 269，余 146）；**不声称拦截 Stage B 8/8**。
 
 ## 1. Context
 
-`main c2b1ded0`（v0.9.1）的 `lib/state/tools/prd.mjs` 仍是 4 个 `omd_prd_*` 工具：`check()` 只校验非空 `evidence` 后置 `passes:true`；`status()` 的台账矛盾只是 `warnings[]`；没有 `architectVerified` 的写入路径。`assets/skills/ralph/SKILL.zh.md` 却承诺 criterion/revision/独立 verifier/矛盾台账 fail-closed。**文档—代码断层仍在，Layer 1 的立项理由成立。**（Phase 0 未动 PRD 代码。）
+`main c2b1ded0`（v0.9.1）的 `lib/state/tools/prd.mjs` 仍是 4 个 `omd_prd_*` 工具：`check()` 只校验非空 `evidence` 后置 `passes:true`；`status()` 的台账矛盾只是 `warnings[]`；没有 `architectVerified` 的写入路径。`assets/skills/ralph/SKILL.zh.md` 却承诺 criterion/revision/独立 verifier/矛盾台账 fail-closed。**文档—代码断层仍在，Layer 1 的立项理由成立。**（这是 v0.9.1 基线；2026-12-23 Phase 2 实施后见 §7 Implementation。）
 
 评审历史：v1 → Critic **REVISE**（B1–B8，EV-47）；r2 → Critic 再 **REVISE**（R1–R6，EV-48）；r3 → Critic 再 **REVISE**（N1–N4，EV-49）；r4 → Critic 再 **REVISE**（N5，EV-50）；r5 → Critic **PASS**（EV-51，无阻断）。**v1 的「Stage B 8/8 拦截」「+1,500 B 额度」「与 dsh-doublecheck 同构」和 r2 中依赖自报 Observation 的判定，在本版全部收回或修正。**
 
@@ -70,7 +71,7 @@
 
 **硬预算**：
 - `sumToolSchemaChars(默认 24 工具)` 基线 **6,085**；`tests/lib/context-budget.test.js` 的 `OMD_TOOL_SCHEMA_BUDGET_CHARS=6500` 是硬门。**可用增量 = 415 chars**——不是 1,500 字节；所有「字节」预算措辞都删除。
-- 按 Critic 同口径 zod mock：`criterionIds + criteriaRevision + architectVerify`（带短 describe）= **241**，`strict` 裸类型 = **28**，合计 **269**，余 **146**。若给 `strict` 也加短 describe（+34）→ 303，仍可行（余 112）。`prd_check`/`prd_status` description 的修改同样占这 415；**最终实现必须用 `sumToolSchemaChars` 重测净增 ≤415**。若 exceeded：回来砍字段，**不许放宽 6,500 门**。
+- 按 Critic 同口径 zod mock：`criterionIds + criteriaRevision + architectVerify`（带短 describe）= **241**，`strict` 裸类型 = **28**，合计 **269**，余 **146**。若给 `strict` 也加短 describe（+34）→ 303，仍可行（余 112）。`prd_check`/`prd_status` description 的修改同样占这 415；**最终实现必须用 `sumToolSchemaChars` 重测净增 ≤415**。若 exceeded：回来砍字段，**不许放宽 6,500 门**。**实现实测（2026-12-23）**：`sumToolSchemaChars` 6,085 → **6,367**（净增 **282**，余 **133**；4 参数全部上线，工具仍 **24** 个；`strict` 未加 describe）。
 - 技能目录净增 **0 字符**（只改 `SKILL.{zh,}.md` 正文，不改 front-matter 的 description/summary）。
 - 不加入 `gitHead`、`branch`、`worktreeClean`、`command`、`exitCode`、`outputDigest` 六个入参（会撞线；事实从 Observation/内部 Git 取）。
 
@@ -159,7 +160,7 @@
 
 ### D5 — `omd.gate-report.v1` 与**唯一** violations 枚举（R4）
 
-**自定 schema，不再称“与 dsh-doublecheck 同构”**（EV-40 只读过元数据，没审过其源码）。`prd_status({strict:true})` 返回对象附 `gateReport`；离线 `buildGateReport(prd, observation, {now})` 同形。**默认不写文件**；要存由调用方显式落 `.omd/`。
+**自定 schema，不再称“与 dsh-doublecheck 同构”**（EV-40 只读过元数据，没审过其源码）。`prd_status({strict:true})` 返回对象附 `gateReport`；离线 `buildGateReport(prd, {now, snapshot, snapshotCode})` 同形。**默认不写文件**；要存由调用方显式落 `.omd/`。
 ```json
 {
   "schemaVersion": "omd.gate-report.v1",
@@ -259,7 +260,7 @@ A 复用现有宿主/社区（原生 Ralph 无独立验证；gungnir 不兼容 0
 
 ## 7. Acceptance & Verification / Rollback / Review / Approval
 
-- Acceptance = §D7 全表 + `npm test`；**本轮只改文档，未写代码**。
-- Rollback：新参数全部可选、旧字段不变；`evidenceContract` 只在新 PRD；不改旧数据；实现回归可 `git revert`。
-- Review trigger：实装前二次签批；`prd.mjs`/Ralph 技能再漂移；宿主出现原生 caller 身份/只读文件授权。
-- **Approval history**：2026-12-22 用户 `P4甲+S2甲` 立项；2026-12-23 X2=甲 → Critic v1 **REVISE** → r2 → Critic r2 复审 **REVISE（R1–R6）** → r3 → Critic r3 复审 **REVISE（N1–N4）** → r4 → Critic r4 复审 **REVISE（N5）** → **r5（本稿）** → Critic 对 r5 复核 **PASS**（EV-51，无剩余阻断）。**用户二次签批未到；当前不得实施。**
+- **Implementation（2026-12-23，commit `6fbf353`）**：已按 §D1–§D5 实现（新 `lib/state/lib/prd-evidence.mjs`、改 `lib/state/tools/prd.mjs`、`tests/state/prd-evidence.test.js` 19 测试 + context-budget 预算测试、模板与 ralph 双语技能）。`npm test` **63 files / 651 tests passed**；schema **6,085 → 6,367**（净 +282 ≤415，余 133），工具 24 个。见 [实施报告](../audits/2026-12-23-phase2-adr0006-implementation.md) / EV-52。
+- Rollback：新参数全部可选、旧字段不变；`evidenceContract` 只在新 PRD；不改旧数据；实现回归可 `git revert 6fbf353`。
+- Review trigger：`prd.mjs`/Ralph 技能再漂移；宿主出现原生 caller 身份/只读文件授权。
+- **Approval history**：2026-12-22 用户 `P4甲+S2甲` 立项；2026-12-23 X2=甲 → Critic v1 **REVISE** → r2 → Critic r2 复审 **REVISE（R1–R6）** → r3 → Critic r3 复审 **REVISE（N1–N4）** → r4 → Critic r4 复审 **REVISE（N5）** → **r5** → Critic 对 r5 复核 **PASS**（EV-51，无剩余阻断）→ **用户 2026-12-23 二次签批「批准」** → 实施 **`6fbf353`**（EV-52）。
