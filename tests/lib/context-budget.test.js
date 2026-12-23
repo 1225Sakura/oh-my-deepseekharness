@@ -131,6 +131,14 @@ test('门禁：默认配置下 omd_* 工具 schema 常驻字符落在 [3000, 650
   expect(chars, 'omd 工具 schema 低于下限——疑似误删致能力面塌缩').toBeGreaterThanOrEqual(OMD_TOOL_SCHEMA_MIN_CHARS)
 })
 
+
+test('门禁：Phase 2 Evidence Contract 净增 ≤415 chars（6,085 → ≤6,500，含 description）', async () => {
+  const { ctx, reg } = mockHost()
+  await setup(ctx, Config.parse({}), { assetsRoot, defineTool: x => x })
+  const chars = sumToolSchemaChars(reg.tools)
+  expect(chars - 6085, 'ADR-0006 r5 允许的净增只有 415 chars').toBeLessThanOrEqual(415)
+  expect(chars).toBeLessThanOrEqual(OMD_TOOL_SCHEMA_BUDGET_CHARS)
+})
 test('门禁：预算常量值钉住（S5-C3——常量不可运行时改写，故负向验证改为断言常量值 + 直接调统计函数）', () => {
   expect(OMD_TOOL_SCHEMA_BUDGET_CHARS).toBe(6500)
   expect(OMD_TOOL_SCHEMA_MIN_CHARS).toBe(3000)

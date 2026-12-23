@@ -2,14 +2,28 @@
   "topic": "",
   "revision": 1,
   "createdAt": "",
+  "evidenceContract": {
+    "version": 1,
+    "expectedBranch": "main"
+  },
   "stories": [
     {
       "id": "S1",
       "title": "",
       "passes": false,
       "architectVerified": false,
+      "criteriaRevision": 1,
       "acceptanceCriteria": [
-        { "id": "C1", "text": "可执行的验证命令 + 预期结果（禁止泛化条目）", "revision": 1 }
+        {
+          "id": "C1",
+          "text": "可执行的验证命令 + 预期结果（禁止泛化条目）",
+          "revision": 1,
+          "check": {
+            "kind": "command",
+            "target": "npm test",
+            "expectedExit": 0
+          }
+        }
       ],
       "criterionAmendments": []
     }

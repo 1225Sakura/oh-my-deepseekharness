@@ -27,6 +27,7 @@ Ralph is a PRD-driven persistence loop built on the native dsh `ralph` tool: eac
    - `architectVerified: boolean` — the independent review sign-off. The loop itself NEVER sets this field; only the verifier pass in Step 3 does.
    - `criteriaRevision` / per-criterion `revision` — completion claims bind to the criterion version, so "amend the criteria, then claim done" is detectable.
    - `criterionAmendments[]` — the amendment ledger (below).
+   - `evidenceContract` (optional, PRD top level) — set `{"version":1,"expectedBranch":"<branch>"}` to enable the strict Evidence Contract (ADR-0006 r5). In strict mode each criterion also needs `check`: `{kind:"command",target,expectedExit}`, `{kind:"file",target,expectedHash:"sha256:…"}`, or `{kind:"manual",target}`; `criteriaRevision` is a story-level integer incremented on a successful criterion amendment. Read ADR-0006 r5 before enabling.
 3. Order stories by dependency; each story should be completable in roughly one round.
 4. Initialize `.omd/prd/progress.txt` if absent.
 
@@ -41,7 +42,7 @@ ralph(objective = "<PRD path> + completion criteria + evidence contract", maxRou
   1. Read the PRD and `progress.txt`; pick the highest-priority story with `passes: false`.
   2. Implement it (delegate to `omd-agent-executor` via `subagent` when useful; independent work in parallel, in the background).
   3. **Evidence contract**: run the story's verification command(s) and write the RAW output into the round's handoff report. Never set `passes: true` without having run the checks — a `omd_prd_check` call without evidence is rejected by the tool.
-  4. Mark completion through `omd_prd_check` (structured PRD operation — prefer it over hand-editing the JSON).
+  4. Mark completion through `omd_prd_check` (structured PRD operation — prefer it over hand-editing the JSON). **strict PRD**: the independent verifier first writes `.omd/prd/observations/<topic>/<sha256(storyId)>.json` (Observation v1; schema in ADR-0006 r5); `omd_prd_check` requires `criterionIds` (exactly all current ids) and `criteriaRevision`. Missing observation, dirty worktree, wrong branch or stale revision → the tool rejects; never treat a worker self-report as verifier evidence.
   5. Append to `.omd/prd/progress.txt`: what was implemented, files changed, learnings and codebase patterns for later rounds.
 
 ## Criterion amendments
@@ -49,16 +50,16 @@ ralph(objective = "<PRD path> + completion criteria + evidence contract", maxRou
 When measurement proves a criterion empirically false, do NOT silently delete or weaken it. Amend through `omd_prd_amend`:
 
 - Keep the original criterion verbatim in `criterionAmendments[]`, with `kind` (`replaced` | `superseded`), `reason`, bounded `evidence`, and optional `authority` (defaults to `user`); the timestamp is recorded automatically by the tool (`at` field).
-- An amendment missing evidence/reason is invalid — the PRD **fails closed** on read. A contradictory ledger (original still active, or amended twice) likewise invalidates the PRD.
-- Completion checks verify only the ACTIVE criteria. This is not a goal-weakening tool: it exists so that "the measurement disagrees with the plan" resolves toward the measurement.
+- In strict mode an amendment missing evidence/reason → `LEDGER_MISSING_FIELD`. The ledger is replayed in array order (A→B→A→C is valid; a criterion without amendments is valid); strict mode fails closed on contradictions, while `omd_prd_status()` without `strict` keeps the legacy warnings.
+- **Strict amend invalidates the old `check` and deletes it**; you must then write a new valid `check` into the PRD JSON, otherwise strict `omd_prd_check` returns `BLOCKED_CHECK_UNSPECIFIED`. Completion checks verify only ACTIVE criteria. This is not a goal-weakening tool: it exists so that "the measurement disagrees with the plan" resolves toward the measurement.
 
 ## Step 3 — Independent review (after all stories pass)
 
 When every story has `passes: true`, the **main session** spawns an `omd-agent-verifier` subagent for independent review against the PRD acceptance criteria — a fresh context by construction, which is exactly the point:
 
 - The verifier re-runs the evidence commands and checks each criterion; vague "looks done" verdicts are invalid.
-- **On approval**: set `architectVerified: true` (via the PRD tools), then completion per the State Contract.
-- **On rejection**: fix the findings and re-verify with the verifier. Rejection is not a stop condition.
+- **On approval**: use `omd_prd_check({ …, architectVerify: true })` to set `architectVerified:true` (requires every story passes + zero ledger violations; this is a **workflow self-attestation, not anti-forgery**), then completion per the State Contract.
+- **On rejection**: fix the findings and re-verify with the verifier. Rejection is not a stop condition. A changed HEAD/branch/criteriaRevision makes a fresh check clear the old signature; re-sign with `architectVerify:true`. `omd_prd_status({strict:true})` returns `gateReport` (`omd.gate-report.v1`: pass/blocked/fail).
 
 MVP note: a single verifier pass is the floor. Tiered review depth and a mandatory deslop pass are deferred to a later milestone (documented divergence from OMC).
 
