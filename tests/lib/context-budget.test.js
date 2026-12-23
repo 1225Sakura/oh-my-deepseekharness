@@ -48,6 +48,34 @@ function statSyncSafe(p) {
   try { statSync(p); return true } catch { return false }
 }
 
+// Phase 0（2026-12-23）：agentskills.io 剩余静态断言。
+// 更完整的规范门已在 tests/assets/skills-spec.test.js（name 1–64/字符集/同名目录、<500 行、字段白名单）；
+// 这里在预算门同文件再钉两条，保证只跑 context-budget 也能兜底。
+test('门禁（agentskills.io）：name ≤64、小写连字符、与目录同名', async () => {
+  const names = new Set(skillDirs)
+  for (const language of ['en', 'zh']) {
+    const assets = await loadAssets({ assetsRoot, language })
+    for (const s of assets.skills) {
+      expect([...s.name].length, s.name + ' name ≤64').toBeLessThanOrEqual(64)
+      expect(s.name, s.name + ' name 字符集').toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      expect(names.has(s.name), s.name + ' 须有同名目录').toBe(true)
+    }
+  }
+})
+
+test('门禁（agentskills.io）：SKILL.md / SKILL.zh.md <500 行', () => {
+  const offenders = []
+  for (const dir of skillDirs) {
+    for (const file of ['SKILL.md', 'SKILL.zh.md']) {
+      const p = join(assetsRoot, 'skills', dir, file)
+      if (!statSyncSafe(p)) continue
+      const lines = readFileSync(p, 'utf8').split(/\r?\n/).length
+      if (lines >= 500) offenders.push(dir + '/' + file + ' lines=' + lines)
+    }
+  }
+  expect(offenders).toEqual([])
+})
+
 test('门禁：zh 覆盖不变量——每个技能必须有 SKILL.zh.md（zh 常驻面不被 en 回退静默接管）', () => {
   for (const dir of skillDirs) {
     expect(statSyncSafe(join(assetsRoot, 'skills', dir, 'SKILL.zh.md')), dir + ' 缺 zh 变体').toBe(true)

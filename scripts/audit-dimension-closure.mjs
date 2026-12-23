@@ -127,6 +127,7 @@ const MAP = {
   'omd:docs/graph-runtime-review.md': ['D16'],
   'omd:docs/plugin-audit-2026-10-26.md': ['D16'],
   'omd:docs/plugin-review-closure-hud-ux-2026-10-26.md': ['D16'],
+  'omd:docs/optimization/': ['D16'], // 优化治理文档目录（2026-12-22 定盘，Phase 0 回迁）
   // scripts/ + bin/（逐文件规则）
   'omd:scripts/audit-dimension-closure.mjs': ['D16'],
   'omd:scripts/audit-upstream-forms.mjs': ['D16'],
@@ -136,6 +137,8 @@ const MAP = {
   'omd:scripts/verify-cancel-e2e.mjs': ['D16'], // /omd-cancel 对真宿主 goals 服务的真实轮次验证
   'omd:scripts/verify-delegate-e2e.mjs': ['D16'], // omd_delegate 对真宿主 dsh-subagent 的真实轮次验证
   'omd:scripts/preflight-host.mjs': ['D16'], // 新宿主线的预飞行（临时安装 → oracle + 三脚本 → 先证明再纳入）
+  'omd:scripts/probe-native-integration.mjs': ['D16'], // W1 原生集成只读探针（预设/工具可见性）
+  'omd:scripts/lib/preflight-checks.mjs': ['D16'], // 预飞门结构化判定（Vitest JSON reporter 等）
   'omd:scripts/hud-preview.mjs': ['D16'], // HUD 面板的「镜子」：真实 bundle → 亮/暗页面，供截图与 DOM 量测（改面板先照镜子）
   'omd:scripts/verify-projection-e2e.mjs': ['D16'], // 插件自注册会话投影的真实宿主验证（hud-cockpit P0 放行门；P3 后作注册守卫）
   'omd:scripts/hud-audit.mjs': ['D16'], // HUD 预览页的真实浏览器量测（溢出/截断/裁切/对比度）——镜子的尺子

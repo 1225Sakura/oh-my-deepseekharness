@@ -127,3 +127,53 @@ test('回归：只有 schemas() 的旧宿主仍能工作（回退路径）；两
   expect(out2.tools.count).toBe(0)
   expect(Array.isArray(out2.advice)).toBe(true)
 })
+
+// ---------- Phase 0（2026-12-23）：中文 token 低估 + assemble 全段 ----------
+
+test('回归（Phase 0）：token 估值用真实文本，不再以 x.repeat 把中文当 ASCII 低估', () => {
+  const cjk = '中'.repeat(120)
+  const r = auditContext({ tools: [], protocolText: cjk, assets: { skills: [] } })
+  expect(r.estimateMethod).toBe('heuristic')
+  expect(r.estimateTokens, '旧实现 x.repeat → 约 31；真实文本应 ≥120').toBeGreaterThanOrEqual(120)
+  let seen = ''
+  const withMeter = auditContext({ tools: [], protocolText: cjk, assets: { skills: [] }, estimateMessage: (m) => { seen = m.text; return 77 } })
+  expect(seen).toContain(cjk)
+  expect(withMeter.estimateTokens).toBe(77)
+})
+
+test('回归（Phase 0）：assemble 传 agent/session/scope；保留宿主段与 oh-my-dsh:* 全段并量 run_code schema', async () => {
+  const reg = []
+  const agent = { session: { id: 'sess' } }
+  let seenContext = null
+  const assembly = {
+    sections: [
+      { name: 'host:persona', text: '主'.repeat(50) },
+      { name: 'oh-my-dsh:protocol', text: '协'.repeat(20) },
+    ],
+    contexts: [
+      { name: 'host:context', text: 'h'.repeat(40) },
+      { name: 'oh-my-dsh:runtime', text: '运'.repeat(10) },
+    ],
+    tools: [{ name: 'run_code', description: 'r'.repeat(300), parameters: {} }],
+  }
+  const ctx = {
+    tools: { register: d => reg.push(d), getAll: () => [{ name: 'run_code', description: 'r'.repeat(300), parameters: {} }] },
+    systemPrompt: { assemble: async (c) => { seenContext = c; return assembly } },
+  }
+  registerContextAuditTool(ctx, d => d, { assets: { skills: [] }, config: {} })
+  const out = await reg[0].execute({}, { agent })
+  expect(seenContext.agent).toBe(agent)
+  expect(seenContext.scope).toBe(agent)
+  expect(seenContext.session).toBe(agent.session)
+  expect(out.omd.protocolChars).toBe(20)
+  expect(out.omd.runtimeChars).toBe(10)
+  expect(out.prompt.parts).toHaveLength(4)
+  expect(out.prompt.chars).toBe(120)
+  expect(out.prompt.omdChars).toBe(30)
+  expect(out.prompt.hostChars).toBe(90)
+  expect(out.prompt.parts.find(p => p.name === 'host:persona').owner).toBe('host')
+  expect(out.prompt.parts.find(p => p.name === 'oh-my-dsh:protocol').owner).toBe('omd')
+  expect(out.tools.runCodeChars).toBeGreaterThan(0)
+  expect(out.tools.runCodeChars).toBe(out.prompt.runCodeChars)
+  expect(out.prompt.assemblyToolsCount).toBe(1)
+})

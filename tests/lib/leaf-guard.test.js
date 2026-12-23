@@ -93,3 +93,18 @@ test('agentCtx 形状不满足 → warn 降级不抛错；isLeafAgent 对畸形�
 test('监听器缺 ctx.on → 注册抛错（与 keyword-hook 同款契约）', async () => {
   await expect(registerLeafGuard({})).rejects.toThrow(/ctx\.on/)
 })
+
+// 回归（2026-12-23 HOST-004，dsh 0.3.0-rc.4 实测）：宿主 ToolsService.restrict 读 this.ctx（scopeOf(this.ctx)）。
+// 旧写法 restrict.call(agentCtx, ...) 会把 this 换成 agent 原始 ctx → `cannot get property "ctx" without inject`，
+// 异常被监听器 catch 成 warn，leaf 实际无限制（PTC 子代理里 omd_delegate 仍可见可调）。必须经 agentCtx.tools 调用。
+test('回归（HOST-004）：restrict 的 this 必须是 tools 服务（读 this.ctx），不能是 agentCtx', async () => {
+  const ctx = { on: () => {}, effect: () => {}, logger: { info() {}, warn() {} } }
+  const listeners = captureListener(ctx)
+  await registerLeafGuard(ctx)
+  const restrictions = []
+  const tools = { ctx: { marker: true }, restrict(filter) { if (!this || this.ctx?.marker !== true) throw new Error('cannot get property "ctx" without inject'); restrictions.push(filter); return () => {} } }
+  const agent = { session: { header: { delegationDepth: 1, id: 'sess-this' } }, ctx: { tools } }
+  listeners['agent/created']({ agent })
+  expect(restrictions).toHaveLength(1)
+  expect(restrictions[0].deny).toContain('omd_delegate')
+})
