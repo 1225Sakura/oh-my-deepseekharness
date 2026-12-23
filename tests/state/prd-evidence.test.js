@@ -206,7 +206,7 @@ test('S14/S30/S30b uncheck clears signature; HEAD change gate fail; fresh check 
   let raw = JSON.parse(await readFile(join(fx.cwd, '.omd', 'prd', 'demo.json'), 'utf8'))
   expect(raw.stories[0].architectVerified).toBe(false); expect(raw.stories[0].verification).toBeUndefined()
   await fx.t.check(checkArgs(fx)); await fx.t.check(checkArgs(fx, { architectVerify: true }))
-  await writeFile(join(fx.cwd, 'README.md'), 'B\n'); git(fx.cwd, 'add', '-A'); git(fx.cwd, 'commit', '-qm', 'B')
+  await writeFile(join(fx.cwd, 'README.md'), 'B\n'); git(fx.cwd, 'add', 'README.md'); git(fx.cwd, 'commit', '-qm', 'B')
   let g = (await fx.t.status({ cwd: fx.cwd, topic: 'demo', strict: true })).gateReport
   expect(g.verdict).toBe('fail'); expect(g.violations.map(v => v.code)).toContain('GIT_HEAD_CHANGED')
   const headB = git(fx.cwd, 'rev-parse', 'HEAD')
@@ -307,4 +307,78 @@ test('evidenceContract: parseEvidenceContract returns strict/legacy/invalid dete
   expect(parseEvidenceContract({ evidenceContract: { version: 1, expectedBranch: 'main' } })).toEqual({ mode: 'strict', expectedBranch: 'main', ignorePaths: [] })
   expect(parseEvidenceContract({ evidenceContract: { version: 1 } }).mode).toBe('invalid')
   expect(parseEvidenceContract({ evidenceContract: { version: 1, expectedBranch: 'main', ignorePaths: ['**'] } }).mode).toBe('invalid')
+})
+
+
+test('C1 ignorePaths only filters untracked ?? entries; a tracked file under .omd stays dirty', async () => {
+  const repo = await initRepo()
+  await mkdir(join(repo.cwd, '.omd'), { recursive: true })
+  await writeFile(join(repo.cwd, '.omd', 'tracked.txt'), 'v1\n')
+  git(repo.cwd, 'add', '.omd/tracked.txt'); git(repo.cwd, 'commit', '-qm', 'track .omd file')
+  let snap = await collectGitSnapshot(repo.cwd, { ignorePaths: ['.omd'] })
+  expect(snap.ok).toBe(true); expect(snap.dirty).toBe(false)
+  await writeFile(join(repo.cwd, '.omd', 'tracked.txt'), 'v2\n')
+  snap = await collectGitSnapshot(repo.cwd, { ignorePaths: ['.omd'] })
+  expect(snap.dirty).toBe(true); expect(snap.dirtyPaths).toContain('.omd/tracked.txt')
+  git(repo.cwd, 'checkout', '--', '.omd/tracked.txt')
+  await writeFile(join(repo.cwd, '.omd', 'new-untracked.txt'), 'x')
+  snap = await collectGitSnapshot(repo.cwd, { ignorePaths: ['.omd'] })
+  expect(snap.dirty).toBe(false)
+  await writeFile(join(repo.cwd, 'other-untracked.txt'), 'y')
+  snap = await collectGitSnapshot(repo.cwd, { ignorePaths: ['.omd'] })
+  expect(snap.dirty).toBe(true); expect(snap.dirtyPaths).toContain('other-untracked.txt')
+})
+
+test('C2 strict prd_amend rejects blank reason/evidence before any write', async () => {
+  const fx = await setupStrict()
+  const path = join(fx.cwd, '.omd', 'prd', 'demo.json')
+  const before = await readFile(path, 'utf8')
+  const base = { cwd: fx.cwd, topic: 'demo', storyId: 'S1', criterionId: 'C1', kind: 'superseded', newText: 'npm run lint' }
+  await expect(fx.t.amend({ ...base, reason: '', evidence: 'ok' })).rejects.toThrow(/fail-closed/)
+  await expect(fx.t.amend({ ...base, reason: 'ok', evidence: '   ' })).rejects.toThrow(/fail-closed/)
+  expect(await readFile(path, 'utf8')).toBe(before)
+  await fx.t.amend({ ...base, reason: 'r', evidence: 'e' })
+  const raw = JSON.parse(await readFile(path, 'utf8')).stories[0]
+  expect(raw.criterionAmendments).toHaveLength(1)
+  expect(raw.criteriaRevision).toBe(2)
+  expect(raw.acceptanceCriteria[0].check).toBeUndefined()
+})
+
+test('C3 empty acceptanceCriteria/empty stories cannot vacuously pass', async () => {
+  const repo = await initRepo(); const t = makePrdTools({ stateDir: '.omd' })
+  await writePrdFx(repo, makePrd(repo.branch, { criteria: [] }))
+  await writeObsFx(repo, makeObs(repo.head, repo.branch, { criteria: [] }))
+  let r = await t.check({ cwd: repo.cwd, topic: 'demo', storyId: 'S1', evidence: 'e', criterionIds: [], criteriaRevision: 1 })
+  expect(r.verdict).toBe('fail'); expect(codes(r)).toContain('CRITERIA_UNBOUND')
+  let g = (await t.status({ cwd: repo.cwd, topic: 'demo', strict: true })).gateReport
+  expect(g.verdict).not.toBe('pass'); expect(g.violations.map(v => v.code)).toContain('CRITERIA_UNBOUND')
+  const repo2 = await initRepo(); const t2 = makePrdTools({ stateDir: '.omd' })
+  const prd2 = makePrd(repo2.branch); prd2.stories = []
+  await writePrdFx(repo2, prd2)
+  g = (await t2.status({ cwd: repo2.cwd, topic: 'demo', strict: true })).gateReport
+  expect(g.verdict).not.toBe('pass'); expect(g.violations.map(v => v.code)).toContain('BLOCKED_CONFIG_INVALID')
+})
+
+test('C4 gateReport re-reads current Observation: semanticGap mutation or deletion no longer passes', async () => {
+  const fx = await setupStrict()
+  await fx.t.check(checkArgs(fx)); await fx.t.check(checkArgs(fx, { architectVerify: true }))
+  let g = (await fx.t.status({ cwd: fx.cwd, topic: 'demo', strict: true })).gateReport
+  expect(g.verdict).toBe('pass')
+  const o = structuredClone(fx.obs); o.semanticGap = true; await writeObsFx(fx, o)
+  g = (await fx.t.status({ cwd: fx.cwd, topic: 'demo', strict: true })).gateReport
+  expect(g.verdict).not.toBe('pass'); expect(g.violations.map(v => v.code)).toContain('BLOCKED_SEMANTIC_GAP')
+  await writeObsFx(fx, fx.obs)
+  g = (await fx.t.status({ cwd: fx.cwd, topic: 'demo', strict: true })).gateReport
+  expect(g.verdict).toBe('pass')
+  const { rm } = await import('node:fs/promises')
+  await rm(observationPath({ cwd: fx.cwd, stateDir: '.omd', topic: 'demo', storyId: 'S1' }))
+  g = (await fx.t.status({ cwd: fx.cwd, topic: 'demo', strict: true })).gateReport
+  expect(g.verdict).not.toBe('pass'); expect(g.violations.map(v => v.code)).toContain('BLOCKED_OBSERVATION_MISSING')
+})
+
+test('C4/follow-up: blockedReason empty string is invalid', async () => {
+  const fx = await setupStrict()
+  const o = structuredClone(fx.obs); o.blockedReason = ''; await writeObsFx(fx, o)
+  const r = await fx.t.check(checkArgs(fx))
+  expect(r.verdict).toBe('blocked'); expect(codes(r)).toContain('BLOCKED_OBSERVATION_INVALID')
 })
