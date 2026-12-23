@@ -143,7 +143,11 @@ const WORKERS_MULTI = {
 /** extra.selectedTurn：活动时间线选中的轮次（第 4 个 useState 的种子；null = 最新一轮）。 */
 function seedPanel(loaderCalls, snap, err = null, props = undefined, extra = undefined) {
   // 种子顺序 = hook 调用顺序：snap, err, noCwd, 活动时间线选中轮, 口径气泡, 展开状态
-  const react = fakeReact([snap, err, extra && extra.noCwd, extra === undefined ? undefined : extra.selectedTurn, extra && extra.tip, extra && extra.expanded].slice(0, extra ? 6 : 2))
+  // ADR-0005 后 hook 序：snap, err, noCwd, tip, localeRev, prefs, settingsOpen（已无 selTurn/expanded）
+  const seeds = extra
+    ? [snap, err, extra.noCwd || false, extra.tip === undefined ? null : extra.tip, 0, extra.prefs || { preset: null, hide: {} }, extra.settingsOpen === true]
+    : [snap, err]
+  const react = fakeReact(seeds)
   const exports = materialize(loaderCalls[0], react)
   const tree = exports.HudPanel(props)
   return { react, tree, flat: JSON.stringify(tree) }
@@ -236,7 +240,7 @@ test('⑤ HudPanel 初始渲染：加载中分支（effect 注册轮询）', asy
   const flat = JSON.stringify(tree)
   expect(flat).toContain('omd 编排状态') // B3′：面板标题随 HudPanel 重写同步
   expect(flat).toContain('加载中') // NB-a：加载中分支断言原样保留
-  expect(react.effects).toHaveLength(4) // NB-a：轮询 effect 已注册（fetch/setInterval 在 effect 内，沙箱不执行）；第 2 个是 P2.5 的语言订阅（运行时缺席时不订阅）；第 3 个是 P4 的偏好落盘
+  expect(react.effects).toHaveLength(3) // ADR-0005 后：轮询 effect + P2.5 语言订阅 + P4 偏好落盘（会话切换复位 effect 已随清单展开态移除）
 })
 
 test('⑥ AC7 idle：渲染下发 modeCatalog（模式名+中文名同现）+ 空态引导 + 记忆中文标签', async () => {
@@ -320,32 +324,6 @@ test('⑩ AC11 minimal-idle：<pre> 卡文本档，不渲染语义面板与目�
   expect(tree.props['data-tier']).toBe('ok')
 })
 
-test('⑪ AC11 full active：次要模式全部展开 + 记忆三区逐条 + cwd/最近取数元信息区', async () => {
-  const { loaderCalls } = await loadBundle()
-  const s = snapPayload({
-    preset: 'full',
-    detail: {
-      primary: 'ralph',
-      modes: [
-        modeEntry(),
-        modeEntry({ mode: 'autopilot', label: '自动驾驶', sessionId: 'sess-2', current_story: 'S2', iteration: 1 }),
-      ],
-    },
-  })
-  const { tree, flat } = seedPanel(loaderCalls, s)
-  expect(flat).toContain('其他模式')
-  expect(flat).not.toContain('另有 ') // full：次要模式展开，不折叠小注
-  expect(flat).toContain('自动驾驶（autopilot）')
-  expect(flat).toContain('记忆（notepad 三区）')
-  expect(flat).toContain('永久保留')
-  expect(flat).toContain('手动维护')
-  expect(flat).toContain('7 天过期')
-  expect(flat).toContain('cwd')
-  expect(flat).toContain('D:/omd')
-  expect(flat).toContain('最近取数')
-  expect(tree.props['data-tier']).toBe('ok')
-})
-
 test('⑫ AC7/AC11 detail 缺席回退：<pre> 卡文本（回退分支冒烟）', async () => {
   const { loaderCalls } = await loadBundle()
   const { tree, flat } = seedPanel(loaderCalls, snapPayload({ detail: undefined }))
@@ -379,17 +357,6 @@ test('⑯ U8/AC11 focused/minimal：两区不在场（full 专属）', async () 
     expect(flat).not.toContain('路由判定') // 「工具调用」统计区（含 tier 构成条）是 full 专属；focused 的计数瓦片标签也叫「工具调用」，故以本区专有文案判在场
     expect(byKey(s && seedPanel(loaderCalls, s).tree, 'tier-bar')).toHaveLength(0)
   }
-})
-
-test('⑰ U8/AC11 full + 缺 workers/toolCalls 键（旧 server）：两区跳过不炸，其余 full 区照常', async () => {
-  const { loaderCalls } = await loadBundle()
-  const s = snapPayload({ preset: 'full' }) // snapPayload 本体不带 workers/toolCalls
-  const { flat } = seedPanel(loaderCalls, s)
-  expect(flat).not.toContain('队员')
-  expect(flat).not.toContain('路由判定')
-  expect(flat).not.toContain('tier-bar')
-  expect(flat).toContain('记忆（notepad 三区）') // full 既有区不受缺键影响
-  expect(flat).toContain('数据面')
 })
 
 test('⑳ 2026-10-26 审查 S2：fetch 带会话 cwd（?cwd=encodeURIComponent(...)），拒绝静默锚宿主目录', async () => {
@@ -449,8 +416,8 @@ test('㉕ 0.9.1 token 纪律：只用宿主 --dsw-* token；禁止不存在的 -
   const code = await readFile(BUNDLE, 'utf8')
   // 2026-12-11 视觉重做后的实际调色板：画布/卡面/瓦片填充、三类图表色、圆角令牌
   for (const tok of ['--dsw-alias-label-primary', '--dsw-alias-label-secondary', '--dsw-alias-border-l1', '--dsw-alias-border-l2',
-    '--dsw-alias-bg-layer-1', '--dsw-alias-interactive-bg-hover-solid', '--dsw-alias-chart-system', '--dsw-alias-chart-tools',
-    '--dsw-alias-chart-messages', '--dsw-radius-md', '--dsw-alias-link', '--dsw-alias-state-success-primary', '--dsw-alias-state-warn-primary',
+    '--dsw-alias-bg-layer-1', '--dsw-alias-interactive-bg-hover-solid',
+    '--dsw-radius-md', '--dsw-alias-link', '--dsw-alias-state-success-primary', '--dsw-alias-state-warn-primary',
     '--dsw-alias-state-error-primary', '--dsw-alias-state-idle-primary', '--dsh-font-family-code']) {
     expect(code, tok).toContain(tok)
   }
@@ -458,6 +425,34 @@ test('㉕ 0.9.1 token 纪律：只用宿主 --dsw-* token；禁止不存在的 -
   expect(code).not.toContain('--dsw-alias-label-caption')
   expect(code).not.toMatch(/--dsh-(border|surface|warn|error|success)/)
   expect(code).not.toMatch(/#2a7|#d90|#d33/)
+})
+
+test('㉖ 空闲态仍显示保留的固定负载与记忆；已移除的 counts/effort 不再渲染', async () => {
+  const { loaderCalls } = await loadBundle()
+  const cx = { protocolChars: 2729, catalogChars: 2136, core: 13, extension: 37, skills: 50 }
+  const counts = { scope: 'cwd', sessions: 1, toolCalls: 3, toolErrors: 0, subagents: 0, skillLoads: 0 }
+  const idleSummary = { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 9, manual: 0 } }
+  const idleDetail = { primary: null, modes: [], tier: 'ok', counts, context: cx, effort: { map: { low: 'high' }, last: { effort: 'high', tier: 'low' } } }
+  const idleCard = '[omd] 编排状态\n当前没有运行中的 omd 模式。'
+  const foc = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: idleDetail, preset: 'focused', card: idleCard }))
+  expect(byKey(foc.tree, 'status')).toHaveLength(0)
+  expect(nodeText(byKey(foc.tree, 'say')[0])).toContain('待命')
+  expect(nodeText(byKey(foc.tree, 'say')[0])).toContain('在会话里说')
+  expect(nodeText(byKey(foc.tree, 'm-work')[0])).toBe('0|工作区|7 天过期')
+  expect(nodeText(byKey(foc.tree, 'm-prio')[0])).toBe('9|优先区|永久保留')
+  expect(foc.flat).not.toContain('本工作区计数')
+  expect(foc.flat).not.toContain('推理档位')
+  expect(foc.flat).toContain('固定负载')
+  expect(nodeText(byKey(foc.tree, '协议段')[0])).toBe('协议段|2729 字符（已注入）')
+  const full = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: idleDetail, preset: 'full', card: idleCard }))
+  expect(full.flat).toContain('固定负载')
+  expect(full.flat).not.toContain('本工作区计数')
+  expect(full.flat).not.toContain('推理档位')
+  const byModes = seedPanel(loaderCalls, snapPayload({ detail: idleDetail, preset: 'focused', card: idleCard }))
+  expect(nodeText(byKey(byModes.tree, '协议段')[0])).toBe('协议段|2729 字符（已注入）')
+  const bare = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: { primary: null, modes: [], tier: 'ok' }, preset: 'focused', card: idleCard }))
+  expect(bare.flat).not.toContain('协议段')
+  expect(bare.flat).not.toContain('固定负载')
 })
 
 test('㉖ 0.9.1 结构（2026-12-11 视觉重做修订）：面板根 className=omd-hud + role=status；3px 状态色轨已移除，tier 色落在画布顶部的 2px 线；标签不用 opacity 压层级', async () => {
@@ -538,72 +533,18 @@ test('㉘ 0.9.1 PRD 进度=真进度条（role=progressbar + aria 值 + 百分�
   expect(findNodes(noPrd.tree, (n) => n.props?.role === 'progressbar')).toHaveLength(0)
 })
 
-test('㉙ 0.9.1 full 预设多张次要模式卡之间 hairline 分隔；时间脚注为本地 HH:MM:SS 而非裸 ISO', async () => {
-  const { loaderCalls } = await loadBundle()
-  const s = snapPayload({
-    preset: 'full',
-    detail: { primary: 'ralph', modes: [modeEntry(), modeEntry({ mode: 'autopilot', label: '自动驾驶', sessionId: 's2' }), modeEntry({ mode: 'team', label: '团队', sessionId: 's3' })] },
-  })
-  const { flat } = seedPanel(loaderCalls, s)
-  expect(flat).toContain('其他模式')
-  expect(flat).not.toContain('2026-02-06T10:00:05.000Z') // 脚注不再是裸 ISO
-  expect(flat).toMatch(/"\d{2}:\d{2}:\d{2}"/) // 本地 HH:MM:SS 作为独立文本节点
-})
-
-test('㉓ N2 全程计数（上游 #5185）：fetch 带 &session=（座注入 sessionId）；full 出「本会话计数」区，focused 出单行，minimal 不出；scope none 不出', async () => {
-  const { loaderCalls } = await loadBundle()
-  const code = await readFile(BUNDLE, 'utf8')
-  expect(code).toContain("'&session=' + encodeURIComponent(sessionId)")
-  expect(code).toContain('}, [cwd, sessionId]);')
-  const counts = { scope: 'session', toolCalls: 12, toolErrors: 2, subagents: 3, skillLoads: 4 }
-  const base = snapPayload()
-  const withCounts = (preset, c) => snapPayload({ preset, detail: { ...base.detail, counts: c } })
-  const full = seedPanel(loaderCalls, withCounts('full', counts))
-  expect(full.flat).toContain('本会话计数')
-  // 视觉重做（2026-12-11）：KPI 瓦片照 dsh-context 的 Context Stats——数值在上、标签在下，无单位
-  expect(nodeText(byKey(full.tree, 't-tools')[0])).toBe('12|错 2|工具调用')
-  expect(nodeText(byKey(full.tree, 't-sub')[0])).toBe('3|子代理')
-  expect(nodeText(byKey(full.tree, 't-skill')[0])).toBe('4|技能加载')
-  expect(full.flat).not.toContain('12 次（错 2）') // 旧的句子式写法退场
-  const foc = seedPanel(loaderCalls, withCounts('focused', counts))
-  expect(foc.flat).toContain('本会话计数')
-  expect(nodeText(byKey(foc.tree, 't-tools')[0])).toBe('12|错 2|工具调用') // focused 也是瓦片，不再挤在一句里
-  expect(foc.flat).not.toContain('子代理 / 技能加载')
-  const min = seedPanel(loaderCalls, withCounts('minimal', counts))
-  expect(min.flat).not.toContain('本会话计数')
-  const byCwd = seedPanel(loaderCalls, withCounts('full', { ...counts, scope: 'cwd', sessions: 2 }))
-  expect(byCwd.flat).toContain('本工作区计数（2 会话）')
-  const none = seedPanel(loaderCalls, withCounts('full', { scope: 'none', toolCalls: 0, toolErrors: 0, subagents: 0, skillLoads: 0 }))
-  expect(none.flat).not.toContain('计数')
-})
-
-test('㉔ tierEffort：full 预设渲染「推理档位」区（映射 + 最近下发）；未配置映射显示未配置；focused 不出', async () => {
-  const { loaderCalls } = await loadBundle()
-  const base = snapPayload()
-  const withEffort = (preset, effort) => snapPayload({ preset, detail: { ...base.detail, effort } })
-  const full = seedPanel(loaderCalls, withEffort('full', { map: { low: 'low', high: 'xhigh' }, last: { effort: 'low', tier: 'low', at: '2026-12-09T03:00:00.000Z' } }))
-  expect(full.flat).toContain('推理档位（tierEffort）')
-  expect(full.flat).toContain('low=low · high=xhigh')
-  expect(full.flat).toContain('low → low')
-  const bare = seedPanel(loaderCalls, withEffort('full', { map: {}, last: null }))
-  expect(bare.flat).toContain('未配置')
-  expect(bare.flat).toContain('最近下发')
-  const foc = seedPanel(loaderCalls, withEffort('focused', { map: { low: 'low' }, last: null }))
-  expect(foc.flat).not.toContain('tierEffort')
-})
-
-test('㉕ 上下文固定负载：无投影时 full 与 focused 都出「上下文（固定负载）」卡（协议段已注入 + 技能目录分层两行），minimal 不出；detail.context 缺席不出', async () => {
+test('㉕ 上下文固定负载：无投影时 full 与 focused 都出「固定负载」卡（协议段已注入 + 技能目录分层两行），minimal 不出；detail.context 缺席不出', async () => {
   const { loaderCalls } = await loadBundle()
   const base = snapPayload()
   const cx = { protocolChars: 2729, catalogChars: 2136, core: 13, extension: 37, skills: 50 }
   const withCtx = (preset, detail) => snapPayload({ preset, detail })
   const full = seedPanel(loaderCalls, withCtx('full', { ...base.detail, context: cx }))
-  expect(full.flat).toContain('上下文（固定负载）')
+  expect(full.flat).toContain('固定负载')
   expect(full.flat).toContain('2729 字符（已注入）')
   expect(full.flat).toContain('2136 字符 · core 13 / ext 37（共 50）')
   const foc = seedPanel(loaderCalls, withCtx('focused', { ...base.detail, context: cx }))
-  // 视觉重做：无投影时两种预设都是同一张「上下文（固定负载）」卡，两行键值
-  expect(foc.flat).toContain('上下文（固定负载）')
+  // 视觉重做：无投影时两种预设都是同一张「固定负载」卡，两行键值
+  expect(foc.flat).toContain('固定负载')
   expect(nodeText(byKey(foc.tree, '协议段')[0])).toBe('协议段|2729 字符（已注入）')
   expect(nodeText(byKey(foc.tree, '技能目录')[0])).toBe('技能目录|2136 字符 · core 13 / ext 37（共 50）')
   const min = seedPanel(loaderCalls, withCtx('minimal', { ...base.detail, context: cx }))
@@ -612,7 +553,7 @@ test('㉕ 上下文固定负载：无投影时 full 与 focused 都出「上下�
   expect(none.flat).not.toContain('固定负载')
 })
 
-test('㉖ 空闲态也显示计数 / 上下文（2026-12-11 修复：这三块此前只接在活跃态分支末尾，空闲态提前 return，面板一项都看不到；此前夹具全是活跃态所以没抓到）', async () => {
+test('㉖ 空闲态仍显示保留的固定负载与记忆；已移除的 counts/effort 不再渲染', async () => {
   const { loaderCalls } = await loadBundle()
   const cx = { protocolChars: 2729, catalogChars: 2136, core: 13, extension: 37, skills: 50 }
   const counts = { scope: 'cwd', sessions: 1, toolCalls: 3, toolErrors: 0, subagents: 0, skillLoads: 0 }
@@ -620,119 +561,30 @@ test('㉖ 空闲态也显示计数 / 上下文（2026-12-11 修复：这三块�
   const idleDetail = { primary: null, modes: [], tier: 'ok', counts, context: cx, effort: { map: { low: 'high' }, last: { effort: 'high', tier: 'low' } } }
   const idleCard = '[omd] 编排状态\n当前没有运行中的 omd 模式。'
   const foc = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: idleDetail, preset: 'focused', card: idleCard }))
-  // 视觉重做（2026-12-11）：空闲态首卡合并了「待命」状态行与「在会话里说」（单行状态独占一张卡显得空洞）
   expect(byKey(foc.tree, 'status')).toHaveLength(0)
   expect(nodeText(byKey(foc.tree, 'say')[0])).toContain('待命')
   expect(nodeText(byKey(foc.tree, 'say')[0])).toContain('在会话里说')
-  // 记忆是 KPI 瓦片：保留策略作第三行小字（塞进标签在 320px 窄栏会被省略号截断——DOM 量测）
   expect(nodeText(byKey(foc.tree, 'm-work')[0])).toBe('0|工作区|7 天过期')
   expect(nodeText(byKey(foc.tree, 'm-prio')[0])).toBe('9|优先区|永久保留')
-  // scope=cwd（刚重启、会话未进台账）时 focused 的标签也必须是工作区口径，不得写死「本会话计数」
-  expect(foc.flat).toContain('本工作区计数（1 会话）')
-  expect(foc.flat).not.toContain('本会话计数')
-  expect(nodeText(byKey(foc.tree, 't-tools')[0])).toBe('3|错 0|工具调用')
+  expect(foc.flat).not.toContain('本工作区计数')
+  expect(foc.flat).not.toContain('推理档位')
+  expect(foc.flat).toContain('固定负载')
   expect(nodeText(byKey(foc.tree, '协议段')[0])).toBe('协议段|2729 字符（已注入）')
   const full = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: idleDetail, preset: 'full', card: idleCard }))
-  expect(full.flat).toContain('本工作区计数（1 会话）')
-  expect(full.flat).toContain('上下文（固定负载）')
-  expect(full.flat).toContain('推理档位（tierEffort）') // 空闲态 full 也出档位区（把 effort 块从空闲路径拿掉即红）
-  expect(full.flat).toContain('low=high')
-  const bySession = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: { ...idleDetail, counts: { ...counts, scope: 'session' } }, preset: 'focused', card: idleCard }))
-  expect(bySession.flat).toContain('本会话计数') // scope=session 才叫本会话
-  // modes 为空数组也算空闲（isIdle 第二判据）——同样要显示
+  expect(full.flat).toContain('固定负载')
+  expect(full.flat).not.toContain('本工作区计数')
+  expect(full.flat).not.toContain('推理档位')
   const byModes = seedPanel(loaderCalls, snapPayload({ detail: idleDetail, preset: 'focused', card: idleCard }))
   expect(nodeText(byKey(byModes.tree, '协议段')[0])).toBe('协议段|2729 字符（已注入）')
-  // 数据缺席仍不出（不画空壳）
   const bare = seedPanel(loaderCalls, snapPayload({ summary: idleSummary, detail: { primary: null, modes: [], tier: 'ok' }, preset: 'focused', card: idleCard }))
   expect(bare.flat).not.toContain('协议段')
-  expect(bare.flat).not.toContain('本会话计数')
+  expect(bare.flat).not.toContain('固定负载')
 })
 
 // ---- H-A / H-B（2026-12-11，维护者决策）：视觉语法对齐 dsh-context + 读宿主官方会话投影 ----
 const CX = { protocolChars: 2729, catalogChars: 2296, core: 13, extension: 37, skills: 50 }
 const PRESSURE = { contextWindow: 200000, projectedTokens: 90000, pressureTokens: 88000 }
 const BREAKDOWN = { systemTokens: 30000, toolsTokens: 25000, messageTokens: 35000 }
-
-test('㉗ H-B 实时上下文：座注入 useProjection → 占用率（与第一方计量器同规则）+ 三类构成条（占比按三类之和）+ 口径提示；focused 一行两条，full 分区并保留 omd 静态面为明细', async () => {
-  const { loaderCalls } = await loadBundle()
-  const code = await readFile(BUNDLE, 'utf8')
-  expect(code).toContain("useProjection('contextPressure')") // 宿主槽位契约：sidebar.right.pane.tab 标准.props 含 useProjection
-  expect(code).toContain("useProjection('contextBreakdown')")
-  const withCtx = (preset) => snapPayload({ preset, detail: { ...snapPayload().detail, context: CX } })
-  const foc = seedPanel(loaderCalls, withCtx('focused'), null, liveProps(PRESSURE, BREAKDOWN))
-  expect(foc.flat).toContain('45%') // Math.min(100, Math.round(90000 / 200000 * 100))
-  expect(foc.flat).toContain('≈ 90k / 200k') // 第一方 formatTokens 同规则
-  // 一条条（与第一方同形，评审 L3）：总宽=占窗 45%，内部按三类占比切分 → 15% / 12.5% / 17.5%
-  expect(byKey(foc.tree, 'ctx-occ')).toHaveLength(0)
-  expect(kids(byKey(foc.tree, 'ctx-bar')[0]).map(c => c.props.style.width)).toEqual(['15%', '12.5%', '17.5%'])
-  expect(foc.flat).not.toContain('协议段 2729') // focused 有实时数据时不再重复静态行
-  expect(foc.flat).toContain('contextPressure') // 口径提示
-  const full = seedPanel(loaderCalls, withCtx('full'), null, liveProps(PRESSURE, BREAKDOWN))
-  for (const s of ['系统提示', '工具定义', '消息']) expect(full.flat).toContain(s)
-  const legend = kids(byKey(full.tree, 'ctx-legend')[0]).map((row) => nodeText(row).split('|'))
-  expect(legend.map((r) => r[0] + '|' + r[1])).toEqual(['系统提示|≈ 30k', '工具定义|≈ 25k', '消息|≈ 35k'])
-  expect(legend.reduce((a, r) => a + Number(r[2].replace('%', '')), 0)).toBe(100) // 最大余数法：占比和恰为 100
-  expect(full.flat).toContain('contextBreakdown')
-  expect(full.flat).toContain('omd 固定负载') // 静态字符面降为明细
-  expect(nodeText(byKey(full.tree, '协议段')[0])).toBe('协议段|2729 字符')
-})
-
-test('㉘ H-B 投影缺席：座未注入 useProjection / 两键皆 undefined / 抛错 → 不画实时条，退回 omd 静态字符面（原行为不变，不炸）', async () => {
-  const { loaderCalls } = await loadBundle()
-  const withCtx = (preset) => snapPayload({ preset, detail: { ...snapPayload().detail, context: CX } })
-  for (const [label, props] of [
-    ['未注入', undefined],
-    ['皆 undefined', liveProps(undefined, undefined)],
-    ['抛错', { useProjection: () => { throw new Error('projection gone') } }],
-  ]) {
-    for (const preset of ['focused', 'full']) {
-      const r = seedPanel(loaderCalls, withCtx(preset), null, props)
-      expect(r.flat, label + '/' + preset).toContain('2729 字符') // full 的原分区把标签与值分在两个 span，取共同子串
-      expect(r.flat, label + '/' + preset).not.toContain('contextPressure')
-    }
-  }
-})
-
-test('㉙ H-B 口径如实：窗口未知→只出构成不出占用率；只有占用→只出占用条；projectedTokens 缺席退用 pressureTokens；全空不画', async () => {
-  const { loaderCalls } = await loadBundle()
-  const noWin = seedPanel(loaderCalls, snapPayload({ preset: 'focused', detail: { ...snapPayload().detail, context: CX } }), null, liveProps({ projectedTokens: 90000 }, BREAKDOWN))
-  expect(noWin.flat).toContain('占用未知')
-  expect(noWin.flat).not.toContain('≈ 90k /')
-  expect(noWin.flat).toContain('相对占比，非占窗') // 窗口未知：只能是满宽构成条，标签点明
-  expect(kids(byKey(noWin.tree, 'ctx-bar')[0]).map(c => c.props.style.width)).toEqual(['33%', '28%', '39%']) // 与图例同一组整数占比（评审 LOW：此前条用两位小数、图例用整数）
-  const onlyPressure = seedPanel(loaderCalls, snapPayload({ preset: 'focused' }), null, liveProps({ contextWindow: 200000, pressureTokens: 88000 }, undefined))
-  expect(onlyPressure.flat).toContain('44%')
-  expect(onlyPressure.flat).toContain('≈ 88k / 200k')
-  expect(kids(byKey(onlyPressure.tree, 'ctx-bar')[0]).map(c => c.props.style.width)).toEqual(['44%']) // 无构成数据：单段占用条
-  expect(byKey(onlyPressure.tree, 'ctx-legend')).toHaveLength(0)
-  // projectedTokens 为 null（视同缺席）→ 退用 pressureTokens（评审 L1：isFinite(null) 为真，曾不回落）
-  const nullProjected = seedPanel(loaderCalls, snapPayload({ preset: 'focused' }), null, liveProps({ contextWindow: 200000, projectedTokens: null, pressureTokens: 88000 }, undefined))
-  expect(nullProjected.flat).toContain('44%')
-  expect(onlyPressure.flat).not.toContain('协议段') // 无静态面数据时不画空壳
-  const empty = seedPanel(loaderCalls, snapPayload({ preset: 'full' }), null, liveProps({}, {}))
-  expect(empty.flat).not.toContain('上下文')
-})
-
-test('㉚ H-A→视觉重做的 KPI 瓦片：数值行（tabular-nums，值保持主文字色）+ 紧邻同基线的彩色备注 + 标签行；标题与瓦片带口径 data-tip；工作区口径点明「尚未进入台账」', async () => {
-  const { loaderCalls } = await loadBundle()
-  const base = snapPayload()
-  const withCounts = (preset, c) => snapPayload({ preset, detail: { ...base.detail, counts: c } })
-  const bad = withCounts('full', { scope: 'session', toolCalls: 12, toolErrors: 2, subagents: 3, skillLoads: 4 })
-  const tools = byKey(seedPanel(loaderCalls, bad).tree, 't-tools')[0]
-  expect(tools.props['data-tip']).toContain('进程内累计') // P2：口径挂 data-tip，不再用原生 title
-  expect(tools.props['data-tip']).not.toContain('路由判定') // 评审 M1：瓦片值是台账按 tools/result 计的数，口径不得贴路由判定规则
-  const vrow = kids(kids(tools)[0]).filter(Boolean) // 数值行：[数值, (单位 null), 备注]；标签行在 kids(tools)[1]
-  expect(vrow[0].props.style.fontVariantNumeric).toBe('tabular-nums')
-  expect(vrow[0].props.style.color).toContain('--dsw-alias-label-primary') // 值保持主文字色（评审 L2：异常色落在负向量本身）
-  expect(vrow[1].props.style.color).toContain('--dsw-alias-state-error-primary') // 「错 2」着 danger
-  expect(vrow[1].props.style.marginLeft).toBe(6) // 紧邻数值、同一基线（视觉实测：推到瓦片右端像贴歪的角标）
-  const okCounts = { scope: 'session', toolCalls: 5, toolErrors: 0, subagents: 0, skillLoads: 0 }
-  const okTile = byKey(seedPanel(loaderCalls, withCounts('focused', okCounts)).tree, 't-tools')[0]
-  expect(kids(kids(okTile)[0]).filter(Boolean)[1].props.style.color).toContain('--dsw-alias-label-secondary') // 无错：备注是次级色，不着状态色
-  const cwd = seedPanel(loaderCalls, withCounts('focused', { ...okCounts, scope: 'cwd', sessions: 2 }))
-  expect(cwd.flat).toContain('本工作区计数（2 会话）')
-  expect(byKey(cwd.tree, 'q-cnt')[0].props['data-tip']).toContain('工作区口径')
-})
 
 test('㉛ H-A tier 构成条（full 专属）：四个 tier 按占比成条 + 图例计数；文本式 tier 分布退场', async () => {
   const { loaderCalls } = await loadBundle()
@@ -766,140 +618,22 @@ const idlePayload = (over = {}, preset) => snapPayload({
 })
 const bodyKeys = (tree) => kids(findNodes(tree, (n) => n.props?.key === 'body')[0]).map((c) => c && c.props?.key) // fake React 的 children 多包一层
 
-test('㉜ P1/P3 hook 纪律：useProjection 调用序列固定（上下文 2 键 + 宿主投影面 7 键 + omd 自有投影与轮次大纲 2 键），不随数据增减；任一抛错 → 宿主面整面缺席而面板不炸', async () => {
-  const { loaderCalls } = await loadBundle()
-  const h = hostProps({ goal: GOAL, todos: TODOS, tokenUsage: USAGE })
-  const a = seedPanel(loaderCalls, idlePayload(), null, h.props)
-  const hb = hostProps({})
-  seedPanel(loaderCalls, snapPayload(), null, hb.props)
-  expect(h.calls).toEqual(['contextPressure', 'contextBreakdown', 'goal', 'todos', 'userQuestions', 'subagent', 'subagentTiming', 'tokenUsage', 'modelSelection', 'omdActivity', 'turnOutline'])
-  expect(hb.calls).toHaveLength(11) // 没有任何数据时调用数相同——hook 数量与数据无关
-  const throwing = seedPanel(loaderCalls, idlePayload(), null, { sessionId: 's1', useProjection: (key) => { if (key === 'goal') throw new Error('projection gone'); return undefined } })
-  expect(throwing.flat).toContain('在会话里说') // 面板照常渲染
-  expect(byKey(throwing.tree, 'h-goal')).toHaveLength(0)
-})
-
-test('㉝ P1 目标与任务：独立成卡（卡头右=轮次；目标句；色点+阶段文字；● 进行中 / ○ 待办；已完成折叠成计数）；无目标且空清单 → 不出', async () => {
-  const { loaderCalls } = await loadBundle()
-  const on = seedPanel(loaderCalls, idlePayload(), null, hostProps({ goal: GOAL, todos: TODOS }).props)
-  const quest = byKey(on.tree, 'quest')[0]
-  expect(nodeText(quest)).toContain('把评审发现逐条修掉并补测试')
-  expect(nodeText(byKey(on.tree, 'h-goal')[0])).toBe('目标|?|第 3 / 10 轮') // 卡头右=轮次（等宽读数）；nodeText 以 | 连接文本节点
-  expect(nodeText(byKey(on.tree, 'goal-phase')[0])).toBe('进行中') // 阶段必带文字，不只靠色点
-  expect(nodeText(byKey(on.tree, 'h-todos')[0])).toBe('任务|?|已完成 1') // 计数跟着小标题走，不在卡底另起一行
-  expect(on.flat.indexOf('修 M1：瓦片口径')).toBeLessThan(on.flat.indexOf('写回归测试'))
-  expect(on.flat).not.toContain('调研 dsh-context') // 已完成的折叠，不逐条列
-  // 不挤在状态卡里：空闲态首卡（say）只有状态与触发词，quest 紧跟在「需要你」之后
-  expect(nodeText(byKey(on.tree, 'say')[0])).not.toContain('目标')
-  const keys = bodyKeys(on.tree)
-  expect(keys.indexOf('quest')).toBe(keys.indexOf('needs') === -1 ? keys.indexOf('say') + 1 : keys.indexOf('needs') + 1)
-  // 只有清单没有目标 → 仍出卡，但不出目标小节
-  const todoOnly = seedPanel(loaderCalls, idlePayload(), null, hostProps({ todos: TODOS }).props)
-  expect(byKey(todoOnly.tree, 'h-goal')).toHaveLength(0)
-  expect(nodeText(byKey(todoOnly.tree, 'h-todos')[0])).toBe('任务|?|已完成 1')
-  const off = seedPanel(loaderCalls, idlePayload(), null, hostProps({ goal: null, todos: null }).props)
-  expect(byKey(off.tree, 'quest')).toHaveLength(0)
-  const blocked = seedPanel(loaderCalls, snapPayload(), null, hostProps({ goal: { goal: { objective: 'x', phase: 'blocked', maxGoalRounds: 5, blockedReason: { code: 'rounds', message: '已达轮次上限' } }, roundsStarted: 5 } }).props)
-  expect(nodeText(byKey(blocked.tree, 'goal-phase')[0])).toBe('受阻|已达轮次上限') // 色点是 aria-hidden，不计入文本
-})
-
-test('㉞ P1 「需要你」：待回答的提问 + 干预信号逐条显示并计数；紧跟首卡；两者皆空 → 不出卡', async () => {
+test('㉞ 「需要你」：只显示 omd 干预信号（宿主 questions 已移除）；紧跟首卡；无信号 → 不出卡', async () => {
   const { loaderCalls } = await loadBundle()
   const iv = [{ code: 'repeated-error', severity: 'high', message: '同错误 3 次：vitest 解析失败' }]
   const on = seedPanel(loaderCalls, idlePayload({ interventions: iv }), null, hostProps({ userQuestions: QUESTIONS }).props)
   const keys = bodyKeys(on.tree)
   expect(keys.indexOf('needs')).toBe(keys.indexOf('say') + 1)
-  expect(on.flat).toContain('确认：用哪个方案？')
   expect(on.flat).toContain('同错误 3 次：vitest 解析失败')
-  expect(nodeText(byKey(on.tree, 'h-need')[0])).toContain('2 项')
+  expect(on.flat).not.toContain('确认：用哪个方案？')
+  expect(nodeText(byKey(on.tree, 'h-need')[0])).toContain('1 项')
   const onlyIv = seedPanel(loaderCalls, snapPayload({ detail: { ...snapPayload().detail, interventions: iv } }))
-  expect(byKey(onlyIv.tree, 'needs')).toHaveLength(1) // 干预信号是 omd 现成数据：没有宿主投影也出
-  const off = seedPanel(loaderCalls, idlePayload(), null, hostProps({ userQuestions: { active: [], settled: [] } }).props)
+  expect(byKey(onlyIv.tree, 'needs')).toHaveLength(1)
+  const off = seedPanel(loaderCalls, idlePayload(), null, hostProps({ userQuestions: QUESTIONS }).props)
   expect(byKey(off.tree, 'needs')).toHaveLength(0)
 })
 
-test('㉟ P1「谁在干活」（P2.6 起为 full 专属）：子代理会话 → 身份 + 计时；非子代理但有模式代理 → 只出代理数；都没有 → 不出；focused 不出', async () => {
-  const { loaderCalls } = await loadBundle()
-  const childProps = { subagent: { mode: 'one-shot', label: 'smoke-1' }, subagentTiming: { settledMs: 75000, active: { since: 1000, through: 91000 } } }
-  const child = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps(childProps).props)
-  expect(nodeText(byKey(child.tree, 'h-crew')[0])).toContain('谁在干活')
-  expect(child.flat).toContain('子代理 · smoke-1')
-  expect(child.flat).toContain('进行中 · 已用 1 分 30 秒')
-  const parent = seedPanel(loaderCalls, snapPayload({ preset: 'full' })) // 活跃 ralph，2 个代理
-  expect(parent.flat).toContain('模式代理')
-  expect(parent.flat).not.toContain('子代理 ·')
-  const none = seedPanel(loaderCalls, idlePayload({}, 'full'))
-  expect(byKey(none.tree, 'crew')).toHaveLength(0)
-  // P3.4 代理名单：full 逐个列出（运行中在前、名字等宽、右侧时长与收尾原因；工作区合计时卡头标注）；有名单时不再出「模式代理」行
-  const team = { scope: 'cwd', items: [{ name: 'smoke-1', id: 'c1', running: false, seconds: 75, stopReason: 'completed' }, { name: 'inventory', id: 'c2', running: true, seconds: 200 }] }
-  const fullTeam = seedPanel(loaderCalls, snapPayload({ preset: 'full', detail: { ...snapPayload().detail, teammates: team } }))
-  expect(nodeText(byKey(fullTeam.tree, 'h-crew')[0])).toBe('谁在干活|?|2 个代理（工作区合计）')
-  expect(nodeText(byKey(fullTeam.tree, 'tm0')[0])).toBe('●|inventory|运行中 · 3 分 20 秒')
-  expect(nodeText(byKey(fullTeam.tree, 'tm1')[0])).toBe('○|smoke-1|已结束 · 1 分 15 秒 · completed')
-  expect(byKey(fullTeam.tree, '模式代理')).toHaveLength(0) // 「模式代理」字段行不再出（口径气泡的文字里仍会提到它，故按字段键判）
-  // P2.6 预设重排：下钻类的「谁在干活」在 focused 不出——有名单也只字不提
-  const focTeam = seedPanel(loaderCalls, snapPayload({ detail: { ...snapPayload().detail, teammates: team } }))
-  expect(byKey(focTeam.tree, 'crew')).toHaveLength(0)
-  expect(focTeam.flat).not.toContain('工作区合计')
-  // P2.6 的卡序（full，活跃）：首卡 → 需要你 → 目标与任务 → 主模式 → 其他模式 → 谁在干活 → 上下文 → 活动 → 技能 → 计数 → 记忆 → 工具调用 → 推理档位 → 代价 → 数据面
-  // 夹具带齐每张卡的数据（上下文投影、计数、工具调用、推理档位、第二个模式），断言才覆盖完整卡序
-  const richDetail = {
-    ...snapPayload().detail,
-    modes: [modeEntry(), modeEntry({ mode: 'autopilot', sessionId: 's1' })],
-    interventions: [{ code: 'x', message: 'm' }],
-    counts: { scope: 'session', toolCalls: 3, toolErrors: 0, subagents: 0, skillLoads: 0 },
-    effort: { map: { low: 'high' }, last: null },
-  }
-  const toolCalls = { total: 3, byTier: { low: 1, medium: 1, high: 1, explicit: 0 }, fallbackCount: 0 }
-  const richProps = hostProps({ goal: GOAL, todos: TODOS, tokenUsage: USAGE, omdActivity: ACTIVITY }, { pressure: PRESSURE, breakdown: BREAKDOWN }).props
-  const ordered = bodyKeys(seedPanel(loaderCalls, snapPayload({ preset: 'full', detail: richDetail, toolCalls }), null, richProps).tree)
-  const want = ['status', 'needs', 'quest', 'main', 'm0', 'crew', 'card-context', 'activity', 'skills', 'counts', 'mem', 'tools', 'effort', 'cost', 'meta']
-  expect(ordered.filter((k) => want.includes(k))).toEqual(want)
-  // focused（活跃）：状态 → 需要你 → 目标与任务 → 主模式 → （其他模式小注）→ 上下文 → 活动 → 计数 → 记忆 → 脚注；下钻类一张不出
-  const foc = bodyKeys(seedPanel(loaderCalls, snapPayload({ detail: richDetail, toolCalls }), null, richProps).tree)
-  expect(foc.filter((k) => want.includes(k) || k === 'more' || k === 'fn')).toEqual(['status', 'needs', 'quest', 'main', 'more', 'card-context', 'activity', 'counts', 'mem', 'fn'])
-  // 空闲（focused）：待命 → 需要你 → 目标与任务 → 上下文 → 活动 → 计数 → 记忆 → 脚注
-  const idleOrder = bodyKeys(seedPanel(loaderCalls, idlePayload({ interventions: [{ code: 'x', message: 'm' }], counts: richDetail.counts }), null, richProps).tree)
-  expect(idleOrder.filter((k) => ['say', 'needs', 'quest', 'card-context', 'activity', 'counts', 'mem', 'fn'].includes(k))).toEqual(['say', 'needs', 'quest', 'card-context', 'activity', 'counts', 'mem', 'fn'])
-})
 
-test('㊱ P1 「代价」（P2.6 起为 full 专属）：token 四桶 KPI（缓存读/未缓存输入/缓存写/输出）+ 模型行；皆缺 → 不出；不出现成本估算；focused 不出', async () => {
-  const { loaderCalls } = await loadBundle()
-  const faces = hostProps({ tokenUsage: USAGE, modelSelection: MODEL }).props
-  const on = seedPanel(loaderCalls, idlePayload({}, 'full'), null, faces)
-  for (const k of ['c-cr', 'c-in', 'c-cw', 'c-out']) expect(byKey(on.tree, k), k).toHaveLength(1)
-  expect(nodeText(byKey(on.tree, 'c-cr')[0])).toBe('250k|缓存读')
-  expect(nodeText(byKey(on.tree, 'c-in')[0])).toBe('1.2k|未缓存输入') // 第一方 formatTokens 同规则：<1M 用 k
-  expect(on.flat).toContain('glm-5.4 · high')
-  // D3=A：只显示用量、不估算成本——不出现货币符号；「成本」二字只出现在口径气泡那句否认里
-  expect(on.flat).not.toMatch(/\$|￥|¥|美元|人民币|成本估算/)
-  // 口径气泡在卡头与四个瓦片的 title 上各出现一次：每一处「成本」都必须是那句否认
-  expect((on.flat.match(/成本/g) || []).length).toBeGreaterThan(0)
-  expect((on.flat.match(/成本/g) || []).length).toBe((on.flat.match(/不估算成本/g) || []).length)
-  // 四桶两列：一行挤四个会把「未缓存输入」截成省略号（DOM 量测 2026-12-12）；必须是网格——flex 换行按内容盒算 basis，
-  // 加上内边距后两块超出一行，曾实际排成四行一列（放大图评审 2026-12-14）
-  const row = byKey(on.tree, 'tiles-cost')[0]
-  expect(row.props['data-omd-cols']).toBe('2') // hud-audit 据此在真实浏览器里复核列数
-  expect(row.props.style.display).toBe('grid')
-  expect(row.props.style.gridTemplateColumns).toBe('minmax(0, 1fr) minmax(0, 1fr)')
-  for (const tile of kids(row)) expect(tile.props.style.flex).toBe('none')
-  const usageOnly = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ tokenUsage: USAGE }).props)
-  expect(byKey(usageOnly.tree, 'tiles-cost')).toHaveLength(1)
-  expect(usageOnly.flat).not.toContain('glm-5.4')
-  const off = seedPanel(loaderCalls, idlePayload({}, 'full'))
-  expect(byKey(off.tree, 'cost')).toHaveLength(0)
-  // 空态不出空壳：空对象 / 无有限数值的桶 → 不出卡；只有一个桶 → 只出一个瓦片；无模型名 → 不出「模型 undefined」
-  const hollow = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ tokenUsage: {}, modelSelection: { lastUsed: {} } }).props)
-  expect(byKey(hollow.tree, 'cost')).toHaveLength(0)
-  expect(hollow.flat).not.toContain('undefined')
-  const oneBucket = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ tokenUsage: { cacheReadTokens: 1200, outputTokens: 'n/a' } }).props)
-  expect(kids(byKey(oneBucket.tree, 'tiles-cost')[0]).map((t) => t.props.key)).toEqual(['c-cr'])
-  const namedOnly = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ tokenUsage: { cacheReadTokens: null, outputTokens: '' }, modelSelection: { lastUsed: { provider: 'sakura', model: 'glm-5.4' } } }).props)
-  expect(byKey(namedOnly.tree, 'tiles-cost')).toHaveLength(0) // null / '' 不是 0：没有有限数值的桶就不出瓦片行
-  expect(namedOnly.flat).toContain('glm-5.4')
-  // P2.6：代价是下钻类卡——focused 即使有数据也不出
-  expect(byKey(seedPanel(loaderCalls, idlePayload(), null, faces).tree, 'cost')).toHaveLength(0)
-})
 
 // ---- P3.3（hud-cockpit）：活动时间线与已加载技能——数据来自 omd 自注册的 omdActivity 投影 ----
 const bucket = (turn, calls, over = {}) => ({ turn, start: turn * 1000, end: turn * 1000 + 42000, endKind: 'completed', steps: 2, calls: { files: 0, shell: 0, omd: 0, web: 0, other: 0, ...calls }, errors: 0, dispatches: 0, compactions: 0, approvals: 0, retries: 0, skills: 0, ...over })
@@ -929,106 +663,16 @@ const OUTLINE = [
 ]
 const colSegs = (col) => kids(byKey(col, 'bar')[0]).map((s) => s.props.style.height) // 自底向上的段高
 
-test('㊲ P3.3 活动时间线：逐轮一根柱（按种类堆叠，比例取最大轮）、旗标、默认摘要=最新一轮、点柱切换、种入选中轮显示该轮摘要', async () => {
-  const { loaderCalls } = await loadBundle()
-  const on = seedPanel(loaderCalls, snapPayload(), null, hostProps({ omdActivity: ACTIVITY, turnOutline: OUTLINE }).props)
-  const plot = byKey(on.tree, 'tl-plot')[0]
-  const cols = kids(plot)
-  expect(cols.map((c) => c.props.key)).toEqual(['t1', 't2', 't3'])
-  expect(nodeText(byKey(on.tree, 'h-act')[0])).toBe('活动|?|3 轮 · 调用 25| · 错 1') // 只有「· 错 1」单独成节点着危险色
-  expect(nodeText(byKey(on.tree, 'act-err')[0])).toBe(' · 错 1')
-  // 各段独立按比例取整（相对最大轮）：第 2 轮 15 次调用 → 8/4/2/1 次 → 30/15/7/4，整柱合计 56px
-  expect(colSegs(cols[1])).toEqual([30, 15, 7, 4])
-  expect(colSegs(cols[1]).reduce((a, b) => a + b, 0)).toBe(56)
-  expect(colSegs(cols[0])).toEqual([22, 7]) // 6/15×56≈22、2/15×56≈7
-  expect(cols[2].props['data-tip']).toContain('第 3 轮：调用 2（命令 1 · omd 1）')
-  expect(cols[2].props['data-tip']).toContain('收尾：触顶')
-  // 旗标：第 2 轮有 ✕（错误）与 ▸（委派）；第 3 轮有 ■（异常收尾）；第 1 轮没有旗标
-  expect(nodeText(byKey(cols[1], 'f')[0])).toBe('✕|▸|≡|+') // 至多 3 个旗标，其余折成 +（nodeText 以 | 连接）
-  expect(nodeText(byKey(cols[2], 'f')[0])).toContain('■')
-  expect(nodeText(byKey(cols[0], 'f')[0])).toBe('')
-  // 默认摘要 = 最新一轮（focused 也出）
-  expect(nodeText(byKey(on.tree, 'tb1')[0])).toBe('第 3 轮 · 调用 2 · 用时 42 秒 · 收尾：触顶') // 用时与异常收尾并列
-  expect(on.flat).not.toContain('第一轮的提问')
-  // 种入选中轮（第 4 个 hook 的种子）→ 该轮摘要 + 轮次大纲的问答
-  const sel = seedPanel(loaderCalls, snapPayload(), null, hostProps({ omdActivity: ACTIVITY, turnOutline: OUTLINE }).props, { selectedTurn: 2 })
-  expect(nodeText(byKey(sel.tree, 'tb1')[0])).toBe('第 2 轮 · 调用 15 · 错误 1 · 派发 2 · 压缩 1 · 用时 42 秒')
-  expect(nodeText(byKey(sel.tree, 'tb2')[0])).toBe('你：把评审发现修掉')
-  expect(nodeText(byKey(sel.tree, 'tb3')[0])).toBe('答：已修完并补了测试')
-  // 点柱 = 调用 setSelected(该轮)；选中的轮已不在数据里 → 回落最新一轮
-  expect(typeof cols[0].props.onClick).toBe('function')
-  expect(() => cols[0].props.onClick()).not.toThrow()
-  const gone = seedPanel(loaderCalls, snapPayload(), null, hostProps({ omdActivity: ACTIVITY, turnOutline: OUTLINE }).props, { selectedTurn: 99 })
-  expect(nodeText(byKey(gone.tree, 'tb1')[0])).toContain('第 3 轮')
-  // 轴标：首末轮
-  expect(nodeText(byKey(on.tree, 'ax0')[0])).toBe('第 1 轮')
-  expect(nodeText(byKey(on.tree, 'ax1')[0])).toBe('第 3 轮')
-})
-
-test('㊳ P3.3 full 预设的加料：种类图例 + 最近事件（派发带名字/角色/档位、错误带工具名、异常收尾带原因）；focused 不出', async () => {
-  const { loaderCalls } = await loadBundle()
-  const full = seedPanel(loaderCalls, snapPayload({ preset: 'full' }), null, hostProps({ omdActivity: ACTIVITY, turnOutline: OUTLINE }).props)
-  expect(byKey(full.tree, 'tl-legend')).toHaveLength(1)
-  expect(full.flat).toContain('文件')
-  expect(nodeText(byKey(full.tree, 'h-recent')[0])).toContain('最近的事件')
-  // 只列最新 6 条：最早的两条（错误 pwsh、重试）不在卡上
-  for (const s of ['派发 smoke-1 · explore · low', '技能 hud', '等待审批 pwsh', '上下文压缩', '命令 omd-doctor', '第 3 轮触顶']) expect(full.flat, s).toContain(s)
-  expect(full.flat).not.toContain('错误 pwsh')
-  expect(full.flat).not.toContain('模型重试')
-  const order = ['派发 smoke-1 · explore · low', '命令 omd-doctor', '第 3 轮触顶'].map((s) => full.flat.indexOf(s))
-  expect(order[2]).toBeLessThan(order[0]) // 最新的排在最前
-  const foc = seedPanel(loaderCalls, snapPayload(), null, hostProps({ omdActivity: ACTIVITY }).props)
-  expect(byKey(foc.tree, 'tl-legend')).toHaveLength(0)
-  expect(byKey(foc.tree, 'h-recent')).toHaveLength(0)
-})
-
-test('㊴ P3.3 已加载技能卡（P2.6 起为 full 专属）：按最近使用（lastAt）倒序列出、右侧次数、卡头右侧总次数；超过 8 个折成「另有 N 个」；空 → 不出', async () => {
-  const { loaderCalls } = await loadBundle()
-  const on = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ omdActivity: ACTIVITY }).props)
-  expect(nodeText(byKey(on.tree, 'h-skills')[0])).toBe('已加载技能|?|4 次')
-  const names = kids(byKey(on.tree, 'skills')[0]).filter((c) => c && c.props && /^sk\d+$/.test(c.props.key || '')).map((c) => nodeText(c))
-  expect(names).toEqual(['debug|1 次', 'tdd|1 次', 'hud|2 次']) // lastAt 12 / 9 / 3
-  // 早加载但最近又用 → 排最前（按数组倒序会把它排在后面——独立评审 2026-12-14 LOW）
-  const reused = { ...ACTIVITY, skills: [{ name: 'hud', n: 5, lastAt: 99 }, { name: 'debug', n: 1, lastAt: 12 }, { name: 'tdd', n: 1, lastAt: 9 }] }
-  const on2 = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ omdActivity: reused }).props)
-  expect(kids(byKey(on2.tree, 'skills')[0]).filter((c) => c && c.props && /^sk\d+$/.test(c.props.key || '')).map((c) => nodeText(c))).toEqual(['hud|5 次', 'debug|1 次', 'tdd|1 次'])
-  const many = { ...ACTIVITY, skills: Array.from({ length: 11 }, (_, i) => ({ name: 's' + i, n: 1, lastAt: i })) }
-  const on3 = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ omdActivity: many }).props)
-  expect(nodeText(byKey(on3.tree, 'sk0')[0])).toBe('s10|1 次')
-  expect(nodeText(byKey(on3.tree, 'sk-more')[0])).toBe('展开全部（11）') // P2.3：超过 8 个给展开按钮，不再是一句干巴巴的「另有 N 个」
-  // P2.6：focused 不出技能卡，但活动时间线照出
-  const foc = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: ACTIVITY }).props)
-  expect(byKey(foc.tree, 'skills')).toHaveLength(0)
-  expect(byKey(foc.tree, 'activity')).toHaveLength(1)
-  const off = seedPanel(loaderCalls, idlePayload({}, 'full'), null, hostProps({ omdActivity: { turns: [], recent: [], skills: [], totals: { calls: 0, errors: 0, dispatches: 0 } } }).props)
-  expect(byKey(off.tree, 'activity')).toHaveLength(0)
-  expect(byKey(off.tree, 'skills')).toHaveLength(0)
-  // 只有事件没有轮次（理论上不该出现）→ 仍出活动卡，不出柱状图
-  const onlyRecent = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: { ...ACTIVITY, turns: [] } }).props)
-  expect(byKey(onlyRecent.tree, 'activity')).toHaveLength(1)
-  expect(byKey(onlyRecent.tree, 'tl-plot')).toHaveLength(0)
-})
-
-test('㊵ P3.3 空轮画 2px 基线而不是消失；无轮次大纲时摘要只有统计行', async () => {
-  const { loaderCalls } = await loadBundle()
-  const sparse = { turns: [bucket(7, {}), bucket(8, { files: 3 })], recent: [], skills: [], totals: { calls: 3, errors: 0, dispatches: 0 } }
-  const on = seedPanel(loaderCalls, idlePayload(), null, hostProps({ omdActivity: sparse }).props)
-  const cols = kids(byKey(on.tree, 'tl-plot')[0])
-  expect(colSegs(cols[0])).toEqual([2])
-  expect(colSegs(cols[1])).toEqual([56]) // 唯一有调用的轮占满
-  expect(nodeText(byKey(on.tree, 'tb1')[0])).toBe('第 8 轮 · 调用 3 · 用时 42 秒')
-  expect(byKey(on.tree, 'tb2')).toHaveLength(0)
-})
 // ---- P2（hud-cockpit）：交互层——样式表、自绘口径气泡（事件委托）、骨架屏 ----
 const allFaces = () => hostProps({ goal: GOAL, todos: TODOS, userQuestions: QUESTIONS, subagent: { mode: 'one-shot', label: 'smoke-1' }, subagentTiming: { settledMs: 75000 }, tokenUsage: USAGE, modelSelection: MODEL, omdActivity: ACTIVITY, turnOutline: OUTLINE }, { pressure: PRESSURE, breakdown: BREAKDOWN })
 const rootOf = (tree) => tree
 
-test('㊾ P2 口径不再用原生 title：任何渲染路径下元素都不带 title 属性；口径挂 data-tip；「?」标记可聚焦且 aria-label 即口径全文', async () => {
+test('㊾ P2 口径：任何渲染路径下元素都不带 title；口径挂 data-tip；「?」可聚焦且 aria-label 即口径全文', async () => {
   const { loaderCalls } = await loadBundle()
   const full = seedPanel(loaderCalls, snapPayload({ preset: 'full', detail: { ...snapPayload().detail, interventions: [{ code: 'x', message: 'm' }], teammates: { scope: 'session', items: [{ name: 'a', running: true, seconds: 3 }] } } }), null, allFaces().props)
   expect(findNodes(full.tree, (n) => n.props && Object.prototype.hasOwnProperty.call(n.props, 'title'))).toHaveLength(0)
   const tips = findNodes(full.tree, (n) => n.props && n.props.className === 'omd-tip')
-  expect(tips.length).toBeGreaterThan(8)
+  expect(tips.length).toBeGreaterThan(0)
   for (const tip of tips) {
     expect(typeof tip.props['data-tip']).toBe('string')
     expect(tip.props['data-tip'].length).toBeGreaterThan(8)
@@ -1036,9 +680,6 @@ test('㊾ P2 口径不再用原生 title：任何渲染路径下元素都不带 
     expect(tip.props['aria-label']).toBe(tip.props['data-tip']) // 读屏器拿到的就是口径全文
     expect(nodeText(tip)).toBe('?')
   }
-  // 非焦点元素（字段行、条段、瓦片）同样只挂 data-tip
-  expect(byKey(full.tree, '模型')[0].props['data-tip']).toContain('modelSelection') // 字段行（full 预设、有模型时在场）
-  expect(byKey(full.tree, 'ctx-bar').length > 0 || byKey(full.tree, 'tile-bar').length > 0, '上下文条在场').toBe(true)
 })
 
 test('㊿ P2 事件委托：根节点挂 onMouseOver/onMouseOut/onFocus/onBlur 与 ref；悬停带 data-tip 的元素 → 气泡定位夹在面板内，目标在下半部时往上弹；离开目标即收起', async () => {
@@ -1049,8 +690,8 @@ test('㊿ P2 事件委托：根节点挂 onMouseOver/onMouseOut/onFocus/onBlur �
   // 假 DOM：根 380×600；目标在右上（left 300 → 夹到 380-260-8=112）
   const el = (rect, tip) => ({ getAttribute: (n) => (n === 'data-tip' ? tip : null), getBoundingClientRect: () => rect, parentNode: null, contains: (x) => x === null })
   root.props.ref({ getBoundingClientRect: () => ({ left: 0, top: 0, width: 380, height: 600 }) })
-  const setter = react.states[4][1]
-  const calls = () => react.states[4].calls
+  const setter = react.states[3][1]
+  const calls = () => react.states[3].calls
   root.props.onMouseOver({ target: el({ left: 300, top: 40, bottom: 60 }, '口径甲') })
   expect(calls().at(-1)).toMatchObject({ text: '口径甲', left: 112, maxWidth: 260, below: true, top: 66 }) // 右缘夹取：380-260-8=112
   root.props.onMouseOver({ target: el({ left: 20, top: 500, bottom: 520 }, '口径乙') })
@@ -1060,7 +701,7 @@ test('㊿ P2 事件委托：根节点挂 onMouseOver/onMouseOut/onFocus/onBlur �
   root.props.onMouseOver({ target: { getAttribute: () => null, parentNode: null } }) // 没有 data-tip 的元素：不动
   const n = calls().length
   root.props.onMouseOut({ target: el({ left: 20, top: 40, bottom: 60 }, 'x'), relatedTarget: { inside: true } })
-  expect(react.states[4].calls.length).toBe(n) // 假目标 contains() 为 false → 走收起分支（有气泡时）；此处无气泡，setter 不被调用
+  expect(react.states[3].calls.length).toBe(n) // 假目标 contains() 为 false → 走收起分支（有气泡时）；此处无气泡，setter 不被调用
   const shown = seedPanel(loaderCalls, snapPayload(), null, allFaces().props, { tip: { text: '口径丁', left: 20, top: 80, maxWidth: 260, below: true } })
   const pop = findNodes(shown.tree, (n) => n.props && n.props.role === 'tooltip')[0]
   expect(pop).toBeTruthy()
@@ -1070,7 +711,7 @@ test('㊿ P2 事件委托：根节点挂 onMouseOver/onMouseOut/onFocus/onBlur �
   // 气泡是根的直接子节点——在滚动容器（key=body）之外，不会被裁切
   expect(kids(rootOf(shown.tree)).map((c) => c && c.props.key)).toEqual(['line', 'body', 'tip'])
   shown.tree.props.onBlur()
-  expect(react.states[4]).toBe(react.states[4]) // （占位：失焦收起在真 React 里触发重渲染）
+  expect(react.states[3]).toBe(react.states[3]) // （占位：失焦收起在真 React 里触发重渲染）
 })
 
 test('51 P2 骨架屏：加载中出 9 个骨架块（首卡三行 + 三块瓦片各两块），状态行仍写「加载中」；空态与错误态不出骨架', async () => {
@@ -1232,7 +873,7 @@ test('55 P2.5 apply：宿主 locale 服务是可选依赖——有则绑定（gu
   expect(b.calls.find((c) => c.id && c.guide).guide[0].description()).toContain('五要素')
   // HudPanel：绑定了带 subscribe 的运行时 → 第 2 个 effect 返回退订函数；切换语言 → setter 收到新版本号
   const { react } = seedPanel(loaderCalls, idlePayload())
-  expect(react.effects).toHaveLength(4) // 轮询 + 语言订阅 + P4 偏好落盘 + 会话切换复位；沙箱里 effect 不自动执行
+  expect(react.effects).toHaveLength(3) // 轮询 + 语言订阅 + P4 偏好落盘；沙箱里 effect 不自动执行
   expect(react.effects[1]()).toBeUndefined() // 未绑定运行时：订阅 effect 执行后不返回退订函数
   const { loaderCalls: lc2 } = await loadBundle()
   const react2 = fakeReact([idlePayload(), null])
@@ -1242,7 +883,7 @@ test('55 P2.5 apply：宿主 locale 服务是可选依赖——有则绑定（gu
   const off = react2.effects[1]()
   expect(typeof off).toBe('function')
   react2.__sub()
-  expect(react2.states[6].calls.at(-1)).toBe(7) // 第 7 个 hook（前有：snap, err, noCwd, 选中轮, 气泡, 展开状态）
+  expect(react2.states[4].calls.at(-1)).toBe(7) // locale revision state（snap, err, noCwd, tip, localeRev, …）
 })
 
 test('56 P2.5 漂移守卫：服务端干预台账的实时消息、模式目录（Config.language=en）经同一套规则后不残留中文', async () => {
@@ -1272,67 +913,11 @@ test('56 P2.5 漂移守卫：服务端干预台账的实时消息、模式目录
   for (const label of Object.values(MODE_LABELS)) expect(code.includes("'" + label + "'")).toBe(false)
 })
 
-test('57 P2.3 展开/折叠：任务（>8 条待办或有已完成）、最近事件（>6）、技能（>8）给「展开全部（N）」；展开后全列并把按钮换成「收起」；点按钮翻转该项、不影响其他项；没有可展开的就不出按钮', async () => {
-  const { loaderCalls } = await loadBundle()
-  const skillList = Array.from({ length: 11 }, (_, i) => ({ name: 's' + i, n: 1, lastAt: i }))
-  const act = { ...ACTIVITY, skills: skillList }
-  const fullFaces = (x) => hostProps({ goal: GOAL, todos: x.todos, omdActivity: x.act }).props
-  const sk = (tree) => kids(byKey(tree, 'skills')[0]).filter((c) => c && c.props && /^sk\d+$/.test(c.props.key || ''))
-  const rc = (tree) => kids(byKey(tree, 'activity')[0]).filter((c) => c && c.props && /^rc\d+$/.test(c.props.key || ''))
-  const td = (tree) => kids(byKey(tree, 'quest')[0]).filter((c) => c && c.props && /^td(d)?\d+$/.test(c.props.key || ''))
-  // 技能：折叠 8 行 + 按钮；展开 11 行 + 收起
-  const a = { act }
-  const folded = seedPanel(loaderCalls, idlePayload({}, 'full'), null, fullFaces(a))
-  expect(sk(folded.tree)).toHaveLength(8)
-  const btn = byKey(folded.tree, 'sk-more')[0]
-  expect(nodeText(btn)).toBe('展开全部（11）')
-  expect(btn.props['aria-expanded']).toBe('false')
-  expect(btn.props.className).toBe('omd-linkbtn')
-  const open = seedPanel(loaderCalls, idlePayload({}, 'full'), null, fullFaces(a), { expanded: { skills: true } })
-  expect(sk(open.tree)).toHaveLength(11)
-  expect(nodeText(byKey(open.tree, 'sk-more')[0])).toBe('收起')
-  expect(byKey(open.tree, 'sk-more')[0].props['aria-expanded']).toBe('true')
-  // 最近事件：full 才出；折叠 6 条（最新在前），展开 8 条
-  expect(rc(folded.tree)).toHaveLength(6)
-  expect(rc(open.tree)).toHaveLength(6) // 只展开了技能，事件不受影响
-  expect(nodeText(byKey(open.tree, 'rc-more')[0])).toBe('展开全部（8）')
-  const openRc = seedPanel(loaderCalls, idlePayload({}, 'full'), null, fullFaces(a), { expanded: { recent: true } })
-  expect(rc(openRc.tree)).toHaveLength(8)
-  // 任务：9 条待办 + 2 条已完成 → 折叠 8 行待办 + 按钮（N = 全部 11）；展开 → 9 条待办 + 2 条已完成（✓，排在待办之后）
-  const todos = [
-    ...Array.from({ length: 9 }, (_, i) => ({ id: 't' + i, content: '待办 ' + i, status: i === 0 ? 'in_progress' : 'pending' })),
-    { id: 'd1', content: '已完成甲', status: 'completed' }, { id: 'd2', content: '已完成乙', status: 'completed' },
-  ]
-  const b = { act, todos }
-  const tf = seedPanel(loaderCalls, idlePayload({}, 'full'), null, fullFaces(b))
-  expect(td(tf.tree)).toHaveLength(8)
-  expect(nodeText(byKey(tf.tree, 'td-more')[0])).toBe('展开全部（11）')
-  expect(tf.flat).not.toContain('已完成甲')
-  const to = seedPanel(loaderCalls, idlePayload({}, 'full'), null, fullFaces(b), { expanded: { todos: true } })
-  const rows = td(to.tree)
-  expect(rows).toHaveLength(11)
-  expect(nodeText(rows[9])).toBe('✓|已完成甲')
-  expect(nodeText(byKey(to.tree, 'td-more')[0])).toBe('收起')
-  // 点按钮：翻转该项，保留其他项（第 6 个 hook 的 setter 收到新对象）
-  const clicked = seedPanel(loaderCalls, idlePayload({}, 'full'), null, fullFaces(b), { expanded: { skills: true } })
-  byKey(clicked.tree, 'td-more')[0].props.onClick()
-  expect(clicked.react.states[5].calls.at(-1)).toEqual({ skills: true, todos: true })
-  // 没有可展开的清单 → 不出按钮
-  const smallAct = { ...ACTIVITY, recent: ACTIVITY.recent.slice(0, 4) } // 事件 ≤ 6、技能 ≤ 8
-  const small = seedPanel(loaderCalls, idlePayload({}, 'full'), null, fullFaces({ act: smallAct, todos: [{ id: 'p1', content: '唯一待办', status: 'pending' }] })) // 待办 ≤ 8 且无已完成
-  for (const k of ['sk-more', 'rc-more', 'td-more']) expect(byKey(small.tree, k), k).toHaveLength(0)
-  // 英文
-  const ex = materialize(loaderCalls[0], fakeReact([]))
-  ex.bindLocale(enRt())
-  expect(ex.__i18n.t9('展开全部（11）')).toBe('Show all (11)')
-  expect(ex.__i18n.t9('收起')).toBe('Collapse')
-})
-
 
 // ---- hud-cockpit P4（2026-12-17）：编队泳道 / 设置卡 / 三并发压测 ----
 /** 种子到第 9 个 useState（prefs 第 8、设置卡展开第 9）：snap, err, noCwd, 选中轮, 气泡, 展开状态, locale 版本, prefs, settingsOpen */
 function seedP4(loaderCalls, snap, prefs = { preset: null, hide: {} }, settingsOpen = false, live = false) {
-  const react = fakeReact([snap, null, undefined, null, undefined, undefined, 0, prefs, settingsOpen])
+  const react = fakeReact([snap, null, false, null, 0, prefs, settingsOpen]) // ADR-0005 hook 序（无 selTurn/expanded）
   const exports = materialize(loaderCalls[0], react)
   const pressure = { contextWindow: 128000, projectedTokens: 51700, pressureTokens: 49800 }, breakdown = { systemTokens: 17400, toolsTokens: 14300, messageTokens: 20100 }
   const props = live ? { useProjection: (key) => ({ contextPressure: pressure, contextBreakdown: breakdown })[key] } : undefined
@@ -1368,43 +953,40 @@ test('58 P4 编队泳道：team 活跃才出卡；轨道五格 = 已交接（han
   expect(byKey(seedP4(loaderCalls, teamSnap({ preset: 'minimal' })).tree, 'lanes')).toEqual([])
 })
 
-test('59 P4 设置卡与本地偏好：本浏览器选过的预设优先于服务端；hide 收起对应卡、其余卡不动；设置卡 = 四个预设段（服务端默认按下）+ 四个开关 + 恢复默认；精简档也留设置入口；readPrefs/writePrefs 形状校验', async () => {
+test('59 P4 设置卡与本地偏好（ADR-0005 后只剩固定负载/记忆两个开关）', async () => {
   const { loaderCalls } = await loadBundle()
-  const minimal = snapPayload({ preset: 'minimal', detail: teamDetail() })
-  // 服务端 minimal + 本地选 full → 按 full 渲染（有 full 专属的「数据面」与「谁在干活」），并收起 counts / mem
-  const prefs = { preset: 'full', hide: { counts: true, memory: true } }
-  const { tree } = seedP4(loaderCalls, minimal, prefs, true, true)
-  expect(byKey(tree, 'meta')).toHaveLength(1)
-  expect(byKey(tree, 'lanes')).toHaveLength(1) // 泳道不归 hide 管（team 活跃就有）
-  expect(byKey(tree, 'counts')).toEqual([])
-  expect(byKey(tree, 'mem')).toEqual([])
-  expect(byKey(tree, 'card-context')).toHaveLength(1) // 没点的卡照常
+  const cx = { protocolChars: 2729, catalogChars: 2136, core: 13, extension: 37, skills: 50 }
+  const minimal = snapPayload({ preset: 'minimal', detail: { ...teamDetail(), context: cx } })
+  const prefs = { preset: 'full', hide: { memory: true } }
+  const { tree } = seedP4(loaderCalls, minimal, prefs, true)
+  expect(byKey(tree, 'meta')).toHaveLength(0) // 数据面诊断已移除
+  expect(byKey(tree, 'lanes')).toHaveLength(1)
+  expect(byKey(tree, 'mem')).toEqual([]) // hide.memory 仍生效
+  expect(byKey(tree, 'card-context')).toHaveLength(1)
   expect(byKey(tree, 'set')[0].props['aria-expanded']).toBe('true')
   const segs = findNodes(tree, (n) => n.props && n.props.className === 'omd-seg')
   expect(segs.map((s) => nodeText(s))).toEqual(['服务端默认（精简）', '精简', '聚焦', '完整'])
   expect(segs.map((s) => s.props['aria-pressed'])).toEqual(['false', 'false', 'false', 'true'])
   const checks = findNodes(tree, (n) => n.type === 'input' && n.props.type === 'checkbox')
-  expect(checks.map((c) => c.props.checked)).toEqual([false, true, true, false])
+  expect(checks.map((c) => c.props.checked)).toEqual([true, false])
   expect(nodeText(byKey(tree, 'settings')[0])).toContain('恢复默认')
-  // 没有本地偏好：按服务端；设置入口在（含精简档），设置卡默认收起
-  const plain = seedP4(loaderCalls, minimal, { preset: null, hide: {} }, false, true).tree
+  const plain = seedP4(loaderCalls, minimal, { preset: null, hide: {} }, false).tree
   expect(byKey(plain, 'set')).toHaveLength(1)
   expect(byKey(plain, 'settings')).toEqual([])
-  expect(byKey(plain, 'meta')).toEqual([]) // minimal：没有 full 专属卡
-  // 事件：点「完整」→ 偏好 setter 收到 { preset:'full', hide 原样 }；点开关翻转该键、不动其他键；「恢复默认」清空（fakeReact 的 setter 记录调用）
-  const r3 = seedP4(loaderCalls, minimal, { preset: null, hide: { counts: true } }, true, true)
-  const setter = r3.react.states[7] // 第 8 个 useState = prefs
-  expect(setter.calls).toEqual([]) // 渲染本身不写状态
+  // 事件：点「完整」→ 偏好 setter 收到新 preset；开关只翻自己的键
+  const r3 = seedP4(loaderCalls, minimal, { preset: null, hide: { context: true } }, true)
+  const setter = r3.react.states[5]
+  expect(setter.calls).toEqual([])
   findNodes(r3.tree, (n) => n.props && n.props.className === 'omd-seg')[3].props.onClick()
-  expect(setter.calls).toEqual([{ preset: 'full', hide: { counts: true } }])
+  expect(setter.calls).toEqual([{ preset: 'full', hide: { context: true } }])
   const boxes = findNodes(r3.tree, (n) => n.type === 'input' && n.props.type === 'checkbox')
   boxes[0].props.onChange()
-  expect(setter.calls[1]).toEqual({ preset: null, hide: { counts: false } })
-  boxes[3].props.onChange()
-  expect(setter.calls[2]).toEqual({ preset: null, hide: { counts: true, memory: true } }) // 沙箱不重渲染：第二次点击看到的仍是渲染时的 hide
+  expect(setter.calls[1]).toEqual({ preset: null, hide: { context: false } })
+  boxes[1].props.onChange()
+  expect(setter.calls[2]).toEqual({ preset: null, hide: { context: true, memory: true } })
   findNodes(r3.tree, (n) => n.props && n.props.className === 'omd-linkbtn' && nodeText(n) === '恢复默认')[0].props.onClick()
   expect(setter.calls[3]).toEqual({ preset: null, hide: {} })
-  // readPrefs / writePrefs：往返 + 坏 JSON / 非法预设 / 非对象 hide → 默认
+  // readPrefs / writePrefs 形状校验（`hide` 仍接受任意对象；旧键不报错）
   const ex = r3.exports
   const st = mockStorage()
   ex.__prefs.writePrefs(st, { preset: 'focused', hide: { activity: true } })
@@ -1415,9 +997,9 @@ test('59 P4 设置卡与本地偏好：本浏览器选过的预设优先于服�
   expect(ex.__prefs.readPrefs(st)).toEqual({ preset: null, hide: {} })
   expect(ex.__prefs.readPrefs(null)).toEqual({ preset: null, hide: {} })
   st.setItem(ex.__prefs.PREFS_KEY, JSON.stringify({ preset: 'full', hide: [] }))
-  expect(ex.__prefs.readPrefs(st)).toEqual({ preset: 'full', hide: {} }) // 数组不是对象形状的 hide
-  expect(ex.__prefs.writePrefs(null, { preset: 'full' })).toBeUndefined() // 没有 storage 也不抛
-  expect(ex.__prefs.HIDABLE.map((h) => h[0])).toEqual(['counts', 'context', 'activity', 'memory'])
+  expect(ex.__prefs.readPrefs(st)).toEqual({ preset: 'full', hide: {} })
+  expect(ex.__prefs.writePrefs(null, { preset: 'full' })).toBeUndefined()
+  expect(ex.__prefs.HIDABLE.map((h) => h[0])).toEqual(['context', 'memory'])
 })
 
 test('60 P4 镜像入口与三并发压测：renderSettingsForMirror 按真实面板外壳渲染设置卡；stress-three 场景三个面板同页、三棵树逐字相同、假 React 下整棵树构建耗时 < 200ms（宽松上界防抖动；实测值记台账）', async () => {
@@ -1488,42 +1070,6 @@ test('62 真 React 元素：英文环境 localize 走 cloneElement（保 $$typeo
   expect(findNodes(ft, (n) => n && n.$$typeof)).toEqual([])
 })
 
-test('63 用户内容不被规则改写：目标句「第 3 轮之后重构登录模块」、待办「评分 10 分」「重试 3 次」、提问「你：怎么看这个方案」、轮次摘要的回答，在英文环境逐字保留；界面标签照译', async () => {
-  const { loaderCalls } = await loadBundle()
-  const faces = { goal: { goal: { objective: '第 3 轮之后重构登录模块', phase: 'active', maxGoalRounds: 10 }, roundsStarted: 3 }, todos: [{ content: '评分 10 分', status: 'pending' }, { content: '重试 3 次', status: 'pending' }], userQuestions: { active: [{ callId: 'c', questions: [{ header: '确认', question: '你：怎么看这个方案' }], state: 'pending' }], settled: [] }, omdActivity: ACTIVITY, turnOutline: [{ turn: 2, seq: 9, prompt: '把评审发现修掉', response: '已修完并补了测试' }] } // 与选中的第 2 轮对上
-  const props = hostProps(faces).props
-  const react = fakeReact([snapPayload({ detail: { primary: 'ralph', modes: [modeEntry({ prompt_echo: '第 3 轮之后重构登录模块' })] } }), null, undefined, 2, undefined, undefined, 0, { preset: null, hide: {} }, false])
-  const ex = materialize(loaderCalls[0], react)
-  ex.bindLocale(enRt())
-  const flat = JSON.stringify(ex.HudPanel(props))
-  expect(flat).toContain('第 3 轮之后重构登录模块')
-  expect(flat).toContain('评分 10 分')
-  expect(flat).toContain('重试 3 次')
-  expect(flat).toContain('你：怎么看这个方案')
-  expect(flat).not.toContain('Turn 3: 之后')
-  expect(flat).not.toContain('10m')
-  expect(flat).not.toContain('评分 ×')
-  expect(flat).toContain('You: 把评审发现修掉') // 前缀译、内容原样
-  expect(flat).toContain('Reply: 已修完并补了测试')
-  expect(flat).toContain('Goal') // 界面标签照译
-  expect(flat).toContain('Needs you')
-  // 最终复审补的三处：干预消息里的错误样本、故事名、技能名原样；「已用 N% —」「子代理 · label」可译
-  const ex2 = materialize(loaderCalls[0], fakeReact([]))
-  ex2.bindLocale(enRt())
-  const t9 = ex2.__i18n.t9
-  expect(t9('同错误 3 次：评分 10 分')).toBe('same error 3×: 评分 10 分')
-  expect(t9('已用 40% — 上下文')).toBe('In use 40% — Context') // 捕获的口径句再过 t9
-  expect(t9('子代理 · inventory')).toBe('subagent · inventory')
-  const faces2 = { goal: null, todos: [{ content: '写测试', status: 'pending' }], omdActivity: { ...ACTIVITY, skills: [{ name: '第 2 轮', n: 1, lastAt: 1 }] } }
-  const react2 = fakeReact([snapPayload({ detail: { primary: 'ralph', modes: [modeEntry({ current_story: '已完成 3' })] } }), null, undefined, null, undefined, undefined, 0, { preset: 'full', hide: {} }, false])
-  const ex3 = materialize(loaderCalls[0], react2)
-  ex3.bindLocale(enRt())
-  const flat3 = JSON.stringify(ex3.HudPanel(hostProps(faces2).props))
-  expect(flat3).toContain('已完成 3') // 故事名
-  expect(flat3).toContain('第 2 轮') // 技能名（时间线自己的「Turn 2」是界面文案，不在断言里）
-  expect(flat3).not.toContain('Turn 2: 已完成')
-})
-
 test('64 嵌在句中的时长可译（评审复现：「Fetched 5 分钟」「Stale · last update 3 小时前」）；词典每条都译得出且非空；缓存有界、超长串不进缓存', async () => {
   const { loaderCalls } = await loadBundle()
   const ex = materialize(loaderCalls[0], fakeReact([]))
@@ -1545,14 +1091,18 @@ test('64 嵌在句中的时长可译（评审复现：「Fetched 5 分钟」「S
   expect(ex.__i18n.cacheSize()).toBe(before)
 })
 
-test('66 会话切换复位：第 4 个 effect 以 [cwd, sessionId] 为依赖，执行时清空清单展开态与选中的轮次', async () => {
-  const { loaderCalls } = await loadBundle()
-  const react = fakeReact([snapPayload(), null])
-  const ex = materialize(loaderCalls[0], react)
-  ex.HudPanel()
-  expect(react.effects).toHaveLength(4)
-  react.effects[3]()
-  expect(react.states[5].calls).toEqual([{}]) // expanded → {}
-  expect(react.states[3].calls).toEqual([null]) // selectedTurn → null
-})
 
+
+test('ADR-0005 HUD 编排覆盖层：宿主 useProjection 零调用，已移除的仪表盘卡均不渲染', async () => {
+  const { loaderCalls } = await loadBundle()
+  const h = hostProps({ goal: GOAL, todos: TODOS, userQuestions: QUESTIONS, subagent: { mode: 'one-shot', label: 'smoke-1' }, subagentTiming: { settledMs: 75000 }, tokenUsage: USAGE, modelSelection: MODEL, omdActivity: { turns: [], recent: [], skills: [], totals: { calls: 0, errors: 0, dispatches: 0 } }, turnOutline: {} }, { pressure: { contextWindow: 200000, projectedTokens: 90000 }, breakdown: { systemTokens: 30000, toolsTokens: 25000, messageTokens: 35000 } })
+  const { tree, flat } = seedPanel(loaderCalls, snapPayload({ preset: 'full' }), null, h.props)
+  expect(h.calls).toEqual([]) // 不再读写宿主通用投影
+  for (const k of ['quest', 'crew', 'cost', 'activity', 'skills', 'counts', 'meta']) expect(byKey(tree, k), k).toHaveLength(0)
+  expect(flat).not.toContain('谁在干活')
+  expect(flat).not.toContain('代价')
+  expect(flat).not.toContain('活动时间线')
+  expect(flat).not.toContain('推理档位')
+  expect(flat).not.toContain('窗口占用')
+  expect(flat).toContain('记忆')
+})

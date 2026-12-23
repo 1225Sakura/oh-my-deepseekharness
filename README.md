@@ -1,6 +1,6 @@
 # oh-my-dsh (omd)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 656 passed](https://img.shields.io/badge/tests-656%20passed-brightgreen)](./tests)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE) [![Node.js >=22.19.0](https://img.shields.io/badge/node-%3E%3E22.19.0-brightgreen)](https://nodejs.org/) [![Tests: 614 passed](https://img.shields.io/badge/tests-614%20passed-brightgreen)](./tests)
 
 **DeepSeek Harness 的多智能体编排层** —— OMC / OMX 编排理念的 dsh 宿主适配实现。
 Multi-agent orchestration layer for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), adapted from:
@@ -77,7 +77,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 | 干预面 | `omd_interventions` + HUD：监听宿主 `tools/result`/`agent/error`/`subagent/start|end`/`agent/status`，自动检测 repeated-error（同错误 ≥3 次）/ tool-error-storm（60s ≥5 错）/ stale-teammate（队员超 `team.staleAfterMs` 无 end）；HUD 卡与 `hud.json` 的 `detail.interventions` 同步显示；上下文压力经宿主 tokenMeter（借鉴 OMC Intervention + dsh-budget） |
 | 安全门 | `omd_defend_report` / `omd_defend_scan`：三缝（`agent/pre-step` + `tools/pre-execute` + `tools/post-execute`）检测间接 prompt 注入（忽略指令/伪造 system/角色重置/外传凭证/隐瞒用户）、敏感路径（.env/私钥/.ssh/.aws/凭证）、密钥形态、破坏性命令。**默认 `monitor`**（全部记录，绝不改决策）；`enforce` 下 block 级→deny/block、ask 级→ask；规则分级可按 code/前缀覆盖（借鉴 dsh-defend） |
 | Team 纪律 | 五阶段流水线（team-plan→prd→exec→verify→fix(≤3)→终态）+ 交接文档契约（`omd_handoff_*` 五段固定格式）；协作/生命周期由宿主原生 subagent 面承载，大改动用宿主 `worktrees` 服务隔离 |
-| HUD | 三层承载：web GUI 右侧边栏 `omd-hud` 面板（client half，`lib/client.js`，自适应轮询五要素卡：活跃 5s，空转退避至 ≤30s）/ 数据路由 `GET /oh-my-dsh/hud.json`（loopback 私有面聚合 `.omd/state/events.jsonl` 派发事件总线为 `toolCalls`、干预信号为 `detail.interventions`）/ 工具面 `omd_hud_render` `omd_hud_summary`（CLI 会话同款摘要）；2026-12-09 起私有 `detail` 面新增全程计数 `counts`（工具/子代理/技能——进程内累计，宿主重启归零；面板座带 `sessionId` 时经 `?session=` 按会话取）、`effort`（`tierEffort` 映射 + 最近一次下发的推理档位）与 `context`（协议段字符数——注册期与注入同源；技能目录分层，同 `omd_context_audit` 口径）；面板的「上下文」区优先读宿主官方会话投影 `contextPressure` / `contextBreakdown`（座注入 `useProjection`，与聊天输入框环形计量器同规则同色），计数为统计瓦片、每个数字带「?」口径提示；面板以 dsh-context 为基准做过视觉重做（浅灰画布 + 白卡、KPI、构成条），`scripts/hud-preview.mjs` 可离线渲染亮/暗页面、`scripts/hud-audit.mjs` 在无头 Chromium 里量溢出/截断/对比度；读 10 个宿主官方会话投影出目标与任务、需要你、谁在干活、代价、活动（逐轮时间线）；自注册 `omdActivity` 会话投影作时间线与已加载技能的数据源；面板文案中英双语（跟宿主 UI 语言），预设按六个问题排卡 |
+| HUD | **ADR-0005 后为 omd 编排覆盖层**：web GUI 右侧边栏 `omd-hud` 面板（client half，`lib/client.js`，5s 轮询 / ≤30s 退避）+ 数据路由 `GET /oh-my-dsh/hud.json`（loopback 只读 no-store，保留 `hudRoute:false`）+ MCP `omd_hud_render`/`omd_hud_summary`（五要素 wire 不变）。保留 6 类编排信息：状态行/tier、PRD 进度、编队/交接、omd 干预（需要你）、固定负载/路由预算（`detail.context` + full `toolCalls`）与记忆计数；`detail` 另含 `prd/interventions/teammates/handoffs`，`preset` 三档，`modeCatalog` 双语。已移除通用上下文计量、cost/model/effort/token、goal/todos、宿主子代理名单、活动时间线/技能/通用计数、宿主 questions；不再读任一 `useProjection`；`lib/projection/*`（`omdActivity`）删除。`scripts/hud-preview.mjs` 离线亮/暗镜子、`scripts/hud-audit.mjs` 量溢出/对比度（2026-12-23 Phase 1，EV-54）。 |
 | 代码智能 | `omd_ast_grep_search` / `omd_ast_grep_replace`（结构化语法检索/重写，$VAR/$$$VARS 元变量，dryRun 默认不落盘）；`omd_lsp_query`（宿主 `ctx.lsp` 缝薄适配器，单工具 4 操作：definition/references/implementation/hover；1-based 游标，locations 相对 workspace 根；**仅宿主提供 `ctx.lsp` 缝时注册**——dsh 0.2.2-rc.5 未分发 dsh-lsp，此时该工具不在 schema 里） |
 | Hook | c2 keyword-hook（`agent/pre-step` 原生拦截点，唯一 hook 电线；命中 autopilot/ralph 顺带飞行前扫描；注入消息 source 为 producer-owned kind `plugin:oh-my-dsh:keyword-hook`，过宿主 session format v4 两道准入门——扫描面只认人类 `kind:'user'` 且排除 omd 自产）+ 机械 leaf-guard（`agent/created` → leaf 作用域 `tools.restrict` 隐藏编排工具）+ 安全门三缝监听 |
 | 跨会话记忆 | `omd_memory_set/get/list/delete`（宿主 storage domain 承载）+ notepad 三区（priority 永久 / working 7 天 / MANUAL 永不清理）+ autopilot/ralph 收尾沉淀检查点 |
@@ -149,7 +149,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 2. **真实轮次门不再依赖源 profile 的安装状态**（`scripts/lib/throwaway-profile.mjs`）：一次性 profile 自带 node_modules 并 link 工作树的 omd；默认路由的密钥不在环境里时只在一次性 profile 里切到有凭据的 provider（模型从 patch 读，不写死）；「有模型输出」不再被报错回显蒙混；清理统一为「先摘链接 → 无重解析点 → 才递归删」。
 3. **装回 profile**：走宿主的插件安装入口（GUI 的 Plugins › Add plugin，或 agent 侧的 `install_bundle`，目标为包目录）——不手改 profile 的 `package.json`、不在 profile 目录跑 pnpm；装回后 `application: applied` 即生效，无需重启（本次升级把 omd 的依赖与 bundle 条目从 profile 里摘掉了）。
 4. **独立评审修复（P2 REQUEST CHANGES → 已修）**：英文环境面板整块空白——`localize` 手拼元素丢了 `$$typeof`，真 React 19 下抛 Minified error #31（假 React 的元素形状恰好与输出同形，测试与镜子都看不见）；现走 `cloneElement`，并有真元素形状的单测。规则不再改写用户内容（目标句 / 待办 / 提问 / 轮次摘要标 `data-raw` 原样放过）。嵌在句中的时长可译（「5 分钟前」「30 分钟」）。面板目录文案随 `?lang=`（宿主 UI 语言）而不是只跟 `Config.language`；MCP 卡不动。devDeps 与 0.3.0-rc.3 对齐（link 安装时宿主包按真实路径解析到仓内副本）。
-5. **hud-cockpit P4 收口**：team 模式活跃时新增「编队泳道」卡（五段流水线轨道 + 每个队员一条泳道；hud.json 的 detail 新增 `handoffs`，仅 team 活跃时下发）；脚注「设置」可切预设（服务端默认 / 精简 / 聚焦 / 完整）并收起计数 / 上下文 / 活动 / 记忆四张卡，偏好只存浏览器本地；镜子新增编队 / 设置 / 三并发压测三个场景，尺子 16 场景 × 亮暗 × 中英 × 三档宽 198/198。
+5. **hud-cockpit P4 收口**：team 模式活跃时新增「编队泳道」卡（五段流水线轨道 + 每个队员一条泳道；hud.json 的 detail 新增 `handoffs`，仅 team 活跃时下发）；脚注「设置」可切预设（服务端默认 / 精简 / 聚焦 / 完整）并开关保留卡（ADR-0005 后仅固定负载 / 记忆），偏好只存浏览器本地；镜子含编队 / 设置 / 三并发压测场景。
 
 ### 迁移说明 / Migration（0.9.1 兼容加固，对 dsh 0.2.2-rc.5）
 
@@ -158,7 +158,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 3. **`omd_lsp_query` 按能力探测门控注册**：dsh 0.2.2-rc.5 未随宿主分发 `dsh-lsp`，`ctx.lsp` 缝不存在时该工具不注册（38 定义 → 开关全开时注册 37；`tools.trace`/`tools.events` 默认关再 −5、2026-12-17 的 `tools.diagnostics`/`tools.notepadPrune`/`codeIntel.astGrep` 默认关再 −8 → 24），probe `codeIntel.detail` 如实说明。
 4. **`omd_delegate` 派发形状修复**：宿主 `startActivation` 的 spec 是扁平对象（`SubagentActivationSpec extends Omit<SubagentStartRequest,…>`：`prompt/parent/agentOptions/maxDepth` 顶层）。0.9.0 把它们嵌进 `request:{}`——宿主首行读 `spec.parent.id` 直接 TypeError，`omd_delegate` 自 0.9.0 起在真宿主上不可用（单测 stub 曾同样写错而绿灯）。已修为扁平 spec，stub 复刻宿主首行检查，`tests/compat/host-seams.test.js` 对已安装宿主钉死契约。
 5. **低使用工具族默认关闭**：`omd_trace_*`×4 与 `omd_events_read` 不再默认注册（dogfooding 六个月 trace 零使用；每个工具定义都进每次请求的 schema——这 5 个占状态面 schema 的 1,222 字符 / 23%，实测）。定义清单仍是 38，Config `"tools": { "trace": true, "events": true }` 开启即回；`/omd-doctor` 的 `stateTools` 行如实列出被关的工具与开关，trace/refit 技能给出关闭时的替代面。
-6. **`tierEffort`——档位→推理档位**（上游 OMC v5.8.10「five-level effort for model-routing」的 omd 承载）：Config `{ "tierEffort": { "low": "low", "high": "xhigh" } }` 让 `omd_delegate` 按最终档位经 `agentOptions.reasoningEffort` 下发给子代理，只配档位不配模型也可（in-process provider 合并到父选项之上）；路由事件/日志行/返回值带 `effort`，HUD full 预设显示映射与最近下发。
+6. **`tierEffort`——档位→推理档位**（上游 OMC v5.8.10「five-level effort for model-routing」的 omd 承载）：Config `{ "tierEffort": { "low": "low", "high": "xhigh" } }` 让 `omd_delegate` 按最终档位经 `agentOptions.reasoningEffort` 下发给子代理，只配档位不配模型也可（in-process provider 合并到父选项之上）；路由事件/日志行/返回值带 `effort`（ADR-0005 后 HUD 不再显示该映射）。
 7. **`omd_delegate` 的 legacy `start(provider, request)` 回退退役**：engines 下限 ≥0.2.2-rc.1 已保证 `startActivation(spec)` 在场；现在只认它，缺席即抛形状不兼容错误（可判别于「宿主未挂载 subagent 缝」）。
 8. **技能资产对齐 Agent Skills 开放标准**（agentskills.io）：官方参考校验器对 frontmatter 顶层键是严格白名单（`name/description/license/compatibility/metadata/allowed-tools`），omd 自有的 `when-to-use`（48 技能）与 `tier`（13）原在顶层——已迁到规范扩展位 `metadata.omd-when-to-use` / `metadata.omd-tier`（值逐字节不变，旧顶层写法仍可读）。新增合规门 `tests/assets/skills-spec.test.js`（用真加载器解析；name/directory/长度/白名单/metadata 逐条，变异检查会红）。
 9. **测试改为宿主真模块 oracle**：`tests/compat/` 用宿主树里的 `dsh-session-format-v3-to-v4`（两道准入门）与 `dsh-llm`（真 `createUserMessage`）判定，不再手抄规则；peer 范围对本机已安装宿主真实版本断言；seam 存在性与客户端 `dsh.client.inject` 契约测试。仓内新增真实轮次验证入口 `scripts/verify-host-turn.mjs`。详见 `docs/host-compat.md`。
@@ -227,7 +227,7 @@ pwsh scripts/install-local.ps1   # npm pack → 装进 profile → 按提示重�
 ## 开发 / Development
 
 ```bash
-npm test            # vitest 全量（63 files / 656 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
+npm test            # vitest 全量（61 files / 614 tests）——tests/compat/ 用宿主真模块做 oracle：宿主缺席默认红，OMD_HOST_ORACLE=skip 可跳过
 npm run test:watch
 ```
 

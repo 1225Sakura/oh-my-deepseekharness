@@ -1,5 +1,7 @@
 # omd 宿主兼容性说明（dsh 0.2.2 / 0.3.0 线）
 
+> **2026-12-23 ADR-0005**：HUD 已收窄为 omd 编排覆盖层；不再读宿主会话投影 `useProjection`，`lib/projection/*`（`omdActivity`）已移除。下文提及投影放行门/`omdActivity` 的段落是 2026-12-17 历史预飞记录。
+
 > 2026-12 兼容加固（对 DSH 0.2.2-rc.5；0.3.0-rc.3 于 2026-12-17 按同一纪律纳入，见 §1.2）。本文是「omd 对宿主承诺了什么、靠什么证明、宿主升级后怎么验」的权威页。
 > 相关：`tests/compat/`（宿主真模块 oracle 测试）、`scripts/verify-host-turn.mjs`（真实轮次验证）、`tests/helpers/host-oracle.mjs`（宿主定位器）。
 > 退役映射总表见 `docs/compat-retirement.md`。

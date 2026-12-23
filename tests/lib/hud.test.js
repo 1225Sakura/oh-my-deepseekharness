@@ -264,22 +264,19 @@ test('createPollingHud：缺 fetchSummary 显式报错；start/stop 控制 timer
   expect(HUD_CONTRACT_VERSION).toBe(1)  // 内容契约版本锁定
 })
 
-test('N2 全程计数卡面行：active/idle 都出（预算内），工作区聚合带后缀，scope none 不出，行数 ≤8', () => {
+test('ADR-0005：renderCard 不再渲染 detail.counts（宿主重复的通用工具计数已移除）；仍 ≤8 行', () => {
   const summary = { mode: 'ralph', round: 3, story: 'S1', agents: 1, todo: { working: 1, priority: 0, manual: 0 } }
   const detail = { primary: 'ralph', modes: [{ mode: 'ralph', current_phase: 'exec', updatedAt: '2026-12-09T00:00:00.000Z', stale: false }] }
   const c1 = renderCard(summary, { ...detail, counts: { scope: 'session', toolCalls: 12, toolErrors: 2, subagents: 3, skillLoads: 4 } })
-  expect(c1).toContain('计数: 工具 12（错 2）· 子代理 3 · 技能 4')
+  expect(c1).not.toContain('计数:')
   expect(c1.split('\n').length).toBeLessThanOrEqual(8)
-  const c2 = renderCard(summary, { ...detail, counts: { scope: 'cwd', sessions: 2, toolCalls: 5, toolErrors: 0, subagents: 0, skillLoads: 1 } })
-  expect(c2).toContain('计数: 工具 5（错 0）· 子代理 0 · 技能 1（本工作区 2 会话合计）')
   const idle = { mode: 'idle', round: null, story: null, agents: 0, todo: { working: 0, priority: 0, manual: 0 } }
   const c3 = renderCard(idle, { counts: { scope: 'session', toolCalls: 1, toolErrors: 0, subagents: 0, skillLoads: 0 } })
   expect(c3).toContain('当前没有运行中的 omd 模式。')
-  expect(c3).toContain('计数: 工具 1')
-  expect(renderCard(summary, { ...detail, counts: { scope: 'none', toolCalls: 0, toolErrors: 0, subagents: 0, skillLoads: 0 } })).not.toContain('计数:')
+  expect(c3).not.toContain('计数:')
 })
 
-test('D5-A 卡面「上下文」行：detail.context → 协议段字符数 + 技能目录分层；静态数字优先级最低（全程计数/多模式小注/干预信号先占预算）；8 行内才补；缺席不显示', () => {
+test('D5-A 卡面「上下文」行：detail.context → 协议段字符数 + 技能目录分层；静态数字预算内最末优先；8 行内才补；缺席不显示', () => {
   const idle = { mode: 'idle', round: null, story: null, agents: 0, todo: { priority: 0, working: 0, manual: 0 } }
   const ctx = { protocolChars: 2729, catalogChars: 2136, core: 13, extension: 37, skills: 50 }
   const card = renderCard(idle, { context: ctx })
@@ -291,7 +288,7 @@ test('D5-A 卡面「上下文」行：detail.context → 协议段字符数 + �
     primary: 'ralph', modes: [{ mode: 'ralph', current_phase: 'execute' }], context: ctx,
   })
   expect(roomy.split('\n').some(l => l.startsWith('上下文:'))).toBe(true)
-  // 预算吃紧（计数 + stale + 干预都在）：上下文行让位——动态告警保住，stale 保底，仍 ≤8 行
+  // 预算吃紧（stale + 干预都在）：不再有 counts 让位问题；上下文仍可占第 8 行，stale 与干预仍在
   const active = { mode: 'ralph', round: 3, story: 'S-1', agents: 2, todo: { priority: 1, working: 2, manual: 0 } }
   const tight = renderCard(active, {
     primary: 'ralph',
@@ -303,7 +300,7 @@ test('D5-A 卡面「上下文」行：detail.context → 协议段字符数 + �
   })
   const lines = tight.split('\n')
   expect(lines.length).toBeLessThanOrEqual(8)
-  expect(lines.some(l => l.startsWith('上下文:'))).toBe(false) // 让位
+  expect(lines.some(l => l.startsWith('上下文:'))).toBe(true) // counts 已移除，静态固定负载不再被挤掉
   expect(lines.some(l => l.includes('干预信号'))).toBe(true)
   expect(lines.some(l => l.includes('未更新'))).toBe(true)
 })

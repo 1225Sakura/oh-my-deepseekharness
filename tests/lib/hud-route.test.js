@@ -101,32 +101,20 @@ test('AC-6 空态/坏 registry：无 team 目录与 events → toolCalls 空聚�
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
 
-test('N2 全程计数（上游 #5185）：?session= 合法 → countsOf(sessionId, cwd) → detail.counts + 卡面行；非法/缺席 → sessionId=null 走工作区聚合；countsOf 抛错按空；顶层键集不变', async () => {
+test('ADR-0005：hudSnapshot 不再接受/输出 counts；handler 不再调用 countsOf', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
   try {
     const counts = { scope: 'session', toolCalls: 3, toolErrors: 1, subagents: 1, skillLoads: 1 }
     const s1 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, counts })
-    expect(s1.detail.counts).toEqual(counts)
-    expect(s1.card).toContain('计数: 工具 3（错 1）· 子代理 1 · 技能 1')
-    expect(Object.keys(s1).sort()).toEqual(['at', 'card', 'cwd', 'detail', 'lastActivity', 'modeCatalog', 'ok', 'preset', 'summary', 'toolCalls']) // counts 只进 detail
-    const sNone = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, counts: { scope: 'none', toolCalls: 0, toolErrors: 0, subagents: 0, skillLoads: 0 } })
-    expect(sNone.detail.counts).toBeUndefined() // 台账无数据 → 不注入（维持纯 idle 文案）
-    expect(sNone.card).not.toContain('计数:')
-    const calls = []
-    const h = makeHudHandler({ stateDir: '.omd', stateTable: MOCK_TABLE, countsOf: async (sid, c) => { calls.push([sid, c]); return counts } })
-    for (const q of ['session=session-abc_123', 'session=bad%20id%27%3B', '']) {
-      const res = mockRes()
-      await h({ method: 'GET', url: `/oh-my-dsh/hud.json?cwd=${encodeURIComponent(cwd)}${q ? '&' + q : ''}` }, res)
-      expect(res.status).toBe(200)
-      expect(JSON.parse(res.body).detail.counts).toEqual(counts)
-    }
-    expect(calls.map(c => c[0])).toEqual(['session-abc_123', null, null])
-    expect(calls.every(c => c[1] === cwd)).toBe(true)
-    const h2 = makeHudHandler({ stateDir: '.omd', stateTable: MOCK_TABLE, countsOf: async () => { throw new Error('ledger gone') } })
-    const res2 = mockRes()
-    await h2({ method: 'GET', url: `/oh-my-dsh/hud.json?cwd=${encodeURIComponent(cwd)}` }, res2)
-    expect(res2.status).toBe(200)
-    expect(JSON.parse(res2.body).detail.counts).toBeUndefined()
+    expect(s1.detail.counts).toBeUndefined()
+    expect(s1.card).not.toContain('计数:')
+    let called = 0
+    const h = makeHudHandler({ stateDir: '.omd', stateTable: MOCK_TABLE, countsOf: async () => { called++; return counts } })
+    const res = mockRes()
+    await h({ method: 'GET', url: '/oh-my-dsh/hud.json?cwd=' + encodeURIComponent(cwd) + '&session=session-abc_123' }, res)
+    expect(res.status).toBe(200)
+    expect(JSON.parse(res.body).detail.counts).toBeUndefined()
+    expect(called).toBe(0)
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
 
@@ -184,22 +172,17 @@ test('hud-cockpit P2.5：Config.language=en → hud.json 的 modeCatalog 与 det
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
 
-test('tierEffort：hudSnapshot 携 Config.tierEffort → detail.effort.map；events 尾部带 effort 的最近一条 → detail.effort.last；两者皆无 → 不注入；顶层键集不变', async () => {
+test('ADR-0005：tierEffort 不再注入 detail.effort（config 存在也不输出）', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
   try {
     const cfg = { hudPreset: 'full', tierEffort: { low: 'low', high: 'xhigh' } }
     const s1 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, config: cfg })
-    expect(s1.detail.effort).toEqual({ map: { low: 'low', high: 'xhigh' }, last: null })
-    expect(s1.card).not.toContain('tierEffort') // 卡面 8 行预算：档位只进 detail（面板 full 预设渲染）
-    expect(Object.keys(s1).sort()).toEqual(['at', 'card', 'cwd', 'detail', 'lastActivity', 'modeCatalog', 'ok', 'preset', 'summary', 'toolCalls'])
+    expect(s1.detail.effort).toBeUndefined()
+    expect(s1.card).not.toContain('tierEffort')
     const { recordRouteEvent } = await import('../../lib/events.js')
     await recordRouteEvent({ cwd, kind: 'route', decision: { dispatchId: 'd-1', role: 'r', tier: 'low', effort: 'low' } })
     const s2 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, config: cfg })
-    expect(s2.detail.effort.last).toMatchObject({ effort: 'low', tier: 'low' })
-    const s3 = await hudSnapshot({ cwd, stateDir: '.omd', stateTable: MOCK_TABLE, config: { hudPreset: 'focused' } })
-    expect(s3.detail.effort.last).toMatchObject({ effort: 'low' }) // 未配置映射也能看到最近下发
-    const other = await mkdtemp(join(tmpdir(), 'omd-hudr-'))
-    try { expect((await hudSnapshot({ cwd: other, stateDir: '.omd', stateTable: MOCK_TABLE, config: { hudPreset: 'focused' } })).detail.effort).toBeUndefined() } finally { await rm(other, { recursive: true, force: true }) }
+    expect(s2.detail.effort).toBeUndefined()
   } finally { await rm(cwd, { recursive: true, force: true }) }
 })
 

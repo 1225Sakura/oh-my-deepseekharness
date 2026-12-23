@@ -313,7 +313,6 @@
 | `omd:lib/graph/` | D14 |
 | `omd:lib/hook.js` | D5 |
 | `omd:lib/hud-route.js` | D7 |
-| `omd:lib/projection/` | D7 |
 | `omd:lib/hud.js` | D7 |
 | `omd:lib/index.js` | D10 |
 | `omd:lib/intervene.js` | D7 |
@@ -385,7 +384,6 @@
 | `omd:scripts/probe-native-integration.mjs` | D16 |
 | `omd:scripts/lib/preflight-checks.mjs` | D16 |
 | `omd:scripts/hud-preview.mjs` | D16 |
-| `omd:scripts/verify-projection-e2e.mjs` | D16 |
 | `omd:scripts/hud-audit.mjs` | D16 |
 | `omd:scripts/lib/throwaway-profile.mjs` | D16 |
 | `omd:bin/graph-runner.mjs` | D14 |
