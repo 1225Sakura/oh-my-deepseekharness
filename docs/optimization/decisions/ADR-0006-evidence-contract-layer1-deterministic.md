@@ -1,16 +1,16 @@
 # ADR-0006：Evidence Contract Layer 1 — 确定性 `prd.mjs` 证据绑定、fail-closed 台账与 gate-report（r5）
 
-- **Status**：**Proposed（r5，2026-12-23 按独立 Critic 对 r4 的复审 N5 最小修订；尚未复核通过、尚未二次签批；零代码实施）**
+- **Status**：**Proposed（r5，2026-12-23 按独立 Critic 对 r4 的复审 N5 最小修订；独立 Critic 2026-12-23 复核 PASS（EV-51，无阻断）；待用户二次签批；零代码实施）**
 - **Date**：2026-12-22（v1）／2026-12-23（r2）／2026-12-23（r3）／2026-12-23（r4）／2026-12-23（r5）　**Owner**：lead（草案）／用户（终审）　**Deciders**：用户
-- **Supersedes / Superseded by**：—（原地修订；历史评审见 [Critic v1 REVISE](../audits/2026-12-23-adr0006-critic.md)、[Critic r2 复审 REVISE](../audits/2026-12-23-adr0006-critic-r2.md)、[Critic r3 复审 REVISE](../audits/2026-12-23-adr0006-critic-r3.md)、[Critic r4 复审 REVISE](../audits/2026-12-23-adr0006-critic-r4.md)）
-- **相关**：[charter](../charter.md)、[roadmap](../roadmap.md) Phase 2、[Stage B 报告](../audits/2026-12-21-evidence-contract-stage-b.md)、[Phase 0 / HOST-004](../audits/2026-12-23-phase0-host004.md)、EV-47 / EV-48 / EV-49 / EV-50
+- **Supersedes / Superseded by**：—（原地修订；历史评审见 [Critic v1 REVISE](../audits/2026-12-23-adr0006-critic.md)、[Critic r2 复审 REVISE](../audits/2026-12-23-adr0006-critic-r2.md)、[Critic r3 复审 REVISE](../audits/2026-12-23-adr0006-critic-r3.md)、[Critic r4 复审 REVISE](../audits/2026-12-23-adr0006-critic-r4.md)、[Critic r5 PASS](../audits/2026-12-23-adr0006-critic-r5.md)）
+- **相关**：[charter](../charter.md)、[roadmap](../roadmap.md) Phase 2、[Stage B 报告](../audits/2026-12-21-evidence-contract-stage-b.md)、[Phase 0 / HOST-004](../audits/2026-12-23-phase0-host004.md)、EV-47 / EV-48 / EV-49 / EV-50 / EV-51
 - **一句话**：把 Layer 1 收窄到**可确定性验证的事实**——strict PRD（含 `acceptanceCriteria[].check`）、序列重放台账、`criteriaRevision`、**以当前 Git 复核**的 Observation v1、自定三态 `omd.gate-report.v1`；预算只用 415 chars 余量（设计 269，余 146）；**不声称拦截 Stage B 8/8**。
 
 ## 1. Context
 
 `main c2b1ded0`（v0.9.1）的 `lib/state/tools/prd.mjs` 仍是 4 个 `omd_prd_*` 工具：`check()` 只校验非空 `evidence` 后置 `passes:true`；`status()` 的台账矛盾只是 `warnings[]`；没有 `architectVerified` 的写入路径。`assets/skills/ralph/SKILL.zh.md` 却承诺 criterion/revision/独立 verifier/矛盾台账 fail-closed。**文档—代码断层仍在，Layer 1 的立项理由成立。**（Phase 0 未动 PRD 代码。）
 
-评审历史：v1 → Critic **REVISE**（B1–B8，EV-47）；r2 → Critic 再 **REVISE**（R1–R6，EV-48）；r3 → Critic 再 **REVISE**（N1–N4，EV-49）；r4 → Critic 再 **REVISE**（N5，EV-50）。**v1 的「Stage B 8/8 拦截」「+1,500 B 额度」「与 dsh-doublecheck 同构」和 r2 中依赖自报 Observation 的判定，在本版全部收回或修正。**
+评审历史：v1 → Critic **REVISE**（B1–B8，EV-47）；r2 → Critic 再 **REVISE**（R1–R6，EV-48）；r3 → Critic 再 **REVISE**（N1–N4，EV-49）；r4 → Critic 再 **REVISE**（N5，EV-50）；r5 → Critic **PASS**（EV-51，无阻断）。**v1 的「Stage B 8/8 拦截」「+1,500 B 额度」「与 dsh-doublecheck 同构」和 r2 中依赖自报 Observation 的判定，在本版全部收回或修正。**
 
 ### 1.1 Critic v1（B1–B8）→ r2 的回应（保留）
 
@@ -52,6 +52,8 @@
 | **N5** fresh `prd_check` 覆写新 HEAD 的 verification 时，旧 `architectVerified:true` 仍保留，gateReport 可跳过重新签字直接 pass | §D2 / §D4.1：`verification` 快照身份 = `{gitHead, branch, criteriaRevision, criterionIds}`；fresh check 的新快照身份与旧不同 → **必须先清 `architectVerified=false`/`architectVerifiedAgainst`**；`architectVerify:true` 写签字时同时绑定当时快照身份；gateReport.pass 要求签字身份 == 当前 verification 身份。同快照重跑才保旧签字；同行 `architectVerify:true` 视为重新签字。新增 **S30b** |
 
 非阻断小修（同轮）：多匹配失败项不写入 `violations`（只留 Observation 原稿）；S7 改写成短名不等才 fail；N2 的「bump 使旧 Observation 失效」措辞修正；D3 的字段归属写清。
+
+**r5 复核结果（EV-51）**：独立 Critic 对 `4a03ecf` 的 r5 复核 **PASS**，无剩余阻断；可提交用户二次签批。非阻断建议（`criterionIds` 规范化比较、旧 `architectVerified` 缺 `architectVerifiedAgainst` 归 blocked、S30b 独立断言等）见 [Critic r5 PASS 卡](../audits/2026-12-23-adr0006-critic-r5.md)。
 
 ## 2. Decision
 
@@ -260,4 +262,4 @@ A 复用现有宿主/社区（原生 Ralph 无独立验证；gungnir 不兼容 0
 - Acceptance = §D7 全表 + `npm test`；**本轮只改文档，未写代码**。
 - Rollback：新参数全部可选、旧字段不变；`evidenceContract` 只在新 PRD；不改旧数据；实现回归可 `git revert`。
 - Review trigger：实装前二次签批；`prd.mjs`/Ralph 技能再漂移；宿主出现原生 caller 身份/只读文件授权。
-- **Approval history**：2026-12-22 用户 `P4甲+S2甲` 立项；2026-12-23 X2=甲 → Critic v1 **REVISE** → r2 → Critic r2 复审 **REVISE（R1–R6）** → r3 → Critic r3 复审 **REVISE（N1–N4）** → r4 → Critic r4 复审 **REVISE（N5）** → **r5（本稿）**。**Independent Critic：r5 待复核；用户二次签批未到；当前不得实施。**
+- **Approval history**：2026-12-22 用户 `P4甲+S2甲` 立项；2026-12-23 X2=甲 → Critic v1 **REVISE** → r2 → Critic r2 复审 **REVISE（R1–R6）** → r3 → Critic r3 复审 **REVISE（N1–N4）** → r4 → Critic r4 复审 **REVISE（N5）** → **r5（本稿）** → Critic 对 r5 复核 **PASS**（EV-51，无剩余阻断）。**用户二次签批未到；当前不得实施。**
