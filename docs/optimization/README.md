@@ -1,14 +1,17 @@
 # omd 优化框架（Optimization Decision System）
 
 > 本目录是 omd 针对 DSH 宿主更新、社区插件生态与自身架构进行持续优化的**唯一决策入口**。
-> 生效：2026-12-21。用户已选定 **D1=C（治理 + 重构 ADR 草案）/ D2=H1（Host-first 薄编排层）/ D3=G1（双钥匙证据门）**；记录见 [ADR-0001](decisions/ADR-0001-optimization-governance.md)、[ADR-0002](decisions/ADR-0002-host-first-thin-orchestration.md)。
-> 边界：这里只保存治理规则、证据索引、候选结论与 ADR；**不存放运行时代码，不复制产品说明、工具 schema、技能正文或完整调研草稿**。
+> 生效：2026-12-21；最近复核：**2026-12-23**（Phase 0 已执行；锚定主仓 `1225Sakura/oh-my-deepseekharness@c2b1ded0`，`v0.9.1`，`master`）。用户已选定 **D1=C / D2=H1 / D3=G1**，并于 2026-12-22 完成 **`O1甲–O6甲`**、**`P1甲–P7甲`** 与 **`S1甲–S5甲 + S6丙 + S7甲 + S8甲`** 全量规划定盘；核心入口见 **[roadmap.md](roadmap.md)**、[ADR-0001](decisions/ADR-0001-optimization-governance.md)、[ADR-0002](decisions/ADR-0002-host-first-thin-orchestration.md)、[ADR-0003](decisions/ADR-0003-capability-consolidation-and-bundling.md)、[ADR-0004](decisions/ADR-0004-default-surface-measurement-and-packaging.md)（Accepted）、[ADR-0005](decisions/ADR-0005-hud-orchestration-overlay-implementation.md)（Accepted）、[ADR-0006](decisions/ADR-0006-evidence-contract-layer1-deterministic.md)（Proposed）、[ADR-0007](decisions/ADR-0007-plugin-engineering-and-distribution.md)（Proposed）。
+> 边界（`S8甲`）：这里只保存治理规则、证据索引、候选结论、路线图与 ADR；**不存放运行时代码，不复制产品说明、工具 schema、技能正文或完整调研草稿**。**本轮严格只修改文档，零仓库拉取、零 `package.json` 或运行时代码修改**；将本目录全部 **24 份文档**回迁主仓 `1225Sakura/oh-my-deepseekharness/docs/optimization/` 后，按 [roadmap.md](roadmap.md) 的 `Phase 0 → Phase 4` 逐阶段开独立分支实施并执行 `npm test` 核验。
+>
+> **2026-12-23 Phase 0 执行**：用户「按推荐」（X1=A / X2=甲 / X3=甲 / X4=甲 / X5=甲 / X6=甲）。已回迁 24 篇 → Phase 0 七项完成 → `npm test` **62 files / 631 tests passed** → **HOST-004 5/5 verified**（#1 leaf-guard 初测 FAIL→修 this 绑定→复测 PASS）。新审计卡：[Phase 0 + HOST-004](audits/2026-12-23-phase0-host004.md)、[ADR-0006 Critic REVISE](audits/2026-12-23-adr0006-critic.md)。已裁：X5 SemVer **0.10.0**；X4 接受 ADR-0003 的 Phase 3 范围；X3 6,500 硬门不破（余量 415 chars）。**Phase 1/2/3/4 实施未做；npm publish 未签。**
 
 ## 先看哪张表
 
 | 你要做什么 | 看哪里 |
 |---|---|
 | 了解规则、非目标、证据等级、审批门 | [charter.md](charter.md) |
+| 看 `Phase 0 → Phase 4` 依赖 DAG、护城河/非目标、验收门与回滚 | [roadmap.md](roadmap.md) |
 | 看有哪些提案/优化/漂移/决策、各自状态和负责人 | [registry.md](registry.md) |
 | 核对一个外部或本地判断的来源与局限 | [evidence.md](evidence.md) |
 | 看 DSH 版本、原生能力变化与预飞行状态 | [host-watch.md](host-watch.md) |
@@ -24,7 +27,17 @@
 2. **复用优先、证据分级**：社区插件先过六道门；目录收录、星标与论坛推荐只是 C 级信号，不是安全审计。见 charter §4。
 3. **自研双钥匙**：新的运行时能力/工具/技能/角色/协议段/持久格式先写 Gap Memo，经 A/B 外部证据复核与独立 Critic，再由具名人类负责人批准；Web search 只提供证据，不代替批准。见 charter §5。
 4. **单一事实源**：宿主兼容数字与产品事实归各自权威页（[host-compat.md](../host-compat.md)、README、测试），本目录只索引；过时/冲突要记入 registry 并收口。
-5. **先治理、后架构、再代码**：本轮没有运行时改动。能力合并/拆包的草案在 [ADR-0003](decisions/ADR-0003-capability-consolidation-and-bundling.md)（状态 Proposed），任何代码改动须另行批准。
+5. **先治理、后架构、再代码**：W0/W1 预飞修复与技能对齐已完成（见 [registry.md](registry.md) `HOST-001/002`、`DRIFT-004`）；**本轮文档修订严格遵循 `S8甲`，无任何仓库拉取、`package.json`、运行时代码、默认面或依赖改动**。[ADR-0003](decisions/ADR-0003-capability-consolidation-and-bundling.md)（Proposed）承载能力收口、50 技能/33 角色盘点与 U4 正式关闭（`S4甲`）；[ADR-0004](decisions/ADR-0004-default-surface-measurement-and-packaging.md)（Accepted，P1）锁定单包门控与测量规格，并升级 5 项 PTC（`run_code`）全链路验证矩阵（`S5甲`）；[ADR-0005](decisions/ADR-0005-hud-orchestration-overlay-implementation.md)（**Accepted — `P2甲 + P3甲`**）批准收窄 HUD 并移除 `lib/projection/*`（16.7 KB）；[ADR-0006](decisions/ADR-0006-evidence-contract-layer1-deterministic.md)（Proposed — **`P4甲 + S2甲`**）承载 Layer 1 确定性 `prd.mjs` 与 `dsh-doublecheck` Gap / `gate-report.json` 摘要；[ADR-0007](decisions/ADR-0007-plugin-engineering-and-distribution.md)（Proposed — **`S3甲 + S6丙`**）规划 `0.9.2` 硬切换至 `>=0.3.0-rc.4` 与 Node `^24.22.3 || >=26.13.1`（禁锁 `<25`）、manifest v1、双 patch 逻辑分层与 OIDC Trusted Publishing；`P5甲` 保留 `lib/defend.js`（`REUSE-010` 维持 `watch`）；`P6甲` 保留 `omd_memory_*`（暂缓 `dsh-memento@0.6.6`）。
+
+## 完整路线图入口（`S7甲`）
+
+完整 **`Phase 0 → Phase 4`** 依赖 DAG（Mermaid）、4 条护城河 vs 5 项非目标、逐阶段文件清单、Go/No-Go 门禁、验证命令与回滚方案统一维护在 **[roadmap.md](roadmap.md)**，本页不再重复展开长表：
+
+- **Phase 0**（`P1甲 + S5甲`）：止血纠偏 + 5 项 PTC（`run_code`）一等公民验证矩阵（`HOST-004`）。
+- **Phase 1**（`P2甲 + P3甲`）：`ADR-0005` HUD 编排覆盖层减法（含 `lib/projection/*` 移除）。
+- **Phase 2**（`P4甲 + S2甲`）：`ADR-0006` Layer 1 确定性 `prd.mjs` + `gate-report.json` 摘要（需 Critic 复核与二次签批）。
+- **Phase 3**（`S4甲 + P5甲`）：`ADR-0003` 50 技能/33 角色盘点与双触发审计、U4 关闭、拆分 S10 `run_code` 质量门（`STRUCT-002`）。
+- **Phase 4**（`S3甲 + S6丙`）：`ADR-0007` `0.9.2` 硬切换至 `0.3.0-rc.4` & Node `^24.22.3 || >=26.13.1`、manifest v1、双 patch、可选 `dsh-standards`、Trusted Publishing 发版（需二次签批）。
 
 ## 与现有文档的边界
 
@@ -49,4 +62,4 @@
 - **社区候选结论**：`adopt（采用）/ pilot（试点或保留观察）/ watch（只跟踪）/ reference（仅参考）/ reject（不采纳）`。任何结论升级前必须补齐 charter 的复用六门。
 - **证据等级**：**A** 官方规范/发布说明/标准；**B** 可复现的一手仓库、包元数据、本地探测；**C** 论坛/市场/聚合目录（只作需求与口碑信号）。
 
-*维护者：lead。最后更新：2026-12-21。*
+*维护者：lead。最后更新：2026-12-22。*

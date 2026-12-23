@@ -1,10 +1,30 @@
-# PROPOSAL-0003：Evidence Contract Stage C（真实任务对照提案，修订版 v2）
+# PROPOSAL-0003：Evidence Contract Stage C（v3：暂停纯提示词试验，转向 Layer 1 确定性优先）
 
-- **Status**：proposed（v2；Critic 裁定 **APPROVE_C1_DRY_RUN_ONLY**；**用户尚未批准 C1**，未批准执行真实试验，也不授权任何运行时代码）
-- **Owner**：lead　**日期**：2026-12-21
-- **依据**：[Stage B 报告](../audits/2026-12-21-evidence-contract-stage-b.md)（B0 32/40、C 40/40；`QUALIFIES_FOR_STAGE_C_PROPOSAL_ONLY`）、[PROPOSAL-0001](PROPOSAL-0001-evidence-contract-v0.md)、[charter §5](../charter.md#5-自研双钥匙审批d3g1)
+- **Status**：**paused (v3 — 2026-12-22 按 `O4甲` 暂停 8M-token 纯提示词 Stage C；转向 Layer 1 确定性 Code Grader 优先，零运行时改动)**
+- **Owner**：lead　**初稿**：2026-12-21　**修订**：2026-12-22（v3 原地修订，遵循 `charter §7` 单提案 ≤2 份文档收敛闸）
+- **依据**：[Stage B 报告](../audits/2026-12-21-evidence-contract-stage-b.md)（B0 32/40、C 40/40）、[PROPOSAL-0001](PROPOSAL-0001-evidence-contract-v0.md)、[charter §5](../charter.md#5-自研双钥匙审批d3g1)、`EV-28/31/32/33/38/39`
 
-## 1. 目的与待回答问题
+## 0. 2026-12-22 策略转向说明（O4甲 + P4甲；为何暂停 8M-token 纯提示词试验）
+
+经权威 Web Search 复核与主仓 `c2b1ded0` 深度对拍（`EV-39`），原 v2 纯提示词协议版 Stage C 存在四项根本性ROI与安全错配，故**原地暂停**并切换路线（**Layer 1 已按 `P4甲` 立项为 [ADR-0006](../decisions/ADR-0006-evidence-contract-layer1-deterministic.md)**）：
+
+1. **LLM Verifier 抗注入不可靠（`EV-31`）**：CCS 论文 *JudgeDeceiver* 证明，LLM-as-a-Judge 即使在 `temperature=0` 下仍易受优化型间接提示注入劫持。
+2. **行业标准要求确定性检查前置（`EV-31`）**：Anthropic *Demystifying evals for AI agents*（2026）明确将确定性 **Code-Based Grader** 放在 Model-Based Grader 之前并作为硬否决底盘。
+3. **Stage B 增益全部来自确定性事实（`EV-28`）**：B0 输掉的 **8/8 假放行**（过期 revision、脏 worktree、错误分支、未绑定 criterion、非独立执行）均为 OS/Git/退出码可确定性判定的事实，无需 LLM 推理。
+4. **主仓基线与成本效益失衡（`EV-33`）**：`lib/state/tools/prd.mjs` 的 `amend()` 已具备 `criterionId`、`revision`、跨进程锁与 `reconciliation.jsonl`，真正缺口仅在 `check()` 的确定性证据绑定。若花 **8,000,000 tokens + 150 分钟** 跑 `n=1` 纯提示词试验（且按 v2 规则即便全过仍不能写运行时代码、必须再跑 `C2-repeat`），ROI 为负且仍卡在 §4 凭据隔离前提上。
+
+### 转向后的两层收敛路线（零运行时改动，直至另立 ADR）
+
+| 层级 | 定位与执行方式 | 复用优先检查（Gap Memo 必做） | 准入 / 停止条件 |
+|---|---|---|---|
+| **Layer 1（优先 · 零 LLM）** | 确定性 Code Grader / Evidence Collector：采集并校验 `git rev-parse HEAD`、脏工作树、当前分支、criterion revision，以及受信任只读命令的退出码与产物哈希；**免疫提示注入，零 token**（具体草案见 **[ADR-0006](../decisions/ADR-0006-evidence-contract-layer1-deterministic.md)**，含 `architectVerify` 与 fail-closed `validatePrdLedger`） | 复用 Git CLI + Node 原生 `fs`/`crypto` + 现有 `prd.mjs` 跨进程锁与 `reconciliation.jsonl`；不新增常驻工具或技能描述（schema 净增 ≤ +1,500 B） | 待 [ADR-0006](../decisions/ADR-0006-evidence-contract-layer1-deterministic.md) 过独立 Critic 复核与二次签批后在主仓实施 |
+| **Layer 2（后置 · 仅语义项 `T3`）** | 仅当 Layer 1 完成后仍被真实任务证伪存在无法代码化的语义验收缺口时才考虑；**LLM Verifier 严禁推翻 Layer 1 失败裁决** | 禁止手写脆弱一次性 harness：先写复用 Gap Memo 对比 **`promptfoo`（MIT，Node 栈）** vs **`inspect-ai`（UK AISI，MIT，Agent Bridge + Sandbox）+ `evalstats`（PPI 小样本校准）**（`EV-38`）；隔离与凭据防泄复用宿主 **`@deepseek-ai/dsh-sandbox-local`**（自定义 `runnerCommand` 必配 `runnerFailureSignatures`，`EV-32`） | 须重新提交精简版预注册协议、获 Critic 复核与用户单独预算批准 |
+
+> **以下 §1–§8 为已暂停的 v2 纯提示词试验归档基线（保留历史记录与 Critic 评审意见，不得按此启动 C1/C2 消费）。**
+
+---
+
+## 1. 目的与待回答问题（v2 归档）
 
 Stage B 只证明规则在合成样例上可区分证据新鲜度/criterion 绑定/工作树状态/独立 verifier；未回答：
 
@@ -107,10 +127,9 @@ Stage B 只证明规则在合成样例上可区分证据新鲜度/criterion 绑�
 | EV-13 gungnir | 机械规则误拦/延迟反例；T4/T3/T6 必须测误杀与合理弃权 |
 | 本地 ralph/PRD | 基线存在且工具层无强制；C 若不加工具仍只是协议级改进 |
 
-## 7. 待用户决定（不请求执行）
+## 7. 待用户决定（v2 归档 · 已由 §0 `O4甲` 替代）
 
-- 是否接受修订后的 Stage C 协议并批准 **C1 干跑**（仍需先完成 Critic 复核与凭据/沙箱可执行性验证）？
-- 或先暂停/停在 Stage B 并采用 B0 文档收紧？
+- *（历史记录：2026-12-22 用户已选择 `O4甲`，暂停纯提示词 C1/C2 试验，转向 §0 Layer 1 确定性 Code Grader 优先。）*
 
 ## 8. Critic 复核记录
 

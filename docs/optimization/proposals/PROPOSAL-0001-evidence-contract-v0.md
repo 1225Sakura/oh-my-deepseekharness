@@ -1,6 +1,6 @@
 # PROPOSAL-0001：Evidence Contract v0（研究门，修订版）
 
-- **Status**：proposed（仅研究门文档；**未获 Stage B 评测器或运行时实现授权**）
+- **Status**：proposed（2026-12-22 按 **O4甲** 转向 **Layer 1 确定性 Code Grader 优先**；纯提示词 Stage C 8M-token 试验已暂停；**零运行时代码授权**）
 - **Owner**：lead　**提案日期**：2026-12-21　**修订**：2026-12-21（响应独立 Critic REVISE）
 - **类型**：自研候选（`IDEA-001`）/研究 / 后续 Option
 - **触发**：DSH 原生 Ralph 的完成由 worker 自报、无独立验证器（EV-04）；omd 已有文档化的 PRD/证据/verifier 契约，但其工具层与文档承诺存在落差（见 §1）；用户选定 Host-first + 双钥匙治理，要求自研先过证据门。
@@ -14,8 +14,11 @@
 
 - omd 的 `assets/skills/ralph/SKILL.zh.md` **已经文档化**了较强的契约：每 criterion 的 `id,text,revision`、story 级 `criteriaRevision`、`criterionAmendments[]` 证据保全式修订（L24–29、L47–53）、worker 运行验证命令并把原始输出写入交接（L43）、全部 story passes 后由主会话 spawn `omd-agent-verifier` 重跑证据命令并逐条核对（L55–61）。
 - 因此不能再说“现有 omd 缺少 criterion→证据→版本/新鲜度结构”。**真实缺口是“文档/角色约定”与“工具/文件层强制”之间的落差**：
-  - `lib/state/tools/prd.mjs:31–44` 的 `prd_check` 只校验 `evidence` 是非空字符串，然后置 story 级 `passes=true`、`passedAt` 与 `evidence`；不接受 `criterionId`、证据 revision、退出码、命令或输出摘要/哈希；
-  - 工具没有调用者角色限制（`:112` 注册 schema 无 caller/role 约束）；worker 有文件工具时可以绕过它直接编辑 `.omd/prd/*.json`；因此仅靠现有工具层不能强制“worker 不得自签 pass”；
+  - 主仓 `c2b1ded0`（`EV-33`/`EV-39`）实测核验确认：**`lib/state/tools/prd.mjs` 的 `amend()` 已经实现了 `criterionId`、`c.revision`、`prd.revision`、`authority`、`withCrossProcessFileLock` 跨进程锁与 `reconciliation.jsonl` 审计日志**；而 `assets/skills/ralph/SKILL.zh.md` 承诺的两项能力在代码中确实缺失：
+    - `lib/state/tools/prd.mjs`（117 行）仅注册 4 个工具（`prd_check`/`prd_uncheck`/`prd_status`/`prd_amend`），**无任何工具入口可置位 `architectVerified: true`**；
+    - `status()` 里的矛盾台账检测仅返回软 `warnings[]`，`load()` 与 `check()` 均未 fail-closed；
+    - `prd_check` 只校验 `evidence` 是非空字符串，然后置 story 级 `passes=true`、`passedAt` 与 `evidence`；不接受 `criterionId`、证据 revision、退出码、命令或输出摘要/哈希；
+    - 工具没有调用者角色限制（注册 schema 无 caller/role 约束）；worker 有文件工具时可以绕过它直接编辑 `.omd/prd/*.json`；因此仅靠现有工具层不能强制“worker 不得自签 pass”；
   - verifier 是文档/角色层面的独立上下文重跑（ralph L57–61），不是工具强制的检查器/不可伪造证据记录。
 - DSH 原生 Ralph 明确没有独立评估器（EV-04），但**“有缺口”不能证明 omd 应自研**；模板/技能收紧（零运行时）必须作为主动对照臂。
 
@@ -123,7 +126,11 @@
 | EV-22 | A/B（预印本摘要） | 仅最终答案不足以表明证据支持/工具调用合理/失败来源——问题重要性 | 综述；未全文/未复现；**不证明本机制有效** |
 | EV-23 | B（厂商指南） | agent 评测需定义输入+评分逻辑/可运行环境测试，而非只看输出文字——问题重要性 | 厂商指南非对照实验；**不证明本机制有效** |
 | EV-18 | A | 仅用于说明要求级别（MUST/SHOULD）应明确定义并可按该级别检验，**不**延伸为“所有验收标准都应自动可测” | 规范措辞，不是机制证据 |
-| 本地 `assets/skills/ralph/SKILL.zh.md:24–29,43,47–61` 与 `lib/state/tools/prd.mjs:31–44,112` | 本地源码/资产 | 证实：文档化契约已存在；工具只校验非空 evidence 并无 caller 限制、可绕过文件 | 当前仓库状态；可能随代码变化 |
+| 本地 `assets/skills/ralph/SKILL.zh.md:24–29,43,47–61` 与 `lib/state/tools/prd.mjs`（`c2b1ded0`） | 本地源码/资产 + `EV-33`/`EV-39` | 证实：文档化契约及 `amend()`（`criterionId`/revision/跨进程锁/`reconciliation.jsonl`）已存在；缺口精确收窄至 `check()` 结构化绑定、`architectVerified` 写入口、fail-closed 台账校验与 caller/文件写隔离 | 当前仓库状态；可能随代码变化 |
+| EV-30 | A | OWASP Agentic Top 10 (2026)：`ASI01` 目标劫持 / `ASI02` 工具滥用 / `ASI06` 注入与投毒坐标 | 威胁分类，不证明机制有效 |
+| EV-31 | A/B | *JudgeDeceiver*（CCS）+ Anthropic *Demystifying evals*（2026）：LLM judge 在 `temp=0` 仍易被注入，确定性 Code-Based Grader 须前置 | 指导分层架构（Layer 1 确定性优先） |
+| EV-32 | A/B | `@deepseek-ai/dsh-sandbox-local`（原生 `bwrap`/Landlock/Seatbelt/Win ACL；`runnerCommand` 必配 `runnerFailureSignatures`）与 `srt` | 未来 Stage C 隔离可复用底座，免手造脆弱隔离层 |
+| EV-38 | A/B | `promptfoo`（MIT/Node）+ `inspect-ai`（UK AISI/MIT）+ `evalstats`（PPI 小样本校准） | Layer 2 评测框架复用候选，须先写 Gap Memo 对比 |
 
 **会否决本提案的反证**：B0 在公开+held-out 上达到同等或更好结果；C 的增益 <2 fixtures 或引来误杀/弃权/安全失败；成本超限；现有 PRD/verifier 的文档收紧即可解决而无需新机制。
 
@@ -146,7 +153,10 @@
   2. 或停在 Stage B 结论，保留现有 PRD/verifier（B0 文档收紧）而不继续原型；
   3. **仍不批准**任何运行时原型、工具 schema/授权变更或默认流程变更；Stage B 通过不等于运行时机制有效。
 - **解释边界**：Stage B 只是合成规则级筛查；C 依赖 `semanticGap/injection/unstable/blockedReason` 等 observation 信号（真实任务中由谁可靠产生未被验证），样本小且非外部盲审；不得把 40/40 当作产品能力证明。
-- **后续（EC-1，2026-12-21）**：用户批准起草 Stage C 提案 → [PROPOSAL-0003 v2](PROPOSAL-0003-evidence-contract-stage-c.md)（8 任务矩阵、T5a/b、成本/隔离/凭据规则）；独立 Critic 裁定 **APPROVE_C1_DRY_RUN_ONLY**；用户尚未批准 C1，C2/运行时仍未授权。
+- **后续与 2026-12-22 战略转向（O4甲）**：此前 `PROPOSAL-0003 v2` 拟以 8M-token / 150 分钟执行 `n=1` 纯提示词协议 Stage C（Critic 曾裁定 `APPROVE_C1_DRY_RUN_ONLY`）。经核查 `EV-28`（Stage B 全部 8/8 B0 假放行均属 100% 确定性 Git/worktree/branch/criterion/独立性检查）、`EV-31`（*JudgeDeceiver* + Anthropic Code-Based Grader 优先原则）与 `EV-33`（`prd.mjs amend()` 已具备基础结构），**用户拍板暂停 8M-token 纯提示词 C1/C2 路线，转向两层路线**：
+  1. **Layer 1（优先，零 LLM）**：聚焦确定性 Code Grader / Evidence Collector（采集 `git HEAD`、脏工作树、分支、criterion revision、受信任只读命令退出码/产物摘要）；先做离线原型验证与 Gap Memo，不直接改运行时；
+  2. **Layer 2（后置，仅针对语义项 `T3`）**：只有在 Layer 1 完成后仍证伪存在语义缺口时启动，且必须先对照评估复用 `promptfoo`（MIT/Node）或 `inspect-ai` + `evalstats`（`EV-38`）及 `@deepseek-ai/dsh-sandbox-local`（`EV-32`）。
+  - 详情见原地修订的 [PROPOSAL-0003 v3](PROPOSAL-0003-evidence-contract-stage-c.md)；**2026-12-22 用户拍板 `P4甲` 已立项为可审 ADR 草案 [ADR-0006](../decisions/ADR-0006-evidence-contract-layer1-deterministic.md)（Proposed，待独立 Critic 复核与二次签批；零运行时改动）**。
 
 ## 8. 独立 Critic 复核记录
 

@@ -22,10 +22,12 @@ DSH 0.3.0-rc.1 起已原生提供 Agent Teams 任务板、Plan 模式与人工�
 |---|---|---|---|
 | EV-01/EV-02/EV-03 | A/B | DSH 0.3 的能力边界与 rc.4 现状 | 宿主仍在 rc 线，行为可能变动 |
 | EV-04 | A | 原生 Team 共享任务板、默认关闭 | 未在 omd 真实模式中接通探测 |
-| EV-05 | A | Plan 模式与 `exit_plan_mode` 批准 | 与 omd ralplan 的共存待设计 |
-| EV-06 | A | 原生 Ralph 无独立验证器 | 不能据此自动判定 omd verifier 有效 |
-| EV-07 | A | 原生插件市场/安装审批分离；skills 按需加载 | 具体 preset 挂载需探测 |
+| EV-04 | A | Plan 模式与 `exit_plan_mode` 批准 | 与 omd ralplan 的共存待设计 |
+| EV-04 | A | 原生 Ralph 无独立验证器 | 不能据此自动判定 omd verifier 有效 |
+| EV-04 / EV-07 | A/C | 原生插件市场/安装审批分离；skills 按需加载（EV-04）；社区目录只作发现入口（EV-07） | 具体 preset 挂载需探测 |
 | EV-10/EV-11 | B/C | 社区通用上下文/记忆资产过剩且已有活跃实现 | 尚未完成完整安全审计 |
+
+> *2026-12-22 勘误：仅校正上表中 Plan / Ralph / 原生市场与 skills 的 `EV` 编号错引（原误标 `EV-05 / EV-06 / EV-07`，正确来源为 `EV-04`），未改动本 ADR 已接受的决策与论证。*
 
 ## Options considered
 

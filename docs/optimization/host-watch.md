@@ -1,14 +1,14 @@
 # 宿主观察（Host Watch）
 
-最后核验：2026-12-21。宿主兼容的规范事实以 [docs/host-compat.md](../host-compat.md) 与测试为准；本页只记录版本线、影响判断与预飞行状态，不复制完整兼容表。
+最后核验：**2026-12-22**（`S5甲 + S6丙` 已更新）。宿主兼容的规范事实以 [docs/host-compat.md](../host-compat.md) 与测试为准；本页只记录版本线、影响判断与预飞行状态，不复制完整兼容表。
 
 ## 版本线
 
 | 宿主版本 | 状态 | 发布时间/来源 | omd 声明与实测 | 备注 |
 |---|---|---|---|---|
-| `0.2.2-rc.5` | 历史已验证 | 2026-11-18 npm | 在 `engines` 范围；历史真模块/轮次验证 | 见 host-compat §1 |
-| `0.3.0-rc.3` | **当前本机安装；已验证基线** | 2026-12-16 GitHub；2026-12-17 纳入 | 在 `engines` 范围；2026-12-17 预飞行与三个真实轮次全绿（见 host-compat §1.2） | 本机全局包与 devDeps 钉此版本 |
-| `0.3.0-rc.4` | **最新 npm/GitHub；范围内，clean 预飞行通过（2026-12-21 W0）** | 2026-12-17；EV-01/EV-03/EV-25 | 在 `engines` 范围（`>=0.3.0-rc.3 <0.4.0-0` 语义包含 rc.4）；W0 修复后预飞退出 0，oracle 79/79，三个真实轮次全 PASS | 未改 package.json/engines；临时预飞安装位于 `%TEMP%\dsh-0.3.0-rc.4`，不修改全局/profile |
+| `0.2.2-rc.5` | 历史已验证（**拟在 `0.9.2` 退役 · `S6丙`**） | 2026-11-18 npm | 当前仍暂在 `engines`，但 [ADR-0007](decisions/ADR-0007-plugin-engineering-and-distribution.md)（Proposed，`S6丙`）拟在 `0.9.2` 放弃 `0.2.2` 线 | 旧线用户届时可锁 `0.9.1`/`0.8.1` |
+| `0.3.0-rc.3` | 当前本机安装（**拟在 `0.9.2` 退役 · `S6丙`**） | 2026-12-16 GitHub；2026-12-17 纳入 | 当前 `devDeps` 暂钉此版本；拟随 `ADR-0007` 在 `0.9.2` 退出支持范围 | 文档定盘，**`package.json` 尚未改动** |
+| `0.3.0-rc.4` | **最新 npm/GitHub；`0.9.2` 目标下限（`S6丙`）；clean 预飞行通过** | 2026-12-17；EV-01/EV-03/EV-25 | 拟收窄 `engines.dsh` 至 `>=0.3.0-rc.4 <0.4.0-0` 并对齐 `devDeps`；W0 预飞退出 0，oracle 79/79，三个真实轮次全 PASS | 临时预飞位于 `%TEMP%\dsh-0.3.0-rc.4`；正式切基线待 Phase 4 二次签批 |
 
 ## 0.3.0-rc.3 → rc.4 变化与影响
 
@@ -25,7 +25,7 @@
 | 原生 Ralph / workflow | 原生 Ralph 每轮 fresh child，完成由 worker 报告、无独立验证；workflow 引擎可跑脚本子代理 | 不复制循环引擎；omd 若保留 verifier/Evidence Contract，需对照验证差异（I-1） |
 | 插件市场 | `plugin_market` 只读查询，`plugin_manager` 安装仍要批准；0.3 支持 Git 仓库来源；社区另有 dshmarket | 不自研市场/安装器；通过既有渠道分发；上架说明与许可证/权限一致 |
 | 会话投影/状态面板 | 0.3 官方状态面板/时间线/续跑/侧栏等进入默认依赖；omd HUD 已读部分官方投影 | HUD 只做编排覆盖层；通用上下文/会话洞察交给官方/dsh-context |
-| Native/PTC 工具与 PTC REPL | 0.3 更改工具注册表/持久 scoped PTC；`apply_patch` 加入文件面，`edit` 仍随组合提供。W1 实测 standard preset 下 rc.3/rc.4 均可见 `apply_patch`+`edit`+`write`；PTC preset 的 request/header 顶层只有 `run_code`，内层不可由此直接观察 | 既有 `ctx.tools.register` 通过 rc.4 oracle；4 组技能的文件编辑指引已改“优先 apply_patch，否则 edit/write”；PTC 内层作为默认面测量盲区（ADR-0004） |
+| Native/PTC 工具与 PTC REPL | 0.3 更改工具注册表/持久 scoped PTC；`apply_patch` 加入文件面，`edit` 仍随组合提供。W1 实测 standard preset 下 rc.3/rc.4 均可见 `apply_patch`+`edit`+`write`；PTC preset 的 request/header 顶层只有 `run_code` | 既有 `ctx.tools.register` 通过 rc.4 oracle；4 组技能已改“优先 apply_patch，否则 edit/write”；**`S5甲` 将 PTC 升级为 5 项一等公民验证矩阵（`HOST-004`，见下方与 [ADR-0004](decisions/ADR-0004-default-surface-measurement-and-packaging.md)）** |
 | Skills 注册表 | scope 分层、文件发现、`modelInvocable/userInvocable`、按需加载 | 保持 omd 技能目录短描述与预算；不与宿主技能抢名 |
 
 ## rc.4 预飞行记录（2026-12-21，本地）
@@ -48,12 +48,22 @@
 
 说明：临时探测的 standard preset 与用户 `web` profile 默认的 PTC preset 不同；PTC 的 request/header 顶层只有 `run_code`，不能据此断言内层工具缺失或不匹配（内层测量列为 ADR-0004 盲区）。源 profile 在探测前后快照一致；临时 profile/工作目录已清理。
 
+## PTC（`run_code`）一等公民验证矩阵（`S5甲` · `HOST-004`）
+
+不再以“顶层仅 `run_code`”将其挂为被动盲区；Phase 0 回迁主仓后按 [ADR-0004](decisions/ADR-0004-default-surface-measurement-and-packaging.md) 逐项实测记录结果：
+
+1. **`leaf-guard`**：`run_code` 内嵌套/越界调 `omd_delegate` 仍正确拦截。
+2. **`defend` pre/post-execute**：经 `run_code` 间接触发仍覆盖 3 缝扫描与 S10 `erasable-syntax` 预检。
+3. **`intervene` 批量错误**：脚本内批量工具失败时准确聚合与熔断，不静默吞错。
+4. **`context-audit` 全段装配**：传入 `exec?.agent` 读取 `ctx.systemPrompt.assemble({ agent })` 全段 + `run_code` schema（修复中文 `'x'.repeat()` 低估）。
+5. **`state / prd / delegate` 闭环**：经 `run_code` 调用状态锁、PRD 台账与委派工具，结果与 Standard preset 等价。
+
 ## 已收口与已知边界
 
-- Node 引擎：按 N1 默认政策保留 omd `engines.node >=22.19.0`（包自身下限），实际运行由宿主 0.2.2（`>=24.9.0`）与 0.3（`^24.22.3 || >=26.13.1`）中较严者决定；docs 已写明，`HOST-003` 以“保留，不改 metadata”关闭（若日后放弃 0.2.2 线再重议）。
-- `host-compat.md` 已把默认工具数从 33/32 修正为 25/24；本轮 standard 实测为 24 个 omd_*（无 lsp 缝），与“无缝宿主 24”口径一致。
+- **Node 引擎（`HOST-003` 已按 `S6丙` 重开）**：原 N1 结论“保留 `>=22.19.0` 不改 metadata”已被 2026-12-22 用户 **`S6丙`** 决策覆盖——拟随 [ADR-0007](decisions/ADR-0007-plugin-engineering-and-distribution.md) 在 `0.9.2` 放弃 `0.2.2`/`rc.3` 并将 `engines.node` 严格对齐 DSH 0.3 宿主 **`^24.22.3 || >=26.13.1`**（**明确禁止加 `<25` 上限阻断 Node 26+**）；本轮零代码改动，`package.json` 留待 Phase 4 独立分支修改。
+- `host-compat.md` §1 已把默认工具数修正为 25/24（§6 第 6 步旧计数 `32/33` 已于 2026-12-23 Phase 0 修正为 24/25，并说明 `omd_context_audit` 默认关需 `tools.diagnostics: true`）；本轮 standard 实测为 24 个 omd_*（无 lsp 缝），与“无缝宿主 24”口径一致。
 - 资产对齐已完成：team 技能写明 Team 模式前置；plan/ralplan 写明条件式 `exit_plan_mode`；4 组编辑技能改为优先 `apply_patch`、回退 `edit`/`write`。`plugin_market` 继续只作为分发/发现渠道，不写入运行时。
-- **PTC 内层工具测量** 为已知盲区，列入 ADR-0004 测量规格；不得用顶层只有 `run_code` 做结论。
+- **PTC 内层验证**已由被动盲区升级为上方 5 项一等公民验证矩阵（`HOST-004` / `ADR-0004`）；**2026-12-23 已实跑 5/5 verified**（#1 leaf-guard 初测 FAIL→修 `restrict` 的 this 绑定→复测 PASS）。实测仍是顶层 1 个 `run_code`，但 prompt 28,188 chars + `run_code` schema 4,715 chars，不能因顶层只有 1 个工具断言默认面小——见 [审计卡](audits/2026-12-23-phase0-host004.md) / EV-46。
 
 ## 复核触发
 

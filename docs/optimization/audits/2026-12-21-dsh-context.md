@@ -43,3 +43,9 @@
 - 若用户希望继续使用：下一阶段单独做隐私配置审查（能否关闭版本/定价/推荐/余额请求、是否发送 API key、缓存保留策略）；在此之前不升级结论。
 - 与 omd HUD 的关系按 [PROPOSAL-0002](../proposals/PROPOSAL-0002-hud-orchestration-overlay-boundary.md)：omd 只做编排覆盖层，不复制其上下文仪表盘；是否集成其数据由用户另行决定。
 - **纠错声明**：此前审计卡写“未见 fetch/HTTP/写入 API、仅 existsSync/readFileSync”与发布包实际不符；原因是首轮只做了未覆盖压缩 bundle 的粗关键词扫描。本修订以发布包静态上下文检索为准。
+
+## 2026-12-22 复核增补（EV-30 / EV-37）
+
+- **上游版本变化**：npm `latest` 已升至 **`dsh-context@0.99.0`**（2026-12-22，Apache-2.0，SLSA provenance 有，unpacked `1.82 MB`，GitHub 5,702★，`client.inject` 含 6 项服务：`dsh-api-remotes`、`dsh-client-connection`、`dsh-client-locale`、`dsh-client-ui-conversation`、`dsh-client-ui-settings`、`dsh-client-ui-sidebar-right`）。以上基于元数据与 Web 检索，未重新对 `0.99.0` 执行 `npm pack` 逐行审计或动态抓包。
+- **新增高危审查面（OWASP `ASI01` / `ASI06`）**：Web 检索核实插件内置 **全局 System Prompt Prefix / Suffix 注入配置**（留空即禁用，填写后会注入**所有 Agent 与 Subagent** 的系统提示词）以及 `balanceSource`（`account` / `api`）余额来源配置。
+- **升级前必过闸**：维持 **`watch`**；在未完成 `0.99.0` 的网络/凭据开关、缓存保留策略与全局 System Prompt 注入面默认状态审查前，不建议升级为推荐/默认依赖。

@@ -277,7 +277,7 @@
 
 ## §6 映射表（= 脚本 MAP 键集，逐字一致；L1e 互断对照面）
 
-> 本表行集与 `scripts/audit-dimension-closure.mjs` 的 MAP 键集**逐字一致**（共 146 键）；脚本为机器权威，本表为人读面。改动协议见 §5-6。
+> 本表行集与 `scripts/audit-dimension-closure.mjs` 的 MAP 键集**逐字一致**（共 154 键）；脚本为机器权威，本表为人读面。改动协议见 §5-6。
 
 | 映射键（前缀规则；以 `/` 结尾者为目录级前缀） | 维度 |
 |---|---|
@@ -373,6 +373,7 @@
 | `omd:docs/graph-runtime-review.md` | D16 |
 | `omd:docs/plugin-audit-2026-10-26.md` | D16 |
 | `omd:docs/plugin-review-closure-hud-ux-2026-10-26.md` | D16 |
+| `omd:docs/optimization/` | D16 |
 | `omd:scripts/audit-dimension-closure.mjs` | D16 |
 | `omd:scripts/audit-upstream-forms.mjs` | D16 |
 | `omd:scripts/install-local.ps1` | D16 |
@@ -381,6 +382,8 @@
 | `omd:scripts/verify-cancel-e2e.mjs` | D16 |
 | `omd:scripts/verify-delegate-e2e.mjs` | D16 |
 | `omd:scripts/preflight-host.mjs` | D16 |
+| `omd:scripts/probe-native-integration.mjs` | D16 |
+| `omd:scripts/lib/preflight-checks.mjs` | D16 |
 | `omd:scripts/hud-preview.mjs` | D16 |
 | `omd:scripts/verify-projection-e2e.mjs` | D16 |
 | `omd:scripts/hud-audit.mjs` | D16 |
