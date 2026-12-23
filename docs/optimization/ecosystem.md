@@ -45,7 +45,7 @@
 
 ## 下一评估队列（2026-12-22 按 `P4甲–P6甲 + S1甲–S6丙` 重排；事件驱动，不主动追新装包）
 
-1. **`ADR-0006` Layer 1 确定性 `prd.mjs` 独立 Critic 复核（最高优，Phase 2）**：已按 `S2甲` 将 `dsh-doublecheck@0.9.47`（`REUSE-011` / `EV-40`）补入 Gap Memo 并规划 `gate-report.json` 同构摘要输出；完成反方 Critic 审核与二次签批后再进主仓实施。
+1. **`ADR-0006` Layer 1 确定性 `prd.mjs`（Phase 2；最高优）**：ADR-0006 已按两轮独立 Critic 修订到 r3（strict PRD + `acceptanceCriteria[].check`、`prd_check` 三可选字段、按序重放 `validatePrdLedger`、Observation v1 以实际 Git 复核 + 文件哈希重算、自定 `omd.gate-report.v1`）；**不再称与 `dsh-doublecheck` “同构”**（仅参考其机器可读报告思路，未审源码）。待 Critic 复核 + 用户二次签批后再进主仓实施。
 2. **DSH `0.3.0 stable` 发布预飞行 + `ADR-0007`（Phase 4，`S6丙`）**：`0.9.2` 拟硬切换至 `>=0.3.0-rc.4 <0.4.0-0` 与 Node `^24.22.3 || >=26.13.1`（禁锁 `<25`）；一旦 `0.3.0 stable` 发布即重跑 `preflight-host.mjs --e2e` 并复核 `ADR-0004` PTC 测量矩阵。
 3. **`dsh-standards` 开发/CI 试跑（`REUSE-015`）**：在 Phase 4 分支执行只读 `npx dsh-standards check/compat/skill/tool`，记录误报/采纳情况（仅非官方辅助参考，不自动作为阻断门）。
 4. **`dsh-memento`（`REUSE-002`，`P6甲` 暂缓）**：`S6丙` 后虽消除 `rc.3` 错位，但 `node <25` 硬冲突、3.80 MB 体积与 `ASI06`/加密边界仍未解；维持暂缓。

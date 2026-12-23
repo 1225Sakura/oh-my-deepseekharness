@@ -1,5 +1,7 @@
 # PROPOSAL-0003：Evidence Contract Stage C（v3：暂停纯提示词试验，转向 Layer 1 确定性优先）
 
+> **历史归档（2026-12-23）**：本提案的旧门槛/“8/8”表述已被 [ADR-0006 r3](../decisions/ADR-0006-evidence-contract-layer1-deterministic.md) 的 D1 / D7 取代；当前口径只按 ADR-0006 r3。
+
 - **Status**：**paused (v3 — 2026-12-22 按 `O4甲` 暂停 8M-token 纯提示词 Stage C；转向 Layer 1 确定性 Code Grader 优先，零运行时改动)**
 - **Owner**：lead　**初稿**：2026-12-21　**修订**：2026-12-22（v3 原地修订，遵循 `charter §7` 单提案 ≤2 份文档收敛闸）
 - **依据**：[Stage B 报告](../audits/2026-12-21-evidence-contract-stage-b.md)（B0 32/40、C 40/40）、[PROPOSAL-0001](PROPOSAL-0001-evidence-contract-v0.md)、[charter §5](../charter.md#5-自研双钥匙审批d3g1)、`EV-28/31/32/33/38/39`
