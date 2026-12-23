@@ -4,7 +4,7 @@
 > 已定盘用户决策：**`D1=C / D2=H1 / D3=G1`**、`O1甲–O6甲`、`P1甲–P7甲`、**`S1甲–S5甲 + S6丙 + S7甲 + S8甲`**。
 > 边界（`S8甲`）：**本文件仅为文档定盘产物，零仓库拉取、零运行时代码改动、零 `package.json` 修改**；所有工程实施均在主仓回迁后逐阶段开独立分支推进并二次签批高风险闸口。
 >
-> **执行状态（2026-12-23，用户「按推荐」X1=A）**：**Phase 0 已执行** —— 24 篇文档回迁 + Phase 0 七项完成；`npm test` **62 files / 631 tests passed**；**HOST-004 5/5 verified**（#1 初测 FAIL→修 leaf-guard this 绑定→复测 PASS）。Phase 1/2/3/4 **未实施**；ADR-0006 Critic **REVISE**；X4=甲 接受 ADR-0003 的 Phase 3 范围（未执行）；X5=甲 SemVer 终裁 **0.10.0**（下文 `0.9.2` 是里程碑旧工作名）。详见 [Phase 0 + HOST-004 审计卡](audits/2026-12-23-phase0-host004.md) / EV-46。
+> **执行状态（2026-12-23 最新）**：**Phase 0 已执行**（EV-46）；**Phase 2 已实施** —— 用户二次签批后，commit `6fbf353`，`npm test` **63 files / 651 tests passed**，schema 6,085→6,367（净 +282），见 [Phase 2 实施报告](audits/2026-12-23-phase2-adr0006-implementation.md) / EV-52。**Phase 1、3、4 尚未实施**；ADR-0006 r5 已 Accepted/Implemented；X4=甲 接受 ADR-0003 的 Phase 3 范围（未执行）；X5=甲 SemVer 终裁 **0.10.0**（下文 `0.9.2` 是里程碑旧工作名）。最早的 Phase 0 记录见 [Phase 0 + HOST-004 审计卡](audits/2026-12-23-phase0-host004.md) / EV-46。
 
 ## 战略定位：4 条护城河 vs 5 项非目标
 
