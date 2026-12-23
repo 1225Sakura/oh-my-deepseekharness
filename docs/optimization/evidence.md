@@ -54,6 +54,7 @@
 | EV-47 | 2026-12-23 独立 Critic 复核 ADR-0006（只读；用测试同款 mock 复测 schema） | B | 裁决 **REVISE**：8 阻断项（预算实为 415 chars 非 1,500B；全可选字段仍 fail-open；Observation/criteriaRevision 合约未定义；status warnings 冲突；architectVerify 可自签；gate-report 未定义；验收不可证伪等） | [Critic 审计卡](audits/2026-12-23-adr0006-critic.md) | Critic 是独立 subagent 不是安全审计；未运行 npm test；ADR 修订后需二次签批 |
 | EV-48 | 2026-12-23 独立 Critic 对 ADR-0006 r2 复审（只读 d5d699b；重测 24 工具 6085/6500 → 余 415） | B | 裁决 **REVISE**：B1/B2/B4/B6 主体解决；剩余 R1 expected 值无 PRD 来源 + hash 未重算；R2 strict prd_check 未以实际 Git 复核 Observation；R3 台账重放缺初值；R4 枚举/verdict/H-12 映射矛盾；R5 encodeURIComponent 文件名 Windows 不安全；R6 roadmap/ecosystem 旧门未同步 | [Critic r2 复审卡](audits/2026-12-23-adr0006-critic-r2.md) | 同一位 Critic 非安全审计；未跑测试；作者已出 r3 待复核 |
 | EV-49 | 2026-12-23 独立 Critic 对 ADR-0006 r3 复审（只读 f9df2ca；重测预算 24 工具 6085/6500 → 415） | B | 裁决 **REVISE**：R1/R3/R5/R6 已解决，R2/R4 主体解决；新阻断 N1 `GIT_HEAD_CHANGED` 复验死锁、N2 strict amend 后 `check` 更新未定义、N3 branch 全名/短名、N4 S28 归类 / 顶层并集 / 重复 id MALFORMED / GIT_HEAD_CHANGED 无验收行 | [Critic r3 复审卡](audits/2026-12-23-adr0006-critic-r3.md) | 只读未跑测试；作者已按 N1–N4 出 r4 |
+| EV-50 | 2026-12-23 独立 Critic 对 ADR-0006 r4 复审（只读 ec02529；预算口径无问题） | B | 裁决 **REVISE**：N1–N4 已落实；新阻断 N5：fresh `prd_check` 覆写 verification 时旧 `architectVerified:true` 未清 → HEAD 变化后 gateReport 可跳过重新签字直接 pass | [Critic r4 复审卡](audits/2026-12-23-adr0006-critic-r4.md) | 只读未跑测试；作者已另出 r5（N5 + 非阻断小修） |
 
 ## 检索记录与限制
 
