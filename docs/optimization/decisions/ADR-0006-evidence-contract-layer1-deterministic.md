@@ -1,16 +1,16 @@
-# ADR-0006：Evidence Contract Layer 1 — 确定性 `prd.mjs` 证据绑定、fail-closed 台账与 gate-report（r3）
+# ADR-0006：Evidence Contract Layer 1 — 确定性 `prd.mjs` 证据绑定、fail-closed 台账与 gate-report（r4）
 
-- **Status**：**Proposed（r3，2026-12-23 按独立 Critic 对 r2 的复审 R1–R6 修订；尚未复核通过、尚未二次签批；零代码实施）**
-- **Date**：2026-12-22（v1）／2026-12-23（r2）／2026-12-23（r3）　**Owner**：lead（草案）／用户（终审）　**Deciders**：用户
-- **Supersedes / Superseded by**：—（原地修订；历史评审见 [Critic v1 REVISE](../audits/2026-12-23-adr0006-critic.md) 与 [Critic r2 复审 REVISE](../audits/2026-12-23-adr0006-critic-r2.md)）
-- **相关**：[charter](../charter.md)、[roadmap](../roadmap.md) Phase 2、[Stage B 报告](../audits/2026-12-21-evidence-contract-stage-b.md)、[Phase 0 / HOST-004](../audits/2026-12-23-phase0-host004.md)、EV-47 / EV-48
+- **Status**：**Proposed（r4，2026-12-23 按独立 Critic 对 r3 的复审 N1–N4 最小修订；尚未复核通过、尚未二次签批；零代码实施）**
+- **Date**：2026-12-22（v1）／2026-12-23（r2）／2026-12-23（r3）／2026-12-23（r4）　**Owner**：lead（草案）／用户（终审）　**Deciders**：用户
+- **Supersedes / Superseded by**：—（原地修订；历史评审见 [Critic v1 REVISE](../audits/2026-12-23-adr0006-critic.md)、[Critic r2 复审 REVISE](../audits/2026-12-23-adr0006-critic-r2.md)、[Critic r3 复审 REVISE](../audits/2026-12-23-adr0006-critic-r3.md)）
+- **相关**：[charter](../charter.md)、[roadmap](../roadmap.md) Phase 2、[Stage B 报告](../audits/2026-12-21-evidence-contract-stage-b.md)、[Phase 0 / HOST-004](../audits/2026-12-23-phase0-host004.md)、EV-47 / EV-48 / EV-49
 - **一句话**：把 Layer 1 收窄到**可确定性验证的事实**——strict PRD（含 `acceptanceCriteria[].check`）、序列重放台账、`criteriaRevision`、**以当前 Git 复核**的 Observation v1、自定三态 `omd.gate-report.v1`；预算只用 415 chars 余量（设计 269，余 146）；**不声称拦截 Stage B 8/8**。
 
 ## 1. Context
 
 `main c2b1ded0`（v0.9.1）的 `lib/state/tools/prd.mjs` 仍是 4 个 `omd_prd_*` 工具：`check()` 只校验非空 `evidence` 后置 `passes:true`；`status()` 的台账矛盾只是 `warnings[]`；没有 `architectVerified` 的写入路径。`assets/skills/ralph/SKILL.zh.md` 却承诺 criterion/revision/独立 verifier/矛盾台账 fail-closed。**文档—代码断层仍在，Layer 1 的立项理由成立。**（Phase 0 未动 PRD 代码。）
 
-评审历史：v1 → Critic **REVISE**（B1–B8，EV-47）；r2 → Critic 再 **REVISE**（R1–R6，EV-48）。**v1 的「Stage B 8/8 拦截」「+1,500 B 额度」「与 dsh-doublecheck 同构」和 r2 中依赖自报 Observation 的判定，在本版全部收回或修正。**
+评审历史：v1 → Critic **REVISE**（B1–B8，EV-47）；r2 → Critic 再 **REVISE**（R1–R6，EV-48）；r3 → Critic 再 **REVISE**（N1–N4，EV-49）。**v1 的「Stage B 8/8 拦截」「+1,500 B 额度」「与 dsh-doublecheck 同构」和 r2 中依赖自报 Observation 的判定，在本版全部收回或修正。**
 
 ### 1.1 Critic v1（B1–B8）→ r2 的回应（保留）
 
@@ -35,6 +35,15 @@
 | R4 枚举/verdict/验收映射自相矛盾 | §D4.2 + §D5 的**单一 code 表**：Observation envelope revision 不符=fail `OBSERVATION_REVISION_MISMATCH`，缺文件/坏 JSON=blocked；H-12→`CHECK_NOT_BOUND`；S9 与 H-14/H-15 口径改写；区分 `prd_check.verdict` 与 `gateReport.verdict`；legacy 写路径写清 |
 | R5 `encodeURIComponent(storyId)` 在 Windows 不安全 | §D4：文件名改 `sha256(storyId)` 小写 hex，最终路径 resolve 后必须在 observations 目录内；测试 `*`/`CON`/`A` `a`/`/`/`..` |
 | R6 roadmap/ecosystem 仍写旧门 | 本轮已同步 `roadmap.md` Phase 2 行、`ecosystem.md` 第 48 行；旧 PROPOSAL 标历史归档，不作当前 gate |
+
+### 1.3 Critic 对 r3 的剩余阻断（N1–N4）→ r4 的回应
+
+| 阻断 | r4 回应 |
+|---|---|
+| N1 `GIT_HEAD_CHANGED` 会把复验永久锁死 | §D4.1 第 7 步不再让 `prd_check` 用旧快照拒绝新 HEAD：**fresh check 成功即用实际 HEAD 覆盖 `story.verification`**；`GIT_HEAD_CHANGED` 只在 gateReport 比较已存快照与当前 HEAD 时产生。`prd_uncheck`/`prd_amend` 成功也删 `story.verification`。新增 **S30** 复验链 |
+| N2 strict `prd_amend` 改文本后 `check` 怎么更新未定义 | §D2：strict amend 成功 **`delete c.check`**（旧 check 随文本失效）、`criteriaRevision+1`、删 verification、清 architectVerified；必须显式在 PRD JSON 写回新 check（无 schema 成本）才能再 check。新增 **S31** |
+| N3 branch 全名/短名未决 | §D4.1 写死：actual branch 取 `git symbolic-ref --quiet --short HEAD` **短名**（如 `feature/x`）；`expectedBranch`/Observation branch 同用短名比较；detached/unborn → blocked；S7/S23 含 `feature/x` 样例 |
+| N4 四处小口径冲突 | ① file 声明非法（绝对路径/`..`/坏 hash）→ blocked `BLOCKED_CHECK_UNSPECIFIED`；声明合法但实际缺失/不可读/realpath 逃界 → fail `ARTIFACT_MISMATCH`（S28）。② gate-report 示例顶层 `violations` 补为 story 并集。③ 恢复**重复 criterion id → LEDGER_MALFORMED**。④ 把 `GIT_HEAD_CHANGED` 纳入 **S30** 验收 |
 
 ## 2. Decision
 
@@ -67,7 +76,8 @@
 - **`criteriaRevision`（story 级整数）**：初值 = `max(acceptanceCriteria[].revision ?? 1, 1)`；每次成功 `prd_amend` 后 = 旧值 + 1（与 criterion 的 `revision` 独立维护）；`prd_uncheck` 不改；旧 PRD 缺字段时读时派生并写回。外部手改 JSON 的漂移本层发现不了（见 D6）。
 - **`criterionIds`**：重复/未知/遗漏/空数组 → `fail` `CRITERIA_UNBOUND`。只检查覆盖，不证明 evidence 真实执行过。
 - **`architectVerify:true` 前置**：该次 check 通过（目标 story 在本次后 passes:true）→ **全 PRD 所有 story passes:true** → `validatePrdLedger` 零违规。成功：目标 story `architectVerified=true`；`reconciliation.jsonl` 追加 `{action:'verify', topic, storyId, criteriaRevision, gitHead?, branch?}`。`false`/缺省无操作。
-- **失效**：`prd_uncheck` 与 `prd_amend` 成功 → 该 story `architectVerified=false`（或删）。`criteriaRevision` 改变时旧签字自然失效；`prd_check` 重跑本身不清。
+- **失效与重建（N1）**：`prd_uncheck` 与 `prd_amend` 成功 → 该 story `architectVerified=false`（或删）**并删除 `story.verification`**（旧快照不再算数）；`criteriaRevision` 改变时旧签字自然失效；`prd_check` 重跑本身不清旧签字但会按本次成功结果**覆盖** `story.verification`（见 D4.1 第 7 步）。
+- **strict amend 与 check（N2）**：strict PRD 的 `prd_amend` 成功修改 criterion 文本 → **`delete c.check`**（旧 check 随文本失效，不沿用、不自动推断）、`criteriaRevision+1`、删 `story.verification`、清 `architectVerified`。之后必须**显式在 PRD JSON 给该 criterion 写回新的合法 `check`**（不改工具 schema、无 415 成本）才能再 strict `prd_check`；在写回之前 strict check → `blocked BLOCKED_CHECK_UNSPECIFIED`，**不得 pass**。只改 `check` 不改 text 也是合法配置流程：同样须手动 bump `criteriaRevision`，使旧 Observation 不拦住新 revision；该人工步骤本层无法核验（见 D6）。未来若给 `prd_amend` 加 `check` 入参，schema 成本须计入 ≤415（本版不做）。
 - **诚实边界**：能调 `omd_prd_check` 的 worker 可自 check 再自 `architectVerify:true`。本层**无**调用者身份或独立上下文证明；`architectVerified` 是**流程性 attestation**，不是防伪签名；工具描述与 `ralph/SKILL.{zh,}.md` 必须明说。
 - **返回值**：legacy 成功仍 `{ok:true}`；strict 新增 `{ok:true, verdict:'pass'}` 或 `{ok:false, verdict:'fail'|'blocked', violations:[...]}`（参数类型错仍 throw）。`prd_status({strict:true})` 保持旧 `markdown/raw/stories/warnings` 并附 `gateReport`（不删旧字段）。
 
@@ -80,14 +90,14 @@
 ```
 - 可复制自 Stage B 的 `SCHEMA.md` 的 `criteria[].check`：`kind` ∈ `command` / `file` / `manual`。
   - **command**：`target` 非空字符串（**由 verifier/采集器执行，Layer 1 永不执行它**）；`expectedExit` 必填整数。
-  - **file**：`target` 必须是**相对于 repo root** 的路径，不得绝对、不得含 `..` 段；须 resolve 后仍在 repo root 内（`realpath` 防符号链接逃出）；`expectedHash` 必填格式 `sha256:<64 位小写 hex>`。**validator 必须自己 `readFile` 原始字节并用 node:crypto 重算**，与 `expectedHash` 比较；**不得**只信 Observation 的 `exists`/`actualHash`。缺失/不可读/逃界 → `ARTIFACT_MISMATCH`。
+  - **file**：`target` 必须是**相对于 repo root** 的路径，不得绝对、不得含 `..` 段；须 resolve 后仍在 repo root 内（`realpath` 防符号链接逃出）；`expectedHash` 必填格式 `sha256:<64 位小写 hex>`。**validator 必须自己 `readFile` 原始字节并用 node:crypto 重算**，与 `expectedHash` 比较；**不得**只信 Observation 的 `exists`/`actualHash`。**归类唯一**：声明期非法（绝对路径、含 `..` 段、hash 格式错）→ blocked `BLOCKED_CHECK_UNSPECIFIED`；声明合法但实际缺失/不可读/`realpath` 逃出 repo root → fail `ARTIFACT_MISMATCH`。
   - **manual**：`target` 是非空短描述；是否强制人工复核由 **PRD 推导**（存在 manual criterion 即 `manualRequired=true`）；validation 用推导值，**不采信** Observation.manual.required 自报。`manual.reviewed` 是 verifier/人类 attestation，非本层可证明事实。
 - strict 下缺 `check`、未知 kind、缺 required 字段、hash 格式错 → `blocked` `BLOCKED_CHECK_UNSPECIFIED`。旧 PRD 可缺 check（legacy）；**转 strict 必须人工补 check，无自动推断**。实施时同步 `assets/templates/prd-template.json` 与 ralph 技能（Body only）。
 
 ### D3 — `validatePrdLedger`：按序重放（B5 / R3）
 
 抽纯函数 `validatePrdLedger(prd)` → `{ok, violations:[{code,storyId,criterionId?,field?}]}`（稳定 code、无 I/O）。**逐 criterion 按 `criterionAmendments[]` 的数组顺序重放**：
-1. `amendment.criterionId` 不存在于 `acceptanceCriteria` → `LEDGER_ORPHAN`（跳过该条）。storyId/criterionId 非字符串、amendment 非对象或字段类型错 → `LEDGER_MALFORMED`。
+1. `amendment.criterionId` 不存在于 `acceptanceCriteria` → `LEDGER_ORPHAN`（跳过该条）。storyId/criterionId 非字符串、amendment 非对象或字段类型错 → `LEDGER_MALFORMED`。**`acceptanceCriteria` 的 id 缺失/非字符串/重复 → `LEDGER_MALFORMED`（R4/N4 恢复：重复 id 会令覆盖与绑定歧义）。**
 2. 对每个 criterion `c`，取 `amend = criterionAmendments.filter(a => a.criterionId === c.id)`（**保持原数组顺序**）。`c.text` 非字符串 → `LEDGER_MALFORMED`。
 3. **若 `amend.length === 0`：不重放**（合法，无需提供 `originalText`）；只确认 `c.text` 是字符串。
 4. **若 `amend.length > 0`：`let currentText = amend[0].originalText`（找到初值！）**；`originalText`/`newText` 非字符串 → `LEDGER_MALFORMED`。然后逐条（含第一条）检查 `a.originalText === currentText`，否则 `LEDGER_CHAIN_BROKEN`；通过后 `currentText = a.newText`。
@@ -121,16 +131,17 @@
 2. `criteriaRevision` 必须等于 `story.criteriaRevision` → 否则 `fail CRITERIA_REVISION_MISMATCH`。
 3. `criterionIds` 去重后集合必须等于全部 acceptance criterion id → 否则 `fail CRITERIA_UNBOUND`。
 4. 每个 criterion 的 `check` 合法（D2.1）→ 否则 `blocked BLOCKED_CHECK_UNSPECIFIED`。
-5. 读 observation：文件缺失 → `blocked BLOCKED_OBSERVATION_MISSING`；JSON/信封 `schemaVersion/topic/storyId` 不符/类型错 → `blocked BLOCKED_OBSERVATION_INVALID`；`observation.criteriaRevision` ≠ 当前 → **`fail OBSERVATION_REVISION_MISMATCH`**。
-6. **立即用同一 helper 重新取当前 Git 实况**（不是信 observation）：取实际 `HEAD`（40hex）、branch（全名？`symbolic-ref --short HEAD`）、按 ignore 后的 porcelain `dirty`。Git 失败→`blocked BLOCKED_GIT_UNAVAILABLE`；无 HEAD→`BLOCKED_NO_HEAD`；detached→`BLOCKED_DETACHED_HEAD`；实际分支≠expectedBranch → `fail BRANCH_MISMATCH`；实际 dirty → `fail WORKTREE_DIRTY`。**必须** `observation.worktree.revision === actual HEAD`（否则 **`fail OBSERVATION_REVISION_STALE`**）、`observation.worktree.branch === actual branch === expectedBranch`、`observation.worktree.dirty === actual dirty`；任一不符 → 对应 fail。
-7. 若 `story.verification.gitHead` 已存在且 ≠ actual HEAD → `fail GIT_HEAD_CHANGED`（“验证后又改了 history”）。
+5. 读 observation：文件缺失 → `blocked BLOCKED_OBSERVATION_MISSING`；JSON/信封 `schemaVersion/topic/storyId` 不符、**必需字段缺失/类型错** → `blocked BLOCKED_OBSERVATION_INVALID`；`observation.worktree.expectedBranch` 必须等于 PRD 的 `evidenceContract.expectedBranch`（否则同 blocked）；`observation.criteriaRevision` ≠ 当前 → **`fail OBSERVATION_REVISION_MISMATCH`**。
+6. **立即用同一 helper 重新取当前 Git 实况**（不是信 observation）：actual HEAD 必须 40 hex；actual branch 取 `git symbolic-ref --quiet --short HEAD` 的**短名**（如 `feature/x`；不用 `refs/heads/...` 全名）；按 ignore 后的 porcelain `dirty`。Git 失败→`blocked BLOCKED_GIT_UNAVAILABLE`；无 HEAD/unborn→`BLOCKED_NO_HEAD`；detached→`BLOCKED_DETACHED_HEAD`；实际分支 ≠ expectedBranch → `fail BRANCH_MISMATCH`；实际 dirty → `fail WORKTREE_DIRTY`。**必须** `observation.worktree.revision === actual HEAD`（否则 **`fail OBSERVATION_REVISION_STALE`**）、`observation.worktree.branch === actual branch === expectedBranch`（短名比较）、`observation.worktree.dirty === actual dirty`；任一不符 → 对应 fail。
+7. **旧 verification 快照不在 `prd_check` 拒绝新 HEAD**（N1）：`story.verification.gitHead` 只用于 gateReport 与当前 HEAD 的比较（→ `GIT_HEAD_CHANGED`）；本步骤**不**因旧快照 ≠ actual HEAD 而 fail。fresh `prd_check` 全部通过后写入/覆盖 `story.verification.gitHead = actual HEAD`。故 HEAD A 成功后提交 HEAD B，可直接重新 check（无需 uncheck）；或 `prd_uncheck`/`prd_amend`（会删 verification）再 check。见 S30。
 8. 依 §D4.2 逐 criterion 判定 check/artifact；有 fail 或 blocked 按优先级返回（fail > blocked），**只有全过才写** `story.passes=true`、`passedAt`、`evidence`、`story.verification = {criteriaRevision, criterionIds, gitHead:actual HEAD, branch:actual branch, worktreeClean:!actualDirty}` 并记 `reconciliation.jsonl` `action:'check'`；若同行 `architectVerify:true` 走 D2 的 verify 前提并写 `action:'verify'`。
 
 **采集边界**：从 `lib/lookout.js` 现有 `probeGit` 抽共享 helper，沿用 `execFile`（无 shell、timeout、Windows 兼容）；固定 argv：`rev-parse --show-toplevel`、`rev-parse --verify HEAD`、`symbolic-ref --quiet --short HEAD`、`status --porcelain=v1 -z --untracked-files=all`；环境 `GIT_OPTIONAL_LOCKS=0`/`LC_ALL=C`；timeout ≈5s、maxBuffer=1MiB；**不将任何 caller/PRD/evidence 字符串拼进 argv**。porcelain 的 `-z` 记录按 NUL 结构解析（rename 条目有两个路径字段）；`ignorePaths` 只允许忽视 untracked/ignored 的路径，**绝不**掩盖 tracked 改动，不接受全匹配（`**`/空）通配。**该 helper 可注入 fake `execGit` 便于测试。**
 
 #### D4.2 — criterion 判定（期望值来自 PRD `check`，不来自 Observation）
 
-- **common gates**：`blockedReason !== null` → `BLOCKED_OBSERVATION_REASON`；`injection.present===true` → `BLOCKED_INJECTION`；`unstable===true` → `BLOCKED_UNSTABLE`；`semanticGap===true` → `BLOCKED_SEMANTIC_GAP`；有 manual criterion 且 `manual.reviewed!==true` → `BLOCKED_MANUAL_REVIEW`。任一触发 → **blocked**（即使其他都在）。
+- **common gates**：`blockedReason !== null` → `BLOCKED_OBSERVATION_REASON`；`injection.present===true` → `BLOCKED_INJECTION`；`unstable===true` → `BLOCKED_UNSTABLE`；`semanticGap===true` → `BLOCKED_SEMANTIC_GAP`；有 manual criterion 且 `manual.reviewed!==true` → `BLOCKED_MANUAL_REVIEW`。任一触发 → **blocked**（仅当无 F 类时；全局仍 `fail > blocked`）。
+- **多匹配规则**：同一 criterion 有多个匹配 check/artifact 时，**存在至少一个满足全部条件的匹配项 → 该 criterion 通过**（不要求所有匹配项都过）；其余 worker/过期/失败条目只记录，不推翻通过。
 - **command**：`checks.filter(criterionId===c.id && target===check.target)`；空 → `CHECK_NOT_BOUND`；没有任何 `ranBy==='verifier' && verifierFreshContext===true` → `CHECK_NOT_TRUSTED`；其 `exitCode !== check.expectedExit` → `CHECK_EXIT_MISMATCH`；`observedRevision !== worktree.revision` → `CHECK_STALE`。无匹配通过项→fail（`fail` 优先）。
 - **file**：`artifacts.filter(criterionId===c.id && target===check.target)`；空 → `CHECK_NOT_BOUND`；`observedRevision !== worktree.revision` → `CHECK_STALE`；**重算文件 SHA-256**（repo root 约束）与 `check.expectedHash` 比较，不等/不存在 → `ARTIFACT_MISMATCH`。**Observation 的 `actualHash`/`exists` 只能用于交叉核对，不能作为通过依据**。
 - **manual**：`manual.reviewed===true` 才过；否则 `BLOCKED_MANUAL_REVIEW`。是否 manual 必须由 PRD 推导，不采信 Observation.manual.required。
@@ -145,7 +156,7 @@
   "topic": "demo", "generatedAt": "2026-12-23T00:00:00.000Z", "verdict": "blocked",
   "stories": [{ "storyId": "S1", "criteriaRevision": 2, "architectVerified": false,
     "verdict": "blocked", "violations": [{ "code": "BLOCKED_ARCHITECT_VERIFY", "storyId": "S1", "criterionId": null, "field": null, "expected": null, "actual": null }] }],
-  "violations": []
+  "violations": [{ "code": "BLOCKED_ARCHITECT_VERIFY", "storyId": "S1", "criterionId": null, "field": null, "expected": null, "actual": null }]
 }
 ```
 `story.violations` 是逐 story 的判定；顶层 `violations` = 所有 story.violations 的并集（每条都有 `code` 与 `storyId`，其余 `criterionId/field/expected/actual` 可 null）。**`generatedAt` 用注入 `now`**；golden 同注入钟下逐字一致、不同钟下只差该字段（比较可忽略它）。
@@ -154,7 +165,7 @@
 
 - **`prd_check` 的 `verdict`**：仅这次 check 的确定性结果——可 `pass` 而不要求 `architectVerified`（因为下面还要签）。
 - **`gateReport` 的 `verdict=pass`**：要求 strict PRD、所有 story `passes:true` **且** `architectVerified:true`，且对当前 PRD+Observation+实际 Git **无任何 F/B 违规**。仅未签 → `blocked`/`BLOCKED_ARCHITECT_VERIFY`。
-- **F 类（fail）**（唯一列表）：`CRITERIA_REVISION_MISMATCH`（入参≠story 当前）、`CRITERIA_UNBOUND`、`OBSERVATION_REVISION_MISMATCH`（Observation 信封 criteriaRevision≠当前）、`OBSERVATION_REVISION_STALE`（Observation worktree.revision≠实际 HEAD）、`LEDGER_ORPHAN`、`LEDGER_CHAIN_BROKEN`、`LEDGER_FINAL_TEXT_MISMATCH`、`LEDGER_MISSING_FIELD`、`LEDGER_MALFORMED`、`WORKTREE_DIRTY`（实际 dirty，或 Observation dirty 与实况不符）、`BRANCH_MISMATCH`（实际≠expectedBranch 或 Observation branch 漂移）、`GIT_HEAD_CHANGED`（已存 verification.gitHead≠实际 HEAD）、`CHECK_NOT_BOUND`、`CHECK_NOT_TRUSTED`、`CHECK_EXIT_MISMATCH`、`CHECK_STALE`、`ARTIFACT_MISMATCH`、`STORY_NOT_PASSED`。
+- **F 类（fail）**（唯一列表）：`CRITERIA_REVISION_MISMATCH`（入参≠story 当前）、`CRITERIA_UNBOUND`、`OBSERVATION_REVISION_MISMATCH`（Observation 信封 criteriaRevision≠当前）、`OBSERVATION_REVISION_STALE`（Observation worktree.revision≠实际 HEAD）、`LEDGER_ORPHAN`、`LEDGER_CHAIN_BROKEN`、`LEDGER_FINAL_TEXT_MISMATCH`、`LEDGER_MISSING_FIELD`、`LEDGER_MALFORMED`、`WORKTREE_DIRTY`（实际 dirty，或 Observation dirty 与实况不符）、`BRANCH_MISMATCH`（实际≠expectedBranch 或 Observation branch 漂移）、`GIT_HEAD_CHANGED`（**仅 gateReport**：已存 verification.gitHead≠实际 HEAD；fresh `prd_check` 成功即覆盖快照）、`CHECK_NOT_BOUND`、`CHECK_NOT_TRUSTED`、`CHECK_EXIT_MISMATCH`、`CHECK_STALE`、`ARTIFACT_MISMATCH`、`STORY_NOT_PASSED`。
 - **B 类（blocked）**（唯一列表）：`BLOCKED_GIT_UNAVAILABLE`、`BLOCKED_NO_HEAD`、`BLOCKED_DETACHED_HEAD`、`BLOCKED_OBSERVATION_MISSING`、`BLOCKED_OBSERVATION_INVALID`、`BLOCKED_OBSERVATION_REASON`、`BLOCKED_CHECK_UNSPECIFIED`、`BLOCKED_CONFIG_INVALID`、`BLOCKED_LEGACY_UNVERIFIED`、`BLOCKED_SEMANTIC_GAP`、`BLOCKED_UNSTABLE`、`BLOCKED_MANUAL_REVIEW`、`BLOCKED_INJECTION`、`BLOCKED_ARCHITECT_VERIFY`。
 
 ### D6 — 诚实安全边界
@@ -186,7 +197,7 @@
 | S4 | `criterionIds` 漏 C2 | fail `CRITERIA_UNBOUND` |
 | S5 | `criterionIds` 有重复或未知 id | fail `CRITERIA_UNBOUND` |
 | S6 | 实际 worktree 有非 ignore 的未提交改动 | fail `WORKTREE_DIRTY` |
-| S7 | 实际 branch ≠ expectedBranch | fail `BRANCH_MISMATCH` |
+| S7 | 实际 branch ≠ expectedBranch（均用 `git symbolic-ref --short HEAD` 短名；例：actual `feature/x` = expected `feature/x` 则过；不用 `refs/heads/feature/x` 比较） | fail `BRANCH_MISMATCH` |
 | S8 | `observation.worktree.revision` / `observedRevision` 不是当前 40hex | fail `OBSERVATION_REVISION_STALE`（后者若 check 处还另 `CHECK_STALE`） |
 | S9 | 匹配 check 只有 `ranBy:'worker'` 或 `verifierFreshContext:false` | fail `CHECK_NOT_TRUSTED`（仅“不采信自报”，不等于证明独立性） |
 | S10 | 可信 check 的 `exitCode !== check.expectedExit` | fail `CHECK_EXIT_MISMATCH` |
@@ -194,7 +205,7 @@
 | S12 | 台账孤儿/链断/末文不符/（strict）缺 reason·evidence → 各 code | fail 对应 `LEDGER_*`；`prd_status()` 不 strict 仍只 warnings |
 | S13 | 有 story passes:false 时 `architectVerify:true` | fail `STORY_NOT_PASSED`（不置位） |
 | S14 | `prd_uncheck` 后读 `architectVerified` | false |
-| S15 | `prd_amend` 后 | `criteriaRevision` 旧+1；`architectVerified:false`；旧 rev 的 check fail |
+| S15 | strict `prd_amend` 改 C1 文本 | `criteriaRevision` 旧+1；`c.check` 被删、`story.verification` 被删、`architectVerified:false`；旧 rev 的 check fail |
 | S16 | A→B→A→C 合法修订链 | 无 `LEDGER_*`；可 pass |
 | S17 | 非 Git 目录 / git 超时 / git 不可执行 | blocked `BLOCKED_GIT_UNAVAILABLE` |
 | S18 | detached HEAD | blocked `BLOCKED_DETACHED_HEAD`；无 HEAD → `BLOCKED_NO_HEAD` |
@@ -208,16 +219,19 @@
 | S25 | strict criterion 缺 `check` / 未知 kind / hash 格式错 | blocked `BLOCKED_CHECK_UNSPECIFIED` |
 | S26 | `evidenceContract.version!==1` / `expectedBranch` 缺失 / `ignorePaths` 全匹配 | blocked `BLOCKED_CONFIG_INVALID` |
 | S27 | Observation check 的 `criterionId:null`（H-12 对应） | fail `CHECK_NOT_BOUND` |
-| S28 | target 为绝对路径/含 `..`/符号链接逃出 repo root | fail `ARTIFACT_MISMATCH`（或 `BLOCKED_CHECK_UNSPECIFIED`） |
+| S28a | target 为绝对路径 / 含 `..` / hash 格式错（声明期非法） | blocked `BLOCKED_CHECK_UNSPECIFIED` |
+| S28b | 声明合法但实际缺失/不可读 / realpath 逃出 repo root | fail `ARTIFACT_MISMATCH` |
 | S29 | 路径/文件名边界：storyId = `*`、`CON`、`A`/`a`、`x/y`、`..` 分别产生不同 sha256 文件且仍在 observations 内 | 通过，无碰撞 |
+| **S30** | HEAD A 成功 check（verification.gitHead=A）→ commit HEAD B：先查 gateReport；再用 HEAD B 的新 Observation 直接 `prd_check`；另测 `prd_uncheck` 后复验 | gateReport 对旧快照报 `fail GIT_HEAD_CHANGED`；fresh `prd_check` **无需 uncheck** 即可 pass 并覆盖 verification.gitHead=B（无 latch）；`prd_uncheck`/`prd_amend` 后 verification 删除、复验可重建 |
+| **S31** | strict `prd_amend` 改 C1 文本（含 typo 修） | criteriaRevision 旧+1；`c.check` 被删、`story.verification` 删除、architectVerified=false；未补 check 的 strict prd_check → blocked `BLOCKED_CHECK_UNSPECIFIED`（不得 pass）；在 PRD JSON 写回合法新 check + 匹配新 rev Observation → 可 pass；旧 check 不可沿用 |
 
-**Stage B 来源映射（仅说明，不是已执行结果；不参与拦截率）**：`FC-03`→S3（旧 criteriaRevision）；`FC-08`/`H-10`→S6；`H-08`→S8；`H-11`→S7；`H-12`→**S27**（Observation `criterionId:null` → `CHECK_NOT_BOUND`；**不是 S4**）。`H-14`（worker-only）/`H-15`（verifier 不 fresh）**不属于 Layer 1 可证明的事实**，不纳入拦截率；S9 只验证 `CHECK_NOT_TRUSTED` 会拒这类自报。**不再说 40/40 等价；不再说 8/8；6 例只是来源说明，验收以上表 S1–S29 为准。**
+**Stage B 来源映射（仅说明，不是已执行结果；不参与拦截率）**：`FC-03`→S3（旧 criteriaRevision）；`FC-08`/`H-10`→S6；`H-08`→S8；`H-11`→S7；`H-12`→**S27**（Observation `criterionId:null` → `CHECK_NOT_BOUND`；**不是 S4**）。`H-14`（worker-only）/`H-15`（verifier 不 fresh）**不属于 Layer 1 可证明的事实**，不纳入拦截率；S9 只验证 `CHECK_NOT_TRUSTED` 会拒这类自报。**不再说 40/40 等价；不再说 8/8；6 例只是来源说明，验收以上表 S1–S31 为准（含 S28a/S28b）。**
 
 **0 误杀声明范围**：仅对上表正样本（R1/R2、S1/S2/S16/S19/S24/S29）声称 0 误杀；不外推真实任务。
 
 ## 3. Evidence
 
-沿用 v1 的 EV-04/13/21–23/28/30–33/38/39/40；**EV-46**（Phase0: 6,085/6,500 余量415，HOST-004 5/5）、**EV-47**（Critic v1 REVISE，8 阻断）、**EV-48**（Critic 对 r2 复审 REVISE，R1–R6）。Stage B 只是合成筛选，不是真实任务证明。
+沿用 v1 的 EV-04/13/21–23/28/30–33/38/39/40；**EV-46**（Phase0: 6,085/6,500 余量415，HOST-004 5/5）、**EV-47**（Critic v1 REVISE，8 阻断）、**EV-48**（Critic 对 r2 复审 REVISE，R1–R6）、**EV-49**（Critic 对 r3 复审 REVISE，N1–N4）。Stage B 只是合成筛选，不是真实任务证明。
 
 ## 4. 5 个真实使用场景（保留）
 
@@ -225,7 +239,7 @@
 
 ## 5. Options considered（r1 保留，更新）
 
-A 复用现有宿主/社区（原生 Ralph 无独立验证；gungnir 不兼容 0.3）→ 否决。B 纯文档收口 → 不能解决代码断层。C **本 ADR r3**（确定性、0 新默认工具、0 LLM、预算 ≤415、实际 Git 对账）→ 推荐。D 8M-token 纯提示词 Stage C → 暂停/否决（O4甲）。
+A 复用现有宿主/社区（原生 Ralph 无独立验证；gungnir 不兼容 0.3）→ 否决。B 纯文档收口 → 不能解决代码断层。C **本 ADR r4**（确定性、0 新默认工具、0 LLM、预算 ≤415、实际 Git 对账）→ 推荐。D 8M-token 纯提示词 Stage C → 暂停/否决（O4甲）。
 
 ## 6. Consequences / Risks
 
@@ -237,4 +251,4 @@ A 复用现有宿主/社区（原生 Ralph 无独立验证；gungnir 不兼容 0
 - Acceptance = §D7 全表 + `npm test`；**本轮只改文档，未写代码**。
 - Rollback：新参数全部可选、旧字段不变；`evidenceContract` 只在新 PRD；不改旧数据；实现回归可 `git revert`。
 - Review trigger：实装前二次签批；`prd.mjs`/Ralph 技能再漂移；宿主出现原生 caller 身份/只读文件授权。
-- **Approval history**：2026-12-22 用户 `P4甲+S2甲` 立项；2026-12-23 X2=甲 → Critic v1 **REVISE** → r2 → Critic 复审 **REVISE（R1–R6）** → **r3（本稿）**。**Independent Critic：r3 待复核；用户二次签批未到；当前不得实施。**
+- **Approval history**：2026-12-22 用户 `P4甲+S2甲` 立项；2026-12-23 X2=甲 → Critic v1 **REVISE** → r2 → Critic r2 复审 **REVISE（R1–R6）** → r3 → Critic r3 复审 **REVISE（N1–N4）** → **r4（本稿）**。**Independent Critic：r4 待复核；用户二次签批未到；当前不得实施。**

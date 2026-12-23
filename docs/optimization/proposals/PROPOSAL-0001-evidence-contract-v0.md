@@ -1,6 +1,6 @@
 # PROPOSAL-0001：Evidence Contract v0（研究门，修订版）
 
-> **历史归档（2026-12-23）**：本提案中的旧门槛（如「净增 ≤+1,500 字节」）已被 [ADR-0006 r3](../decisions/ADR-0006-evidence-contract-layer1-deterministic.md) 的 D1 / D7 取代；当前口径只按 ADR-0006 r3（≤415 chars、strict PRD、Observation v1、S1–S29），不按本文旧表。
+> **历史归档（2026-12-23）**：本提案中的旧门槛（如「净增 ≤+1,500 字节」）已被 [ADR-0006 r4](../decisions/ADR-0006-evidence-contract-layer1-deterministic.md) 的 D1 / D7 取代；当前口径只按 ADR-0006 r4（≤415 chars、strict PRD、Observation v1、S1–S31），不按本文旧表。
 
 - **Status**：proposed（2026-12-22 按 **O4甲** 转向 **Layer 1 确定性 Code Grader 优先**；纯提示词 Stage C 8M-token 试验已暂停；**零运行时代码授权**）
 - **Owner**：lead　**提案日期**：2026-12-21　**修订**：2026-12-21（响应独立 Critic REVISE）
