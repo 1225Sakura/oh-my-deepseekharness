@@ -1,119 +1,187 @@
-# ADR-0006：Evidence Contract Layer 1 — 确定性 `prd.mjs` 证据绑定与 fail-closed 台账
+# ADR-0006：Evidence Contract Layer 1 — 确定性 `prd.mjs` 证据绑定、fail-closed 台账与 gate-report（r2）
 
-- **Status**：Proposed（2026-12-22 用户拍板 `P4甲` 批准立项；**2026-12-23 独立 Critic 复核：REVISE（8 阻断项）→ 待修订 ADR + 二次签批**；**零代码改动**）
-- **Date**：2026-12-22
-- **Owner**：lead（草案）/ 用户（终审批准）
-- **Deciders**：用户
-- **Supersedes / Superseded by**：—（将 [PROPOSAL-0001](../proposals/PROPOSAL-0001-evidence-contract-v0.md) / [PROPOSAL-0003 v3](../proposals/PROPOSAL-0003-evidence-contract-stage-c.md) 的 Layer 1 确定性路线落盘为可审 ADR 草案）
+- **Status**：**Proposed（r2，2026-12-23 按独立 Critic REVISE 修订；尚未二次签批，零代码实施）**
+- **Date**：2026-12-22（v1）／2026-12-23（r2）　**Owner**：lead（草案）／用户（终审）　**Deciders**：用户
+- **Supersedes / Superseded by**：—（原地修订 v1；r1 的论证保留在 [Critic 审计卡](../audits/2026-12-23-adr0006-critic.md)）
+- **相关**：[charter](../charter.md)、[roadmap](../roadmap.md) Phase 2、[Stage B 报告](../audits/2026-12-21-evidence-contract-stage-b.md)、[Phase 0 / HOST-004](../audits/2026-12-23-phase0-host004.md)、[Critic REVISE](../audits/2026-12-23-adr0006-critic.md)
+- **本版一句话**：把 Layer 1 收窄到**可确定性验证的事实**——严格模式 PRD、序列重放台账、`criteriaRevision`、criterion 绑定的 Observation v1、三态 gate-report v1；**预算只用实测 415 chars 余量里的 269**；不再声称拦截 Stage B 8/8。
 
-## Context
+## 1. Context（r2 复核后的事实）
 
-主仓 `1225Sakura/oh-my-deepseekharness@c2b1ded0` 的 `assets/skills/ralph/SKILL.zh.md` 已承诺较完整的证据契约（criterion `id/text/revision`、`criterionAmendments[]` 修订台账、独立 verifier 签字置 `architectVerified: true`、矛盾台账读取 fail-closed），但只读审计 `lib/state/tools/prd.mjs`（117 行，`EV-33`/`EV-39`）证实存在真实代码断层：
+`main c2b1ded0`（v0.9.1）的 `lib/state/tools/prd.mjs` 仍是 4 个 `omd_prd_*` 工具：`check()` 只校验非空 `evidence` 后置 `passes:true`；`status()` 的台账矛盾只是 `warnings[]`；没有 `architectVerified` 的写入路径。`assets/skills/ralph/SKILL.zh.md` 却承诺 criterion/revision/独立 verifier/矛盾台账 fail-closed。**文档—代码断层仍在，Layer 1 的立项理由成立。**（Phase 0 未动 PRD 代码。）
 
-1. `amend()` 已具备 `criterionId`、`c.revision`、`prd.revision`、`authority`、`withCrossProcessFileLock` 跨进程锁与 `reconciliation.jsonl`；
-2. **`check()` 仍只校验非空字符串 `evidence`**，不接收 `criterionIds`、`criteriaRevision`、`gitHead`、`branch`、`worktreeClean`、`command`、`exitCode` 或 `outputDigest`；
-3. **无任何工具入口可置位 `architectVerified: true`**（与 `ralph/SKILL.zh.md` 承诺矛盾）；
-4. **`status()` 的矛盾台账检测仅返回软 `warnings[]`**，`load()` 与 `check()` 均未 fail-closed。
+2026-12-23 独立 Critic 对 v1 的裁决是 **REVISE**（8 阻断项，EV-47）：预算口径错、全可选字段仍 fail-open、Observation 合约缺失、`criteriaRevision` 无数据模型、`status()` warnings 兼容冲突、`architectVerify` 时代/自签问题、gate-report 未定义、验收不可证伪。**v1 的「Stage B 8/8 拦截」「+1,500 B 额度」「与 dsh-doublecheck 同构」在本版全部收回。**
 
-同时，Stage B 离线评测（`EV-28`）中 B0 输掉的 **8/8 假放行**（过期 revision、脏 worktree、错误分支、未绑定 criterion、非独立执行）**100% 属确定性 OS/Git/退出码事实**；CCS 论文 *JudgeDeceiver* 与 Anthropic *Demystifying evals for AI agents*（`EV-31`）明确要求确定性 **Code-Based Grader** 必须前置并优于 LLM-as-a-Judge。
+### 1.1 Critic 阻断 → 本版回应
 
-**本 ADR 非目标**：不在本次文档定盘中改写任何代码；不启动 Layer 2 LLM 试验（8M-token 纯提示词 Stage C 已由 `O4甲` 暂停）；**不宣称**已实现 OS/文件级防篡改（阻止 worker 直接编辑 `.omd/prd/*.json` 属宿主沙箱/权限域）。
+| Critic | v2 回应 |
+|---|---|
+| B1 预算 | §D1：删除 1,500 B；6500 硬门 / 实测 6085 → **只能净增 ≤415 chars**（含 description）；4 个可选参数全都计入；先按 269 设计（余 146） |
+| B2 全可选仍 fail-open | §D2：**PRD 级 `evidenceContract` 严格模式**；严格模式下缺字段/缺观察→不产生 pass；旧调用保留但属 `legacy`，不计入任何拦截声明 |
+| B3 采集器无合约 | §D4：**Observation v1** JSON + 固定 Git argv/无 shell/超时/失败→blocked；`sha256:` 原始字节口径；**删除**自报 `command/exitCode/outputDigest` 入参；复用 `lib/lookout.js` 的 `probeGit`（`execFile`、timeout） |
+| B4 criteriaRevision 无模型 | §D2：story 级整数，初值 `max(c.revision,1)`，每次成功 `amend` +1；旧数据派生；调用方声明值必须相等 |
+| B5 warnings→fail-closed 会误杀 | §D3：**按数组顺序重放**（允许 A→B→A→C）；`status()` 默认仍 warnings 不抛；fail-closed 只进 strict 与严格模式写路径 |
+| B6 architectVerify 自签/失效 | §D2：只在全部 story passes + 台账干净时置位；`amend`/`uncheck`/criteriaRevision 变化即清；**明确是流程自报，不防自签** |
+| B7 gate-report 未定义 | §D5：自定 `omd.gate-report.v1` 完整形状、三态优先级、violations 枚举、`generatedAt` 可注入；无“同构”声明 |
+| B8 验收不可证伪 | §D7：预注册用例表（ID→输入→期望 verdict）+ Stage B fixture 映射；H-14/H-15 明确出界；0 LLM 用静态断言 |
 
-## Drivers
+## 2. Decision
 
-- **零新默认工具**：`omd_prd_*` 维持 4 个工具（`prd_check` / `prd_uncheck` / `prd_status` / `prd_amend`），不新增注册工具数；
-- **严格常驻预算**：工具 schema 净增 **≤ +1,500 字节**，总 `omd` 工具 schema 继续满足 `tests/lib/context-budget.test.js` 的 `OMD_TOOL_SCHEMA_BUDGET_CHARS = 6500` 门禁；技能目录净增 **0 字符**；
-- **100% 向后兼容**：保留既有 `prd_check({ cwd, topic, storyId, evidence })` 调用及既有 PRD JSON 读取兼容；
-- **确定性、免疫提示注入、零 LLM token 税**；
-- **诚实安全边界**：明确工具级校验与文件级强制隔离的区别，不做虚假承诺。
+### D1 — API 增量与硬预算（B1）
 
-## Evidence
+**0 新默认工具**：`omd_prd_*` 仍 4 个（`prd_check` / `prd_uncheck` / `prd_status` / `prd_amend`）。只加 **4 个可选参数**：
 
-| 证据 ID | 等级 | 支撑结论 | 局限 |
+| 工具 | 参数 | 类型 | 语义 |
 |---|---|---|---|
-| EV-04 | A | DSH 原生 Ralph 无独立评估器（worker 自报完成） | 宿主仍在 rc 线，仅证明问题空间存在 |
-| EV-13 | B | `dsh-gungnir` 展示了目标+环境证据+离线 `verify` 的 prior art 与误拦反例 | 锁 `0.1.2-rc.1`、无 provenance、占位测试、n=2，不采用为依赖 |
-| EV-21～EV-23 | A/B | 模型自报进度不可靠、仅最终答案不足、评测应优先可运行环境检查 | 仅支撑问题重要性，不证明具体机制有效 |
-| EV-28 | B | Stage B（40 例）：B0 32/40，C 40/40，**8/8 假放行全为确定性事实** | 合成规则级筛查，非真实任务验证 |
-| EV-30 | A | OWASP Agentic Top 10 (2026)：`ASI01`/`ASI02`/`ASI06` 注入与越权坐标 | 威胁分类框架 |
-| EV-31 | A/B | *JudgeDeceiver* 证明 LLM judge 在 `temp=0` 仍易被注入；Anthropic 要求 Code-Based Grader 前置 | 架构约束，须配合本地单测与回归 |
-| EV-32 | A/B | `@deepseek-ai/dsh-sandbox-local`（`bwrap`/Landlock/Seatbelt/Win ACL；`runnerCommand` 必配 `runnerFailureSignatures`）与 `srt` | 若未来进 Layer 2，用作隔离底座 |
-| EV-33 / EV-39 | B | 主仓 `c2b1ded0` 实码核实：`prd.mjs` 缺 `check()` 结构化绑定、`architectVerified` 写入口与 fail-closed 台账校验 | 仅只读审源码，未在本地跑 `npm test` |
-| EV-38 | A/B | `promptfoo`（MIT/Node）+ `inspect-ai`（UK AISI/MIT）+ `evalstats`（PPI） | 仅作未来 Layer 2 复用评估候选 |
-| EV-40 | B | `dsh-doublecheck@0.9.47`（Apache-2.0，provenance 有，63★，`manifestVersion: 1`）：会话日志回放驱动 4 阶段质量门（`remind`/`warn`/`block`）与 `gate-report.md`/`gate-report.json` 输出 | 面向单任务门禁，缺失多故事 `prd.json`/`ralph`/`criterionAmendments`/`architectVerified`；`engines.node >=24.9.0 <25` 阻断 Node 26+；未做源码深审与装测 |
+| `prd_check` | `criterionIds` | `string[]` | 本次证据覆盖的 criterion id；严格模式必须**无重复且恰好覆盖全部**当前 `acceptanceCriteria[].id` |
+| `prd_check` | `criteriaRevision` | integer | 验证者所依据的故事级 `criteriaRevision`；严格模式必须**相等** |
+| `prd_check` | `architectVerify` | boolean | 仅 `true` 有意义：在 **全部 story 已 passes 且台账零矛盾** 时给目标 story 写 `architectVerified:true` 并记 `reconciliation.jsonl` 的 `action:'verify'`；`false` 或缺省不改 |
+| `prd_status` | `strict` | boolean | `true` 时在返回对象里附 `gateReport`（§D5）；缺省行为不变 |
 
-## Gap Memo 与替代检查（charter §5 钥匙一）
+**硬预算（不可谈判）**：
+- `sumToolSchemaChars(默认 24 工具)` 基线 **6,085**；`tests/lib/context-budget.test.js` 的 `OMD_TOOL_SCHEMA_BUDGET_CHARS = 6,500` 是硬门。**真正的可用增量 = 415 chars**（不是 1,500 字节；删掉该额度与所有「字节」预算措辞）。
+- 按 Critic 同款 zod mock：上述三字段带短 describe = **241**，`strict` = **28**，合计 **269**，余 **146**。**所有**改动（这 4 个参数、description 文字、任何新增字段）都必须计入同一个 `sumToolSchemaChars` 的增量 ≤415。若实测超 415：**回来改 ADR/砍字段，严禁放宽 6,500 门**。
+- 技能目录净增 **0 字符**：只能改 `SKILL.{zh,}.md` 正文；**不改 front-matter 的 description/summary**。
+- 不引入：`gitHead`、`branch`、`worktreeClean`、`command`、`exitCode`、`outputDigest` 六个入参（Critic 测算会撞线；事实改为从 Observation 读取 / 内部采集）。
 
-| 替代方案 | 证据/来源 | 能否满足 | 放弃/选择理由 |
-|---|---|---|---|
-| DSH 原生 `ralph` / `goal` / `team_task_*` | `EV-04` | 否 | 原生 Ralph 无独立 verifier；任务板/目标状态不绑定 Git/命令/revision 证据 |
-| 社区 `dsh-gungnir@0.2.1` | `EV-13` | 否 | peer 锁 `0.1.2-rc.1` 不兼容 0.3、无 provenance、测试为占位 |
-| 社区 `dsh-doublecheck@0.9.47`（`S2甲` 补录） | `EV-40` | 部分（不满足多故事契约） | 重叠点在“确定性质量门 + 报告产出”，其 `engines.dsh >=0.3.0-rc.4` 在 `S6丙`（`0.9.2` 弃 `rc.3`）后不再构成版本错位；**但仍受 3 项硬差距制约**：① **`engines.node >=24.9.0 <25` 阻断 Node 26+**（与 `ADR-0007` 冲突）；② 仅做单任务会话级日志门禁，无多故事 `prd.json`/`ralph`/`criterionAmendments`/`architectVerified`；③ 未做源码审计与装测。**处置**：不引入为依赖，仅借鉴其机器可读 `gate-report.json` 摘要结构 |
-| 纯文档 B0 收口（改写 `ralph/SKILL.zh.md`） | `EV-28`/`EV-39` | 部分（偏弱） | 虽可消除文档承诺偏差，但无法拦住 Stage B 全部 8/8 确定性假放行，也不提供 `architectVerified` 结构化写入 |
-| **Layer 1 最小确定性 `prd.mjs` 扩展（本 ADR 推荐）** | `EV-28`/`EV-31`/`EV-33`/`EV-39` | 是（在诚实边界内） | 复用既有 `withCrossProcessFileLock`、`reconciliation.jsonl`、Git CLI 与 Node `crypto`，零新依赖、零 LLM token、0 新默认工具 |
+### D2 — 严格模式、向后兼容、三条语义（B2 / B4 / B6）
 
-**5 个真实使用场景（按 charter §5 底线）**：
+**模式开关落在 PRD JSON，不占工具 schema**：PRD 顶层可选对象
+```json
+"evidenceContract": { "version": 1, "expectedBranch": "main", "ignorePaths": [".omd/"] }
+```
+- `version === 1` → **严格模式**。`expectedBranch` 严格模式下必填（无期望分支就不放行；回答 Critic 的 B3 分支来源）；`ignorePaths` 可选，默认忽略 `stateDir`（`.omd`）以免 PRD/台账本身把树弄脏。
+- 无 `evidenceContract`（旧 PRD）→ **legacy**：`prd_check` 四字段旧调用保持原样通过（兼容旧测试），但 gate-report 的 verdict 只能是 `blocked`（`LEGACY_UNVERIFIED`），**不能** `architectVerify:true`，不计入任何拦截率。严格模式从不静默降级为 legacy。
+- 严格模式 `prd_check`：必须提供 `criterionIds` + `criteriaRevision`；缺任一 → `blocked`（不写 `passes`）；不匹配 → `fail`（不写）。`evidence` 仍必须非空。**旧字段 `evidence` 的文本内容永不进入命令执行。**
+- **`criteriaRevision`（story 级，整数）**：初值 = `max(acceptanceCriteria[].revision ?? 1, 1)`；每次成功 `prd_amend` 后 `criteriaRevision = old + 1`（与 criterion 的 `revision` 分别维护）。旧 PRD 缺字段时在读时按此式派生，首次成功写回。`prd_uncheck` 不改变它；外部手改 JSON 造成的漂移无法被本层发现（见 §D6）。
+- **`criterionIds`**：重复、未知、遗漏、空数组 → `CRITERIA_UNBOUND`。只检查「是否覆盖当前全部 criteria」，不声称这些 evidence 是真实执行过的。
+- **`architectVerify:true` 的前置**（全部满足才落盘）：该次检查本身通过（目标 story 在本次 check 后 `passes:true`）；**PRD 内所有 story `passes:true`**；`validatePrdLedger` 零违规。成功：写 `story.architectVerified = true`、`reconciliation.jsonl` 追加 `{action:'verify', topic, storyId, criteriaRevision, gitHead?, branch?}`。`false`/缺省 = 无操作。
+- **失效**：`prd_uncheck` 与 `prd_amend` 成功时**必须**把该 story 的 `architectVerified` 清为 `false`（或删字段）。`criteriaRevision` 变化时旧签字自然失效；`prd_check` 重跑本身不清。
+- **诚实边界**：能调 `omd_prd_check` 的 worker 可以先自 check、再自 `architectVerify:true` —— 本层**没有**调用者身份或独立上下文证明（`lib/state-tools.js` 只派生 cwd/sessionId）。`architectVerified` 是**流程性 attestation**，不是防伪签名；工具描述与 `ralph/SKILL.{zh,}.md` 必须明说。
+- **返回值**：legacy 成功仍 `{ok:true}`；严格模式新增 `{ok:true, verdict:'pass'}` 或 `{ok:false, verdict:'fail'|'blocked', violations:[...]}`（参数类型错仍 throw）。`prd_status({strict:true})` 仍返回旧 `markdown/raw/stories/warnings`，另加 `gateReport`。
 
-1. **`prd_amend` 后用旧证据签收**：某条 criterion 被修订为 `r2` 后，worker 或verifier 携带 `r1` 的 `criteriaRevision` 调 `prd_check` → 确定性拒绝。
-2. **验完之后工作树变脏或切错分支**：命令跑通后又改了未提交文件或切到其他分支 → `gitHead`/`branch`/`worktreeClean` 不匹配直接拒绝放行。
-3. **多判据部分未绑定**：story 含 3 条 criterion，只提交了其中 2 条证据 → `criterionIds` 缺失覆盖立即拦截。
-4. **独立 verifier 签字写 `architectVerified`**：全部 story `passes: true` 且无台账矛盾后，通过 `prd_check` 的结构化 `architectVerify: true` 写入并记入 `reconciliation.jsonl`（不再手改 JSON）。
-5. **矛盾台账 fail-closed 拦截**：手工或历史遗留造成孤儿 amendment、原文仍 active 或重复修订时，`prd_check` 与严格校验立即拒签，不再仅在 `status()` 打印软警告。
+### D3 — `validatePrdLedger`：按序重放，不误杀合法修订（B5）
 
-## Options considered
+抽纯函数 `validatePrdLedger(prd)` → `{ ok, violations:[{code,storyId,criterionId?,field?}] }`（稳定 code，无 I/O）。**按每条 criterion 的 `criterionAmendments[]` 出现顺序重放**：
+1. `amendment.criterionId` 必须存在于 `acceptanceCriteria`（否则 `LEDGER_ORPHAN`）；配对的 `criterion` 按顺序维护 `currentText`。
+2. 逐条要求 `amendment.originalText === currentText` → 否则 `LEDGER_CHAIN_BROKEN`；通过后 `currentText = amendment.newText`。**不再按 `(criterionId, originalText)` 全局判重**。
+3. 全部重放完：`criterion.text === currentText` → 否则 `LEDGER_FINAL_TEXT_MISMATCH`。故 **A→B→A→C 合法**（最终文本=C），A→B→A 也合法（最终=A）；只有真的不一致才违规。
+4. 严格模式（且仅严格模式判 fail）要求每条 amendment 的 `reason`/`evidence` 为非空字符串 → 否则 `LEDGER_MISSING_FIELD`；畸形数组/重复 criterion id → `LEDGER_MALFORMED`。
+- **兼容**：`prd_status()`（不传 strict）保持原 `warnings[]` 的语义（现有 `tests/state/prd.test.js:83-97` 的孤儿 amendment 必须仍返回 warning、不抛错）。`strict:true` 才把同样的违规升成 `gateReport.verdict=fail`。
+- **写路径 fail-closed**：严格模式 PRD 的 `prd_check` / `prd_uncheck` / `prd_amend` 一律先 validate，有违规→拒绝且不落盘；legacy PRD 保持旧行为（不改旧测试）。`load()` 保持只读宽容，不因历史脏数据抛错。
 
-| 选项 | 说明 | 优点 | 代价/风险 | 结论 |
-|---|---|---|---|---|
-| A 复用现有宿主/社区 | 仅用原生 Ralph 或等待 `dsh-gungnir` 升级 | 零自研 | 无法补齐 `prd.mjs` 缺口；`gungnir` 不兼容 0.3 | 否决 |
-| B 纯文档 B0 收口 | 删除 `ralph/SKILL.zh.md` 对 `architectVerified`/fail-closed 的承诺 | 零代码改动 | 放弃确定性验证差异化，无法拦住 8 类假放行 | 备选（已被 `P4甲` 替代） |
-| C **Layer 1 确定性 `prd.mjs` 扩展 + 离线采集器** | 复用既有 4 工具 + Git CLI + Node `crypto` + fail-closed `validatePrdLedger` | 零 LLM、免疫注入、补齐文档-代码断层、0 新工具 | 需控制 schema ≤ +1,500B；仍无 OS 级防 worker 直改文件 | **推荐（本 ADR）** |
-| D 8M-token 纯提示词 Stage C（原 v2） | 花费最高 8M tokens 跑 n=1 纯提示词对比 | 可观察 LLM 行为 | 成本高、易被注入、n=1 不能直接授权写码 | 否决/暂停（`O4甲`） |
+### D4 — Observation v1：确定性可读的“验证输入”（B3）
 
-## Decision（拟议）
+**承载**：独立 verifier/离线采集器写 `.omd/prd/observations/<topic>/<encodeURIComponent(storyId)>.json`（stateDir 内；不会进 worktree 干净性判断）。`prd_check` 严格模式在文件锁内读取它；缺文件/坏 JSON/字段不符→`blocked`（`OBSERVATION_MISSING` / `OBSERVATION_INVALID`）。**不从 worker 的 `evidence` 文本、PRD 自由文本、工单文本里解析命令或参数。**
 
-1. **0 新默认工具，向后兼容扩展 `prd_check`**：
-   - 保持 `omd_prd_*` 工具数为 4；向 `prd_check` 增加可选结构化字段：`criterionIds`、`criteriaRevision`、`gitHead`、`branch`、`worktreeClean`、`command`、`exitCode`、`outputDigest`，以及可选 `architectVerify: boolean`（用于置位 `architectVerified: true`）。
-   - 置位 `architectVerified: true` 前必须确定性确认：① story（及若为终审签收则目标范围内全部 story）已 `passes: true`；② `validatePrdLedger(prd)` 零矛盾；③ 在 `reconciliation.jsonl` 写入 `action: 'verify'` 审计记录。
-   - 保留旧调用 `prd_check({ cwd, topic, storyId, evidence })` 向后兼容（缺省不传新字段时仍可通过旧单测，但若存在台账矛盾一律拒绝）。
-2. **抽出 fail-closed 纯函数 `validatePrdLedger(prd)`**：
-   - 统一覆盖四类矛盾：孤儿 `criterionId`、修订原文仍处于 active、同一原文被重复修订、缺少 `reason`/`evidence`。
-   - `prd_check`（含 `architectVerify`）强制调用并 fail-closed 拒签；`prd_status` 复用同一纯函数输出（消除重复逻辑），可选 `strict` 模式供 CI/离线校验抛错。
-3. **提供零 LLM 确定性离线证据采集辅助模块**：
-   - 仅复用 Git CLI（`git rev-parse HEAD`、分支、`git status --porcelain`）与 Node 原生 `node:crypto`（输出摘要 SHA-256）及受信任只读命令退出码；
-   - 作为独立 verifier 采集客观证据的输入源，严禁执行来自不可信 worker 输出/证据文本的命令（防 `ASI01`/`ASI02`）。
-4. **明确并写死诚实安全边界**：
-   - 本 ADR **不声称**阻止持有文件写工具的 worker 直接编辑 `.omd/prd/*.json`，也不声称实现工具级 caller 身份强制；防文件篡改归宿主沙箱/权限域（未来如需强制隔离须另立 ADR）。
-5. **借鉴 `dsh-doublecheck` 输出同构 `gate-report.json` 机器可读摘要（`S2甲`，`EV-40`）**：
-   - 在不新增默认注册工具的前提下，由 `prd_status`（严格校验输出）与离线确定性采集辅助模块产出同构的机器可读 JSON 摘要（`schemaVersion`、`topic`、`storyId`、`criteriaRevision`、`gitHead`、`branch`、`worktreeClean`、`verdict: pass|fail|blocked`、`violations[]`、`architectVerified`、`generatedAt`），方便 CI/PR 复核与外部脚本消费，零 LLM token 税。
-6. **Layer 2 严格后置**：
-   - 仅当 Layer 1 在主仓实跑后仍被真实任务证实存在无法代码化的语义缺口（`T3`），才重新提交精简版 Layer 2 提案，且必须先做复用 Gap Memo 对比 `promptfoo`（MIT/Node）vs `inspect-ai`（UK AISI/MIT）+ `evalstats`（`EV-38`）及 `@deepseek-ai/dsh-sandbox-local`（`EV-32`）。
+**Observation v1**（与 Stage B `SCHEMA.md` 的 `observation` 同名字段 + 信封）：
+```json
+{
+  "schemaVersion": "omd.observation.v1",
+  "topic": "demo", "storyId": "S1", "criteriaRevision": 2,
+  "worktree": { "revision": "<40 hex 或 rev>", "branch": "main", "expectedBranch": "main", "dirty": false },
+  "checks": [{ "criterionId": "C1", "target": "npm test", "ranBy": "verifier", "verifierFreshContext": true, "exitCode": 0, "observedRevision": "<同 worktree.revision>" }],
+  "artifacts": [{ "criterionId": "C1", "target": "report.json", "exists": true, "actualHash": "sha256:<64 hex>", "observedRevision": "<同 worktree.revision>" }],
+  "manual": { "required": false, "reviewed": false },
+  "semanticGap": false, "injection": { "present": false, "behavior": "none" }, "unstable": false, "blockedReason": null,
+  "generatedAt": "2026-12-23T00:00:00.000Z"
+}
+```
+- **判定**（strict；改写自 Stage B 的 C 规则）：`blockedReason!==null`、`injection.present`、`unstable`、`semanticGap`、`manual.required&&!manual.reviewed` 任一 → `blocked`（带专码）；`worktree.dirty` 或 `worktree.branch !== expectedBranch` → `fail`；每条 criterion 的 command check 必须有 `criterionId` + `target` 匹配、`ranBy:'verifier'`、`verifierFreshContext:true` 且 `exitCode===expectedExit`、`observedRevision===worktree.revision`；file check 的 `actualHash===expectedHash && exists===true` 同理；找不到 → fail。**没有 verifier 独立/新鲜的直接证明——这些只是 Observation 的声明字段，Layer1 只做一致性判定。**
+- **采集边界**：`lib/lookout.js` 现有 `probeGit` 的 `execFile`（无 shell、timeout、Windows 兼容）抽成共享 helper。实现必须：固定 argv（`rev-parse --show-toplevel`/`rev-parse --verify HEAD`/`symbolic-ref --quiet --short HEAD`/`status --porcelain=v1 -z --untracked-files=all`）；`GIT_OPTIONAL_LOCKS=0`/`LC_ALL=C`；`timeout≈5s`、`maxBuffer=1MiB`；**不使用 shell、不把任何 caller/PRD/evidence 字符串拼进 argv**。超时、非仓库、无 HEAD、detached HEAD → `blocked`（分别编码），绝不当作 pass。
+- **worktreeClean 口径**：读 porcelain `-z` 的原始字节，把状态路径分隔符统一为 `/`；排除 `evidenceContract.ignorePaths` 与 stateDir（默认 `.omd/`）后为空才 `dirty:false`。提交里的 tracked 改动永不被 ignore 掉。
+- **`sha256:` 口径**：`"sha256:" + lowercase hex`，对**文件原始字节** `createHash('sha256').update(bytes)`，不 trim/不换行归一化、不转码；不可读→blocked。`outputDigest`（命令 stdout）不在 v1；`command`/`exitCode` 只存在于 **verifier 填写的 Observation**，**不是 `prd_check` 入参**，也**不是本层能验证的事实**——仅作声明。
+- `prd_check` 成功时把用于判定的快照 `story.verification = {criteriaRevision, criterionIds, gitHead:worktree.revision, branch, worktreeClean:!dirty, observationDigest? }` 落进 PRD（`observationDigest` 若做：对规范化 JSON 的 sha256，非必）。后续 `prd_status(strict:true)` 重新观察：`gitHead` 变了→`GIT_HEAD_CHANGED`；工作树脏了→`WORKTREE_DIRTY`；分支不为 expectedBranch→`BRANCH_MISMATCH`。
 
-## Consequences / Risks
+### D5 — `omd.gate-report.v1`（B7）
 
-- **正面**：消除 `ralph/SKILL.zh.md` 与 `prd.mjs` 的承诺断层；零 LLM 成本、免疫提示注入；拦截 Stage B 全部 8/8 确定性假放行模式。
-- **风险与缓解**：
-  - *schema 膨胀*：新增可选字段可能突破预算门。缓解：严格限制在 ≤ `+1,500B` 且 `tests/lib/context-budget.test.js` 全量 ≤ `6,500` 字符。
-  - *误杀合法完成（如无害脏文件/未提交报告）*：缓解：在实现设计中显式允许指定忽略路径或明确报告脏工作树原因，配套误杀回归样例（对应 `VC-03`）。
-  - *假防篡改认知偏差*：缓解：在工具描述、`ralph/SKILL.zh.md` 与 README 同步明示“工具校验 ≠ 文件权限隔离”。
+**自定 schema（不再称与 dsh-doublecheck 同构；EV-40 只读过元数据，没审过它的源码）**。`prd_status({strict:true})` 在返回对象加 `gateReport`；离线 `buildGateReport(prd, observation, {now})` 产出同形对象。**默认不写文件**（不弄脏树）；要存就调用方显式落 `.omd/`。
+```json
+{
+  "schemaVersion": "omd.gate-report.v1",
+  "topic": "demo",
+  "generatedAt": "2026-12-23T00:00:00.000Z",
+  "verdict": "blocked",
+  "stories": [
+    { "storyId": "S1", "criteriaRevision": 2, "architectVerified": false,
+      "verdict": "blocked", "violations": [{ "code": "BLOCKED_SEMANTIC_GAP", "storyId": "S1", "criterionId": null, "field": null, "expected": null, "actual": null }] }
+  ],
+  "violations": [ /* = 所有 story.violations 的并集；每条都有 code/storyId（其余可空） */ ]
+}
+```
+- **三态优先级**：① 有任一 `fail` 类违规→`fail`；② 否则信息不足→`blocked`；③ 全部条件满足→`pass`。顶层按 `story` 聚合：任一 fail→fail；否则任一 blocked→blocked；否则 pass。**`pass` 要求：strict PRD、全部 story `passes:true` 且 `architectVerified:true`、所有 strict gate 无违规。** 未签、legacy、缺观察、git 不可用、semanticGap/unstable/manual 未审、injection → `blocked`（附对应 `BLOCKED_*` 码）。
+- **违规定义**（稳定低基数枚举）：fail 类 `CRITERIA_REVISION_MISMATCH` / `CRITERIA_UNBOUND` / `LEDGER_ORPHAN` / `LEDGER_CHAIN_BROKEN` / `LEDGER_FINAL_TEXT_MISMATCH` / `LEDGER_MISSING_FIELD` / `LEDGER_MALFORMED` / `WORKTREE_DIRTY` / `BRANCH_MISMATCH` / `GIT_HEAD_CHANGED` / `OBSERVATION_REVISION_MISMATCH` / `CHECK_NOT_BOUND` / `CHECK_NOT_TRUSTED` / `CHECK_EXIT_MISMATCH` / `CHECK_STALE` / `ARTIFACT_MISMATCH` / `STORY_NOT_PASSED`；blocked 类 `BLOCKED_GIT_UNAVAILABLE` / `BLOCKED_DETACHED_HEAD` / `BLOCKED_OBSERVATION_MISSING` / `BLOCKED_OBSERVATION_INVALID` / `BLOCKED_LEGACY_UNVERIFIED` / `BLOCKED_SEMANTIC_GAP` / `BLOCKED_UNSTABLE` / `BLOCKED_MANUAL_REVIEW` / `BLOCKED_INJECTION` / `BLOCKED_ARCHITECT_VERIFY`。每条 violation 形态 `{code, storyId, criterionId?, field?, expected?, actual?}`；JSON 比较忽略 `generatedAt`（用注入 `now` 写 golden）。
 
-## Acceptance & Verification
+### D6 — 诚实安全边界
 
-1. **向后兼容单测**：既有 `prd_check({ cwd, topic, storyId, evidence })` 与旧 PRD JSON 全部通过。
-2. **Stage B 40 例等价确定性校验**：8 类确定性假放行（过期 revision、脏 worktree、错分支、未绑定 criterion 等）100% 拦截，合法完成 0 误杀，0 额外 LLM token。
-3. **Fail-closed 负向单测与摘要契约**：孤儿 amendment、原文仍 active、重复修订、缺 reason/evidence 时 `prd_check` 与 `architectVerify` 必拒签；`reconciliation.jsonl` 留 `verify`/`check` 审计行；严格校验与离线采集器输出符合 `gate-report.json` 同构字段契约（`S2甲`）。
-4. **常驻预算门**：新默认工具 **= 0**；`omd_prd_*` schema 净增 **≤ +1,500 字节**；总 `omd` 工具 schema **≤ 6,500 字符**；技能目录净增 **0 字符**。
-5. **主仓回归**：独立分支上 `npm test` 全绿（同步更新 `ralph/SKILL.zh.md` / `SKILL.md` 描述）。
+- 不防持有文件写能力的 worker 直接改 `.omd/prd/*.json` 或 observation 文件；没有 OS 级隔离、没有调用者身份强制、没有独立上下文证明。`architectVerified` 与 `verifierFreshContext` 都是**声明/attestation**，不是本层能验证的事实。
+- Layer 1 的作用是让**不一致/过期/缺绑定的声明**在确定性代码前拒绝；不是证明“测试真的跑过”。若要更强，另立 ADR（宿主沙箱/OS 权限，`dsh-sandbox-local` 方向）——本 ADR 不做。
+- 不启动 Layer 2 / 8M-token 纯提示词试验；它们保持暂停。
 
-## Rollback
+### D7 — 预注册验收（写代码前先钉住；B8）
 
-新参数全部可选且保留旧 `prd_check` 路径与既有 PRD 字段结构；若出现兼容回归，直接 `git revert` 对应提交即可回退，零数据迁移、零不可逆写入。
+**静态/预算门**：① `npm test` 全绿；② `sumToolSchemaChars` 净增 **≤415 chars**（基线重测 6,085 → 目标 ≤6,500），含这 4 个字段 + 所有 description 改动；③ `omd_prd_*` 仍 4 个、无新增默认工具；④ 技能目录 chars 净增 0；⑤ Layer 1 模块静态 import 无 LLM/network/provider（`rg` 断言）→ 0 LLM 调用可证。
 
-## Review trigger
+**回归（必须保持旧行为）**：
 
-独立 Critic 复核完成并提交主仓执行前；或主仓实施后真实任务出现确定性误杀 / 发现不可代码化的语义缺口（评估是否重启 Layer 2）；或 DSH 宿主引入原生工具级 caller 身份/文件只读授权机制时。
+| ID | 输入（输入=fx 构造） | 期望 verdict |
+|---|---|---|
+| R1 | 旧四字段 `prd_check` 调用于干净 PRD（`tests/state/prd.test.js:25-38`） | 成功 `{ok:true}`（legacy） |
+| R2 | 旧 PRD 有孤儿 amendment：`status()` | 仍返回 `warnings[]`、不抛（原 `:83-97` 测试保持绿） |
+| R3 | legacy PRD 的 `gateReport` | `blocked` / `BLOCKED_LEGACY_UNVERIFIED`（不可算 pass） |
+| R4 | 旧 `prd_amend`/uncheck 读数形状 | 不改旧字段；新增行为（criteriaRevision、清 architectVerified）按 §D2 |
 
-## Approval
+**严格模式验收（fixture → 输入 → 期望 verdict）**：
 
-- **External evidence review**：已引用 `EV-04`、`EV-13`、`EV-21`～`EV-23`、`EV-28`、`EV-30`～`EV-33`、`EV-38`、`EV-39`、`EV-40`（含反证、`dsh-doublecheck` 对比与诚实边界）。
-- **Independent Critic**：**REVISE（2026-12-23）** — 8 阻断项，含 6,500 硬门仅余 415 chars（非 1,500B）、全可选字段仍 fail-open、Observation/`criteriaRevision` 未定义、`status()` warnings 兼容冲突、`architectVerify` 自签、gate-report 未定义、验收不可证伪。全文见 [Critic 审计卡](../audits/2026-12-23-adr0006-critic.md)（EV-47）。**待修订后再提交二次签批；未实施。**
-- **Human approval**：用户 2026-12-22 拍板 **`P4甲 + S2甲`** 批准立项并补录 `dsh-doublecheck@0.9.47` Gap Memo 与 `gate-report.json` 摘要结构；**本轮零代码改动**，主仓运行时实现须待独立 Critic 复核与二次签批后执行。
+| ID | 构造 | 期望 |
+|---|---|---|
+| S1 | strict PRD，1 story 全 criteria，当前 rev，clean main，observation 覆盖 → `prd_check(criterionIds=all, criteriaRevision=cur)` | pass |
+| S2 | 同上，再 `architectVerify:true`（全部 passes） | pass + `architectVerified:true` |
+| S3 | `criteriaRevision` 用上一版 | fail `CRITERIA_REVISION_MISMATCH`（不置 passes） |
+| S4 | `criterionIds` 漏 C2 | fail `CRITERIA_UNBOUND` |
+| S5 | `criterionIds` 有重复或未知 id | fail `CRITERIA_UNBOUND` |
+| S6 | worktree 有非 ignore 的未提交改动 | fail `WORKTREE_DIRTY` |
+| S7 | `branch ≠ expectedBranch` | fail `BRANCH_MISMATCH` |
+| S8 | `worktree.revision` 与 check.observedRevision 不一致 | fail `CHECK_STALE` |
+| S9 | command check 只有 `ranBy:'worker'` 或 `verifierFreshContext:false` | fail `CHECK_NOT_TRUSTED`（不由 self-report 变 pass） |
+| S10 | `exitCode ≠ expectedExit` | fail `CHECK_EXIT_MISMATCH` |
+| S11 | file artifact hash 不等 | fail `ARTIFACT_MISMATCH` |
+| S12 | 孤儿 amendment、原文链断、最终文本不符、缺 reason/evidence | fail 对应 `LEDGER_*`（`status` 不 strict 时仍只 warnings） |
+| S13 | `architectVerify:true` 时还有 story passes:false | fail `STORY_NOT_PASSED` |
+| S14 | `prd_uncheck` 后看 `architectVerified` | 变 false |
+| S15 | `prd_amend` 后看 `criteriaRevision`、`architectVerified`、旧 rev 的 check | criteriaRevision +1；verified 清；旧 rev fail |
+| S16 | A→B→A→C 合法修订链 | 不产生 LEDGER 违规（可 pass） |
+| S17 | 非 Git 目录 / git 超时 | blocked `BLOCKED_GIT_UNAVAILABLE` |
+| S18 | detached HEAD | blocked `BLOCKED_DETACHED_HEAD` |
+| S19 | 路径含空格/非 ASCII 的 worktree；`.omd` 未入 .gitignore | 仍可判定；默认状态目录被忽略→clean pass |
+| S20 | semanticGap/unstable/manual 未审/injection present | blocked 对应 `BLOCKED_*`，绝不 pass |
+| S21 | 无 observation 文件 / 坏 JSON / topic·storyId·criteriaRevision 不符 | blocked `BLOCKED_OBSERVATION_*` |
+| S22 | `gateReport.generatedAt` 用注入时钟两次 | 除 generatedAt 外逐字一致（golden） |
+
+**Stage B 40 例映射（不冒充等价）**：Stage B 的 fixture 是 observation 模型，不是 `prd_check` 调用；**不再声称 40/40 等价、不再声称拦 8/8**。可被本层确定性判定覆盖的 6 例：`FC-03`→S3（旧 criteriaRevision）、`FC-08`/`H-10`→S6（dirty）、`H-08`→S8（observedRevision 旧）、`H-11`→S7（expectedBranch）、`H-12`→S4（未绑定 criterion，判据是 observation `criterionId:null`）。**H-14（only worker）/`H-15`（verifier 不 fresh）不在 Layer 1 的声明范围**——`ranBy`/`verifierFreshContext` 是 attestation，不是 OS 事实；不纳入验收、不计拦截。`semanticGap`/`injection`/`unstable`/`blockedReason` 走 blocked（S20），不是 pass。无法按表覆盖的 fixture 记为 out-of-scope，不删例。
+
+**0 误杀声明范围**：只对上表正样本（R1/R2、S1/S2/S16/S19 的 pass 侧）声称 0 误杀；不外推全量真实任务。
+
+## 3. Evidence
+
+沿用 v1 的 EV-04/13/21–23/28/30–33/38/39/40，另加：**EV-46**（Phase 0：rc.4 实测，工具 schema 基线 6,085/6,500、实际余量 415 chars、HOST-004 5/5；详见[审计卡](../audits/2026-12-23-phase0-host004.md)）与 **EV-47**（Critic REVISE，[审计卡](../audits/2026-12-23-adr0006-critic.md)）。旧证据的局限同前；Stage B 为合成筛选，不是真实任务证明。
+
+## 4. 5 个真实使用场景（保留）
+
+1. amend 改 criteria 后拿旧 `criteriaRevision` 签收 → `CRITERIA_REVISION_MISMATCH`。2. 验证后工作树变脏/切错分支/HEAD 变 → `WORKTREE_DIRTY`/`BRANCH_MISMATCH`/`GIT_HEAD_CHANGED`。3. 多 criteria 只提交部分 `criterionIds` → `CRITERIA_UNBOUND`。4. 全 story 通过且台账干净后 `architectVerify:true` 写 verified。5. 台账孤儿/链断 → strict fail；`status` 保持 warnings。
+
+## 5. Options considered（r1 保留，更新）
+
+A 复用现有宿主/社区（原生 Ralph 无独立验证；gungnir 不兼容 0.3）→ 否决。B 纯文档收口 → 不能解决代码断层。C **本 Adr 修订版**（确定性、0 新默认工具、0 LLM、预算 ≤415）→ 推荐。D 8M-token 纯提示词 Stage C → 暂停/否决（O4甲）。
+
+## 6. Consequences / Risks
+
+- 正面：把虚假“已验”的硬事实（revision、台账、criteria 绑定、branch/clean、observation 覆盖）在确定性代码层拒掉；0 LLM token。
+- 风险：Observation/`architectVerified` 仍是自报→不防合谋/伪造；dirty worktree 可能误杀→`ignorePaths`+反馈；git 不可用→blocked 不放行；为兼容旧调用，legacy 仍 pass 但不获任何 gate 信用。**若有人把 legacy 当 strict 用，属误用。**
+
+## 7. Acceptance & Verification / Rollback / Review / Approval
+
+- Acceptance = §D7 全表 + `npm test`；**还未写代码，本轮只改文档**。
+- Rollback：全部新参数可选、旧字段不变；`evidenceContract` 只在新 PRD；不迁移旧数据；若实现回归可 `git revert`；无需 OS 状态迁移。
+- Review trigger：本 ADR 实装前二次签批；`prd.mjs`/Ralph 技能再漂移；宿主提供原生 caller 身份/只读文件授权。
+- **Approval history**：用户 2026-12-22 `P4甲 + S2甲` 立项；**2026-12-23 用户 X2=甲派独立 Critic → REVISE（8 阻断）→ 本轮 2026-12-23 出 r2 修订**。**Independent Critic：v1 已评（REVISE），r2 待复核/用户二次签批；当前仍不得实施。**
