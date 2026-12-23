@@ -1,6 +1,6 @@
 # ADR-0005：HUD 收窄为编排覆盖层与 `omdActivity` 退役（Accepted — P2甲 + P3甲）
 
-- **Status**：**Accepted → Implemented（2026-12-23，自测通过；待独立复核 / 真 Web UI 验收）**（用户 2026-12-22 拍板 **`P2甲 + P3甲`**）
+- **Status**：**Accepted → Implemented（2026-12-23，自测通过；独立 Critic 两轮复核 PASS，EV-56；真 Web UI 验收待做）**（用户 2026-12-22 拍板 **`P2甲 + P3甲`**）
 - **Implementation**：2026-12-23 用户「甲」后按 §3 实施；见 [Phase 1 实施报告](../audits/2026-12-23-phase1-adr0005-implementation.md) / EV-54。
 - **日期**：2026-12-21　**Owner**：lead
 - **相关**：[PROPOSAL-0002](../proposals/PROPOSAL-0002-hud-orchestration-overlay-boundary.md)（A 已选）、[PROPOSAL-0002 的 dsh-context 审计](../audits/2026-12-21-dsh-context.md)、[ADR-0002](ADR-0002-host-first-thin-orchestration.md)、[ADR-0004](ADR-0004-default-surface-measurement-and-packaging.md)、`assets/skills/hud/SKILL.zh.md`、`.omd/plans/hud-cockpit.md`

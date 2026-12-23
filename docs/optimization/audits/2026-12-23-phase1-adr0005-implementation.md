@@ -1,6 +1,6 @@
 # ADR-0005 Phase 1 实施报告：HUD 编排覆盖层减法（2026-12-23）
 
-- **Status**：**Implemented（自测通过；Critic 首轮 REVISE F1–F2 → 已修复 → 待第二轮复核；真 Web UI 验收待做）**。
+- **Status**：**Implemented（自测通过；Critic 两轮复核 PASS，EV-56；真 Web UI 验收待做）**。
 - **依据**：ADR-0005（Accepted，P2甲 + P3甲）、用户 2026-12-23 「甲」。
 - **基线**：分支 `optimization/phase0`（前一提交 `a938e8c`）。仅改仓库内文件；未安装/升级 DSH，未改全局宿主，未重跑真实宿主轮次。
 
@@ -40,7 +40,7 @@
 ## 4. 未完成 / 边界（诚实）
 
 - **未**安装/升级 DSH、未重启宿主；**未**做真实运行中 Web UI 的重载后截图与人工验收（ADR-0005 §4 第 6 项原文要求）。本次只跑了 preview mirror + `hud-audit` 静态量测。
-- 已送独立 Critic 首轮只读复核（`94c6101`）：**REVISE F1–F2**；本轮已修（见 §6），待第二轮复核后再更新状态；即使通过仍待真 Web 验收，不写 Verified。
+- 已送独立 Critic 两轮只读复核：首轮 `94c6101` **REVISE F1–F2** → 修复 `08a75c6` → 第二轮 **PASS（EV-56）**（见 §6）；仍待真 Web 验收，不写 Verified。
 - `scripts/hud-preview.mjs` 的旧场景夹具中仍有历史 host-projection 字段（client 已不读）；未逐场景重写，仅验证渲染结果与审计通过。若后续要清死场景，可另开小型清理。
 - 未改 SemVer / 未 publish / 未开始 Phase 3/4。
 
@@ -48,7 +48,7 @@
 
 1. 第二轮 Critic 复核 F1–F2 修复；PASS 后补真 Web UI 截图/人工验收，再考虑 Verified。
 
-## 6. 独立 Critic 首轮复核（EV-55 → REVISE F1–F2，已修复）
+## 6. 独立 Critic 复核（EV-55 首轮 REVISE F1–F2 → 修复 → EV-56 第二轮 PASS）
 
 Critic（只读 `94c6101`）实跑 `npm test` 61 files / 614 tests passed（本轮新回归加入前）与 `hud-audit` 198/198 clean，确认六类保留/七类移除/数据合同主体成立；裁决 **REVISE**，两处阻断：
 
@@ -60,3 +60,8 @@ Critic（只读 `94c6101`）实跑 `npm test` 61 files / 614 tests passed（本�
 - **F2**：`CAL.attention` 中英改成仅 omd 干预台账；删除旧 host 投影 exact 词条及 modelSelection 规则；进一步清理 34 条已无引用的旧 label exact key；新增 F2 源码/渲染断言（旧词不在源码与 data-tip）。
 
 修复后实测：`npm test` **61 files / 616 tests passed**；`hud-audit` **198/198 clean**（重新生成六套 preview）；client **82,196 B**。修复提交在 94c6101 之后（见 git log）。
+
+
+### 第二轮复核：PASS（EV-56）
+
+Critic 只读 `08a75c6`，实跑 `npm test` **61 files / 616 tests passed**、`hud-audit` **198/198 clean**，确认 F1/F2 均已实质关闭、未引入新阻断，结论 **PASS（仅代码复核）**。真 Web UI 截图/人工验收仍未做，状态维持 Implemented，不写 Verified。
