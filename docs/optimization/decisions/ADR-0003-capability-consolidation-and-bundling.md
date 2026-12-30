@@ -1,6 +1,6 @@
 # ADR-0003：Host-first 能力合并、拆包与弃用路线（草案）
 
-- **Status**：**Accepted（仅 Phase 3 范围，2026-12-23 用户按推荐 X4=甲）** — S10 `run_code` 质量门拆分、U4 正式关闭、50 技能/33 角色 ≥4 周只读脱敏用量盘点（不删改技能/角色）；其余内容是提案，不是执行授权。
+- **Status**：**Accepted → in-progress（仅 Phase 3 范围；2026-12-30 用户「开始 Phase 3」已执行，尚未 Verified；28 天用量窗 2026-12-30→2027-01-27）** — S10 `run_code` 质量门拆分、U4 正式关闭、50 技能/33 角色 ≥4 周只读脱敏用量盘点（不删改技能/角色）；其余内容是提案，不是执行授权。见 [Phase 3 启动报告](../audits/2026-12-30-phase3-start-report.md) / EV-58。
 - **Date**：2026-12-21
 - **Owner**：lead（草案）/ 用户（待批准）
 - **Deciders**：用户（Phase 2 逐项批准）
@@ -36,7 +36,7 @@
 | EV-09/EV-10/EV-11/EV-12/EV-13 | B/C | 上下文/记忆/验证生态候选的成熟度、来源与风险 | 除 dsh-context 外未装测；全部未做完整源码安全审计 |
 | EV-07/EV-08 | B/C | 市场/目录只作发现渠道，不是安全审计 | 目录条目动态变化 |
 | EV-14/EV-15/EV-16/EV-18 | A | ADR、发布 provenance、安全评分、要求级别可作为治理依据 | 不替代实测与人工评审 |
-| EV-45 | B | 主仓 `c2b1ded0` 全量资产盘点：50 技能（13 核心 / 37 扩展）、33 角色、`lib/keywords.js` 8 路由、`lib/worktree.js` 收缩与 U4（图 DAG 运行时二期）覆盖情况 | 静态盘点，未含 ≥4 周真实调用频次；删并前须补使用证据与独立 ADR |
+| EV-45 | B | 主仓 `c2b1ded0` 全量资产盘点：50 技能（13 核心 / 37 扩展）、33 角色、`lib/keywords.js` 8 路由（2026-12-30 复核实际 9 条含 `wiki`，旧计漏数）、`lib/worktree.js` 收缩与 U4（图 DAG 运行时二期）覆盖情况 | 静态盘点，未含 ≥4 周真实调用频次；删并前须补使用证据与独立 ADR |
 
 ## 能力面地图与候选处置（提案）
 
@@ -73,10 +73,10 @@
 - **全量清单（33）**：`analyst`, `api-reviewer`, `architect`, `build-fixer`, `code-reviewer`, `code-simplifier`, `critic`, `debugger`, `dependency-expert`, `designer`, `document-specialist`, `executor`, `explore-harness`, `explore`, `git-master`, `information-architect`, `performance-reviewer`, `planner`, `product-analyst`, `product-manager`, `qa-tester`, `quality-reviewer`, `quality-strategist`, `researcher`, `scientist`, `security-reviewer`, `style-reviewer`, `test-engineer`, `tracer`, `ux-researcher`, `verifier`, `vision`, `writer`。
 - **优先盘点候选**：6 张细分评审角色（`api-reviewer`, `code-reviewer`, `performance-reviewer`, `quality-reviewer`, `security-reviewer`, `style-reviewer`）及高度邻近角色（如 `product-analyst` vs `product-manager`、`explore` vs `explore-harness`），须在 Phase 3 按真实派发统计再立 ADR 评估是否收敛为“少而精核心卡 + 按需参数化评审清单”。
 
-### 3. `hook.js` / `keywords.js` 8 路由与原生 Skills 双触发边界
+### 3. `hook.js` / `keywords.js` 9 路由（含 `wiki`）与原生 Skills 双触发边界
 
-- `lib/keywords.js` 当前注册 **8 条关键词路由**：`cancel`, `ralph`, `autopilot`, `ralplan`, `deep-interview`, `ai-slop-cleaner`, `review`, `tdd`。
-- **风险**：`agent/pre-step` 基于关键词自动挂载技能，可能与 DSH 0.3 原生 Skills 的 `modelInvocable` 自动发现发生**双触发 / 冲突注入**（除 `/omd-cancel` 等显式强控制词外）。Phase 3 需产出 8 路由 vs 原生 `modelInvocable` 的实测双触发矩阵，明确哪些保留硬路由、哪些交回原生模型按需加载。
+- `lib/keywords.js` 当前注册 **9 条关键词路由**：`cancel`, `ralph`, `autopilot`, `ralplan`, `deep-interview`, `ai-slop-cleaner`, `review`, `tdd`, `wiki`（2026-12-30 Phase 3 审计校正：旧文档记 8 条，漏了自 2026-09 起在册的显式 `wiki` 路由）。
+- **风险**：`agent/pre-step` 基于关键词自动挂载技能，可能与 DSH 0.3 原生 Skills 的 `modelInvocable` 自动发现发生**双触发 / 冲突注入**（除 `/omd-cancel` 等显式强控制词外）。Phase 3 需产出 9 路由 vs 原生 `modelInvocable` 的实测双触发矩阵，明确哪些保留硬路由、哪些交回原生模型按需加载。2026-12-30 初版矩阵见 [Phase 3 启动报告](../audits/2026-12-30-phase3-start-report.md)：9/9 双通道可见；`cancel`/`ai-slop-cleaner`/`wiki` 存在 arm 写五模式外状态的不一致，未改路由。
 - 备注：`lib/worktree.js` 现已收缩为 `run-state` CAS 跨进程锁（`withCrossProcessFileLock`），团队 worktree 管理已委托宿主，不再列为重复自研风险。
 
 ### 4. U4（图 DAG 运行时二期）正式关闭决议
@@ -135,4 +135,13 @@ Phase 2 启动前；DSH 0.3 stable/0.4 预发布；任一项六门审计完成�
 
 ## Approval
 
-- **Pending → 2026-12-23 部分批准**：用户回复「按推荐」= X4=甲，接受 **Phase 3 范围**（S10 拆分 + U4 正式关闭 + 启动 ≥4 周本地脱敏只读用量盘点；不删改技能/角色，不导出内容不上传）。本轮未开始 Phase 3。其余条目仍待逐项 ADR/批准。
+- **Pending → 2026-12-23 部分批准**：用户回复「按推荐」= X4=甲，接受 **Phase 3 范围**（S10 拆分 + U4 正式关闭 + 启动 ≥4 周本地脱敏只读用量盘点；不删改技能/角色，不导出内容不上传）。当时未开始 Phase 3；**2026-12-30 用户「开始 Phase 3」后已进入 in-progress**（见下）。其余条目仍待逐项 ADR/批准。
+
+## Phase 3 执行记录（2026-12-30，in-progress）
+
+- **授权/分支**：用户 2026-12-30「开始 Phase 3」；分支 `optimization/phase3` 从 `e56d3bb` 切出。全量 `npm test` **64 files / 637 tests passed**。
+- **S10（STRUCT-002）**：`lib/runcode-gate.js`（5,406 B）已从 `lib/defend.js` 拆出并独立拥有语法预检/默认 tier/`ctx.tools.guard` 注册/detection；defend 仅组合装配并保留旧导出兼容。defend 20,978→17,205 B；行为等价回归 + 独立模块测试 8 条。独立复核首轮 REVISE（M1+L1–L6，无 blocker/high）→ 全部修复 → 第二轮 **PASS**（无剩余 blocker/high/medium）；详见 [Phase 3 启动报告 §4](../audits/2026-12-30-phase3-start-report.md)。
+- **U4**：`.omd/plans/upgrade-tracking.md` 的 U4 行及文末附记已正式标 `Rejected / Superseded`（宿主原生 workflow + agent-team 覆盖）；保留轮 15 已交付一期 MVP 历史，不删既有 graph 代码/资产。
+- **用量盘点（STRUCT-003）**：`scripts/phase3-usage-inventory.mjs` 已起算 28 天本地只读脱敏窗口：`startedAt=2026-12-30T03:50:54.769Z`、`dueAt=2027-01-27T03:50:54.769Z`（状态在 gitignored `.omd/phase3/usage-inventory/state.json`）；初始零起点，**到期前不 Verified、不删改技能/角色**。
+- **路由审计（初版）**：`scripts/audit-keyword-routes.mjs` 按实际 **9 条**路由（含 `wiki`；此前文档写 8 是漂移）产出矩阵：9/9 确定性 hook 样例命中、9/9 资产 `modelInvocable=true` 且在真实宿主最近 catalog（59 skills）可见；发现 `cancel`/`ai-slop-cleaner`/`wiki` 的 `arm:true` 会写五模式之外的状态，属既有状态契约不一致。初步处置：五模式 + cancel 保留硬路由；review/tdd/ai-slop-cleaner/wiki 候选交回原生按需加载（待 28 天窗 + 单独裁决）。本轮未改任何路由、hook、skill/role 资产。
+- **仍未完成**：28 天窗口（至 2027-01-27）、S10 独立复核结论、路由/状态语义决策、Phase 4；因此状态是 in-progress 而非 Verified。

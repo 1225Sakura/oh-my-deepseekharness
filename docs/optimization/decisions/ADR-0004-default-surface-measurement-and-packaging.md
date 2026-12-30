@@ -33,7 +33,7 @@
 | EV-36 | A | OpenTelemetry `semantic-conventions-genai` 统一 token 拆账口径（`cache_read.input_tokens` / `cache_write.input_tokens` / `reasoning.output_tokens` / `NO_CONTENT`） | Development 状态，接入需锁版本 |
 | EV-39 | B | 主仓 `c2b1ded0` 深度审计：`protocol.js` 5,015/5,120 B（仅余 105 B）；`context-audit.js:103` `'x'.repeat()` 低估中文 3–4 倍；`execute()` 丢弃 `assemble({ agent })` 宿主段（PTC 直接观测缝） | 只读源码核验，待主仓 Phase 0 修复并实测 |
 | EV-44 | A/B | 官方 `manifestVersion: 1`/`capabilities[]`/双 patch 分层；`dsh-standards` 仅为非官方辅助静态参考 | 见 [ADR-0007](ADR-0007-plugin-engineering-and-distribution.md)，不作运行时依赖 |
-| EV-45 | B | 主仓 50 技能 / 33 角色 / `keywords.js` 8 路由 / `worktree.js` 收缩与 U4 覆盖事实 | 仅静态盘点，未采集 ≥4 周调用频次 |
+| EV-45 | B | 主仓 50 技能 / 33 角色 / `keywords.js` 8 路由（2026-12-30 复核实际 9 条含 `wiki`）/ `worktree.js` 收缩与 U4 覆盖事实 | 仅静态盘点，未采集 ≥4 周调用频次 |
 
 ## Options considered
 

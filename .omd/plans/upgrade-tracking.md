@@ -19,7 +19,7 @@ Status: active（goal 驱动，跨会话续跑）
 | U1 | OMX autoresearch-goal 评估移植 | 本轮漂移扫描 | ✅ 关闭（R1 裁决：OMX 0.21 已退役的日落存根——重复入口；omd autoresearch 已是 dsh goal 驱动的严格超集，Contract 即 create_goal+max_goal_rounds 熔断。零移植） |
 | U2 | OMX code-review 评估+移植 | 本轮漂移扫描 | ✅ 已实现（R2）。落地=assets/skills/review/SKILL.zh.md + SKILL.md 新增「Merge-readiness 模式」节（双通道 fail-closed 门禁+合成矩阵+报告契约；不持模式状态）。流程=轻量共识（比例裁量：纯 markdown 资产、无代码/契约面）：draft → 独立 critic REVISE（3 MAJOR：来源注与「不持状态」契约矛盾/architect 词表须 lane prompt 提供/缺报告契约 BLOCK 防埋没；+4 minor）→ 按其修法逐条落地 → skills.test 5/5 绿。审计锚：评审裁决全文在本会话记录；上游=reference/oh-my-codex/skills/code-review |
 | U3 | HUD Follow-up：state.mjs 加性透传 state/fixLoops（AC10 danger 真实生效）+ tier 并入 detail 下发（真单源）+ focused 档补取数时间 | ralplan-hud-clarity verify O1/O2 | ✅ 已实现（R3，独立 verifier VERIFIED：6 文件、289/289 新鲜绿、五环单源链路实证——state.mjs 透传→buildHudView deriveTier→hud-route detail.tier→client resolveTier 优先；focused 取数行分支隔离实证；比例裁量=verify 报告已定案的小步加性变更，writer+独立 verifier 分离） |
-| U4 | graph DAG 运行时二期（audit 唯一 ⚠️；journal 格式已冻结） | audit #45 | 立项简报就绪：.omd/plans/u4-graph-runtime-brief.md（8 个必答设计问题 + 验收草案 + 非目标）——fresh session ralplan 直接以此为输入。**轮 9 附注：上游已到 v5.7.0，简报内 OMC 5.4.0 锚点行号立项前须重锚** |
+| U4 | graph DAG 运行时二期（audit 唯一 ⚠️；journal 格式已冻结） | audit #45 | ❌ **Rejected / Superseded（2026-12-30，Phase 3 / ADR-0003）** — 不再建设二期（宿主原生 workflow + agent-team 覆盖，见文末附记与 [ADR-0003](../../docs/optimization/decisions/ADR-0003-capability-consolidation-and-bundling.md)）。历史：.omd/plans/u4-graph-runtime-brief.md 曾立项就绪（8 个必答设计问题 + 验收草案 + 非目标）；轮 15 已交付的一期 MVP 保持现状不删。 |
 | U5 | 插件激活：发版升级路径（npm publish 0.4.2 + profile 插件升级）+ 宿主重启 | 轮 9 | ✅ 已发版+已升级（仅剩用户重启宿主 + /omd-doctor 验装；回退段见轮 9 附记。原 npm pack→本地 add 路径已被 registry 发版路径取代，同步收口） |
 | U6 | 多行 agent 树（依赖 active_agents 元素形状核实） | 附录 A.2 | ✅ 已实现（轮 14：自适应两级树，详见轮 14 附记）。**轮 9 附注：用户偏好=hud.json 聚合变体（聚合 team registry，不动 getStatus MCP 形状）；P2 一次性修订与 c5 一期共享（ralplan-omd-upgrade-hud-observability.md ADR 已落锤：仅 hud.json 私有面扩展，MCP wire 零变化）；轮 4 三案论证保留供其 ralplan 裁决** |
 
@@ -476,3 +476,11 @@ lhe S1/S3/S4 疑点④终局（2026-10-29，root-caused）：effort 登记属实
 - **最重工具清单**：`omd_delegate` **1,110 字符（占全开 9,918 的 11.2%）** = description 245 + parameters 811，是最大单块；它有 371 次调用**不能关**，参数 schema 可按 tool-design.md「Put parameter rules on the parameter」压缩——属 1-C 范围，本轮只出清单未改。
 - **两项上游跟进**：(1) **DSH 原生 eager/defer**——profile 的 cordis.patch.yml 已配 `deferUnlistedTools: true` + `eagerTools: [..., tool_search, tool_schema]`，但当前 dsh 0.3.0-rc.3 的 dsh-tools 全树无这四个标识，配置键为惰性；一旦上游实现，1-B 可从「默认关闭」升级为「延后加载但保留能力」（严格更好）。(2) **Anthropic defer_loading**——官方契约要求 tool search 作加载器，而 DSH 无 tool catalog 搜索器，且 `dsh-llm` 的延迟投影依赖路由 `toolUpdate` 能力、Anthropic 支持模型列表不含本机 `sakura/glm-5.4`。
 - **本轮记录收口**：本节为 S11 追加的收口记录；上文各轮附记（V-3 判定、1-B 瘦身、首轮 token 实测）仍原样保留。
+
+## 2026-12-30 Phase 3 附记：U4 正式关闭（Rejected / Superseded）
+
+- **项**：U4 graph DAG 运行时二期（原 audit #45；非其他 U 条目）。
+- **终态**：**Rejected / Superseded** —— 不继续建设、不立二期 runtime。
+- **依据**：DSH 0.3 已原生提供 `workflow`（脚本子代理编排）与 `agent-team` 共享任务板（EV-02/EV-04/EV-45）；继续自研通用 DAG 运行时违背 ADR-0002 Host-first 与非目标纪律。ADR-0003 §4「U4 正式关闭决议」与 roadmap Phase 3 已记录；本轮只关闭欠账，不改/不删既有 `lib/graph/`、`bin/graph-runner.mjs`、graph 技能或节点资产。
+- **历史区分**：上文轮 15「U4 收口（graph DAG 确定性运行时一期 MVP 落地）」保留为历史事实；本次关闭的是后续二期立项，不把已完成的一期改写为未实现。
+- **本轮记录收口**：Phase 3 U4 关闭记录（2026-12-30）。

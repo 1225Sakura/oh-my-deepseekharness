@@ -308,6 +308,7 @@
 | `omd:lib/config.js` | D10 |
 | `omd:lib/context-audit.js` | D7 |
 | `omd:lib/defend.js` | D5 |
+| `omd:lib/runcode-gate.js` | D5 |
 | `omd:lib/delegate.js` | D12 |
 | `omd:lib/events.js` | D12 |
 | `omd:lib/graph/` | D14 |
@@ -386,6 +387,9 @@
 | `omd:scripts/hud-preview.mjs` | D16 |
 | `omd:scripts/hud-audit.mjs` | D16 |
 | `omd:scripts/lib/throwaway-profile.mjs` | D16 |
+| `omd:scripts/phase3-usage-inventory.mjs` | D16 |
+| `omd:scripts/audit-keyword-routes.mjs` | D16 |
+| `omd:scripts/lib/session-archive.mjs` | D16 |
 | `omd:bin/graph-runner.mjs` | D14 |
 | `ref:oh-my-claudecode/.claude-plugin` | D8 |
 | `ref:oh-my-claudecode/.clawhip` | D11 |

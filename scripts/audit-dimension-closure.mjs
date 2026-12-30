@@ -62,6 +62,7 @@ const MAP = {
   'omd:lib/config.js': ['D10'],
   'omd:lib/context-audit.js': ['D7'],
   'omd:lib/defend.js': ['D5'],
+  'omd:lib/runcode-gate.js': ['D5'], // Phase 3/STRUCT-002：S10 run_code erasable-syntax 独立质量门
   'omd:lib/delegate.js': ['D12'],
   'omd:lib/events.js': ['D12'],
   'omd:lib/graph/': ['D14'],
@@ -140,6 +141,9 @@ const MAP = {
   'omd:scripts/lib/preflight-checks.mjs': ['D16'], // 预飞门结构化判定（Vitest JSON reporter 等）
   'omd:scripts/hud-preview.mjs': ['D16'], // HUD 面板的「镜子」：真实 bundle → 亮/暗页面，供截图与 DOM 量测（改面板先照镜子）
   'omd:scripts/hud-audit.mjs': ['D16'], // HUD 预览页的真实浏览器量测（溢出/截断/裁切/对比度）——镜子的尺子
+  'omd:scripts/phase3-usage-inventory.mjs': ['D16'], // Phase 3：≥4 周本地只读脱敏用量盘点（聚合计数，零正文）
+  'omd:scripts/audit-keyword-routes.mjs': ['D16'], // Phase 3：关键词路由 vs 原生 modelInvocable 双通道审计
+  'omd:scripts/lib/session-archive.mjs': ['D16'], // Phase 3：本地 v4 会话归档只读解码助手
   'omd:scripts/lib/throwaway-profile.mjs': ['D16'], // 三验证脚本共用的一次性 profile 纪律（守卫/清理，可测）
   'omd:bin/graph-runner.mjs': ['D14'],
   // reference/oh-my-claudecode 顶层（按名取仓；快照 v5.7.0 实测 32 目录，逐目录规则）
