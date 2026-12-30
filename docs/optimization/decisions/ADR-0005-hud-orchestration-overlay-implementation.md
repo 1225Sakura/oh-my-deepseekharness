@@ -1,7 +1,7 @@
 # ADR-0005：HUD 收窄为编排覆盖层与 `omdActivity` 退役（Accepted — P2甲 + P3甲）
 
-- **Status**：**Accepted → Implemented（2026-12-23，自测通过；独立 Critic 两轮复核 PASS，EV-56；真 Web UI 验收待做）**（用户 2026-12-22 拍板 **`P2甲 + P3甲`**）
-- **Implementation**：2026-12-23 用户「甲」后按 §3 实施；见 [Phase 1 实施报告](../audits/2026-12-23-phase1-adr0005-implementation.md) / EV-54。
+- **Status**：**Accepted → Implemented → Verified（2026-12-30；真 Web UI 验收 PASS，EV-57；独立 Critic 两轮复核 PASS，EV-56）**（用户 2026-12-22 拍板 **`P2甲 + P3甲`**）
+- **Implementation**：2026-12-23 用户「甲」后按 §3 实施；见 [Phase 1 实施报告](../audits/2026-12-23-phase1-adr0005-implementation.md) / EV-54。2026-12-30 在用户批准的 `web` profile 重挂载后完成真 Web UI 验收，见 [真 Web UI 验收记录](../audits/2026-12-30-adr0005-live-web-acceptance.md) / EV-57。
 - **日期**：2026-12-21　**Owner**：lead
 - **相关**：[PROPOSAL-0002](../proposals/PROPOSAL-0002-hud-orchestration-overlay-boundary.md)（A 已选）、[PROPOSAL-0002 的 dsh-context 审计](../audits/2026-12-21-dsh-context.md)、[ADR-0002](ADR-0002-host-first-thin-orchestration.md)、[ADR-0004](ADR-0004-default-surface-measurement-and-packaging.md)、`assets/skills/hud/SKILL.zh.md`、`.omd/plans/hud-cockpit.md`
 
@@ -65,6 +65,13 @@
 5. `minimal`/`focused`/`full` 档位与中英文文案一致；没有遗留死代码/死文案/悬空口径。
 6. `npm test` 全绿（计数如有变化同步 README），语法门通过；真实 Web UI 截图/人工验收记录。
 7. **`lib/projection/*`（`omdActivity`）移除验证（`P3甲`）**：宿主启动日志零残留报错，`lib/hud-route.js` 零重复 `isSafeWorkspaceCwd()`，`scripts/hud-audit.mjs` 0 溢出/0 对比度回归，`lib/client.js` 体积显著下降。
+
+### 4.1 真 Web UI 验收（2026-12-30，EV-57）
+
+- 用户批准「甲」：执行 `dsh plugin --profile web add D:\omd` 恢复 `link:D:/omd`。运行中 DSH 热加载 omd，宿主 PID 18868 未重启（11:07:24 启动）；新开已认证 Edge 标签加载真实 Web UI。
+- 实测通过：已登录 Edge 的 `omd HUD` 右侧视图可见；默认聚焦空态只有待命/启动提示/固定负载/记忆，无宿主投影仪表；设置卡仅「固定负载/记忆」两个开关 + 三档预设/服务端默认/恢复默认；`精简` 仅状态行+纯文本卡；`完整` 出现工具调用（16 次，fallback 0）与「数据源（维护诊断）」（cwd、最近取数、数据源）；最后已恢复默认聚焦。
+- 同机证据：真实路由返回 `ok:true`，`detail` 含 `context`、顶层含 `toolCalls`，无已删 `counts/effort/recent`；`omd_hud_render`/`omd_hud_summary` 输出一致；截图与哈希见验收记录。
+- 边界：空态实机；中文/深色；英文/浅色/窄宽仍由 preview/audit/测试覆盖。未冷重启宿主，故本轮不新增启动日志样本；活动态与 F2 tooltip 仍以源码/preview/Critic 为证。
 
 ## 5. 回滚与弃用
 

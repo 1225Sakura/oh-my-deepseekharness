@@ -1,6 +1,6 @@
 # 优化登记表（Registry）
 
-> 本表是优化工作项的**唯一索引**；论证与证据分别链接到 ADR/audits/evidence，不在此复制。状态词表与结论图例见 [README.md](README.md#状态词表与图例)。主仓锚点：`1225Sakura/oh-my-deepseekharness@c2b1ded0`（`v0.9.1`）。最后更新：**2026-12-23**（Phase 0 执行后）。
+> 本表是优化工作项的**唯一索引**；论证与证据分别链接到 ADR/audits/evidence，不在此复制。状态词表与结论图例见 [README.md](README.md#状态词表与图例)。主仓锚点：`1225Sakura/oh-my-deepseekharness@c2b1ded0`（`v0.9.1`）。最后更新：**2026-12-30**（Phase 1 真 Web 验收后）。
 
 ## 活跃登记
 
@@ -37,7 +37,7 @@
 | STRUCT-002 | 结构/发布 | Phase 3/4 收口：Phase 3 拆分 `lib/defend.js` S10 `run_code` 质量门；Phase 4 按 [ADR-0007](decisions/ADR-0007-plugin-engineering-and-distribution.md) 推进 `0.9.2` npm 正式发版与 Trusted Publishing provenance | proposed（待前三阶段收口及独立发版审批） | lead | EV-15/33/34/39/44 | 线上 npm 停在 `0.8.1`（`<0.3.0`，无 provenance），主仓已 `0.9.1`；拆分 S10 后保持质量门永久留 `omd`；发版须另批 | `preflight-host --version 0.3.0-rc.4 --e2e` 全绿与用户发版批准 |
 | STRUCT-003 | 结构/治理 | Phase 3：50 技能/33 角色 ≥4 周使用频次盘点、`keywords.js` 8 路由 vs 原生 `modelInvocable` 双触发审计、**U4（DAG 运行时二期）正式关闭** | proposed（`S4甲` 已记录边界与 U4 Rejected/Superseded；待主仓 Phase 3 执行统计与同步） | lead | EV-02/04/45；[ADR-0003](decisions/ADR-0003-capability-consolidation-and-bundling.md)、[roadmap.md](roadmap.md) | 高重叠候选含 5 造船技能与 6 `*-reviewer`；未经 ≥4 周证据与独立 ADR 不删改任何技能/角色 | 收集满 ≥4 周脱敏日志或 DSH Skills 接口变动 |
 | IDEA-001 | 研究/自研候选 | Evidence Contract v0（验收契约 + 独立 verifier） | proposed（`O4甲 + P4甲 + S2甲`：纯提示词 Stage C 已暂停，Layer 1 已立项 [ADR-0006](decisions/ADR-0006-evidence-contract-layer1-deterministic.md)） | lead | EV-04、EV-13、EV-21～23、EV-28、EV-30～33、EV-38～40；[ADR-0003](decisions/ADR-0003-capability-consolidation-and-bundling.md) | [PROPOSAL-0001](proposals/PROPOSAL-0001-evidence-contract-v0.md)；[Stage B 报告](audits/2026-12-21-evidence-contract-stage-b.md)；[PROPOSAL-0003 v3](proposals/PROPOSAL-0003-evidence-contract-stage-c.md)；[ADR-0006](decisions/ADR-0006-evidence-contract-layer1-deterministic.md)（补 `dsh-doublecheck` Gap Memo + `gate-report.json` 摘要；0 新默认工具） | `ADR-0006` 独立 Critic 复核与二次签批 |
-| HUD-001 | 提案/实施 | HUD 编排覆盖层边界 + `omdActivity` 退役（M3） | **implemented（2026-12-23 自测通过；Critic 两轮复核 PASS，EV-56；待真 Web 验收）** | lead | EV-02/04/10/26/27/30/33/37/39/54/55/56；[PROPOSAL-0002](proposals/PROPOSAL-0002-hud-orchestration-overlay-boundary.md)、[ADR-0005](decisions/ADR-0005-hud-orchestration-overlay-implementation.md)、[Phase 1 实施报告](audits/2026-12-23-phase1-adr0005-implementation.md) | 保留 6 项编排卡、移除 7 项重复仪表盘与 `lib/projection/*`（16.7 KB），`hud-route.js` 复用 `cwd-guard.js`，保留 MCP wire 与 `hudRoute: false`；client 128,537→82,196 B | 代码复核 PASS；待真 Web 重启后截图验收（不写 Verified） |
+| HUD-001 | 提案/实施 | HUD 编排覆盖层边界 + `omdActivity` 退役（M3） | **verified（2026-12-30；Critic 两轮复核 PASS EV-56；真 Web UI 验收 PASS EV-57）** | lead | EV-02/04/10/26/27/30/33/37/39/54/55/56/57；[PROPOSAL-0002](proposals/PROPOSAL-0002-hud-orchestration-overlay-boundary.md)、[ADR-0005](decisions/ADR-0005-hud-orchestration-overlay-implementation.md)、[Phase 1 实施报告](audits/2026-12-23-phase1-adr0005-implementation.md)、[真 Web 验收记录](audits/2026-12-30-adr0005-live-web-acceptance.md) | 保留 6 项编排卡、移除 7 项重复仪表盘与 `lib/projection/*`（16.7 KB），`hud-route.js` 复用 `cwd-guard.js`，保留 MCP wire 与 `hudRoute: false`；client 128,537→82,196 B；真实 focused/full/minimal 与设置/路由/MCP 已验收，偏好已恢复默认聚焦 | 真 Web 验收 PASS（EV-57）；后续宿主 UI/权限/slot API 变化时复验 |
 
 ## 说明
 

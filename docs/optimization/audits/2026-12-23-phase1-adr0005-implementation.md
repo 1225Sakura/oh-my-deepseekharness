@@ -1,8 +1,8 @@
 # ADR-0005 Phase 1 实施报告：HUD 编排覆盖层减法（2026-12-23）
 
-- **Status**：**Implemented（自测通过；Critic 两轮复核 PASS，EV-56；真 Web UI 验收待做）**。
+- **Status**：**Verified（2026-12-30；真 Web UI 验收 PASS，EV-57；Critic 两轮复核 PASS，EV-56；自测通过）**。
 - **依据**：ADR-0005（Accepted，P2甲 + P3甲）、用户 2026-12-23 「甲」。
-- **基线**：分支 `optimization/phase0`（前一提交 `a938e8c`）。仅改仓库内文件；未安装/升级 DSH，未改全局宿主，未重跑真实宿主轮次。
+- **基线（2026-12-23 实施时）**：分支 `optimization/phase0`（前一提交 `a938e8c`）。仅改仓库内文件；未安装/升级 DSH，未改全局宿主，未重跑真实宿主轮次。2026-12-30 后补真 Web 验收，见 §7。
 
 ## 1. 结果（对照 ADR-0005 §2–§4）
 
@@ -39,14 +39,14 @@
 
 ## 4. 未完成 / 边界（诚实）
 
-- **未**安装/升级 DSH、未重启宿主；**未**做真实运行中 Web UI 的重载后截图与人工验收（ADR-0005 §4 第 6 项原文要求）。本次只跑了 preview mirror + `hud-audit` 静态量测。
-- 已送独立 Critic 两轮只读复核：首轮 `94c6101` **REVISE F1–F2** → 修复 `08a75c6` → 第二轮 **PASS（EV-56）**（见 §6）；仍待真 Web 验收，不写 Verified。
+- ~~**未**做真实运行中 Web UI 的重载后截图与验收~~ → **2026-12-30 已补**：用户批准「甲」，重挂载本地 omd 到 `web` profile，真 Web HUD 三档、设置、路由与 MCP 实测通过（§7、EV-57）。实施当时（2026-12-23）只跑了 preview mirror + `hud-audit` 静态量测。
+- 已送独立 Critic 两轮只读复核：首轮 `94c6101` **REVISE F1–F2** → 修复 `08a75c6` → 第二轮 **PASS（EV-56）**（见 §6）；2026-12-30 真 Web 验收通过后升 Verified（§7）。
 - `scripts/hud-preview.mjs` 的旧场景夹具中仍有历史 host-projection 字段（client 已不读）；未逐场景重写，仅验证渲染结果与审计通过。若后续要清死场景，可另开小型清理。
 - 未改 SemVer / 未 publish / 未开始 Phase 3/4。
 
 ## 5. 下一步建议
 
-1. 第二轮 Critic 复核 F1–F2 修复；PASS 后补真 Web UI 截图/人工验收，再考虑 Verified。
+1. ~~第二轮 Critic 复核 F1–F2 修复；PASS 后补真 Web UI 截图/人工验收，再考虑 Verified。~~ 已完成：Critic EV-56 PASS → 真 Web 验收 EV-57 → Verified。
 
 ## 6. 独立 Critic 复核（EV-55 首轮 REVISE F1–F2 → 修复 → EV-56 第二轮 PASS）
 
@@ -64,4 +64,13 @@ Critic（只读 `94c6101`）实跑 `npm test` 61 files / 614 tests passed（本�
 
 ### 第二轮复核：PASS（EV-56）
 
-Critic 只读 `08a75c6`，实跑 `npm test` **61 files / 616 tests passed**、`hud-audit` **198/198 clean**，确认 F1/F2 均已实质关闭、未引入新阻断，结论 **PASS（仅代码复核）**。真 Web UI 截图/人工验收仍未做，状态维持 Implemented，不写 Verified。
+Critic 只读 `08a75c6`，实跑 `npm test` **61 files / 616 tests passed**、`hud-audit` **198/198 clean**，确认 F1/F2 均已实质关闭、未引入新阻断，结论 **PASS（仅代码复核）**。当时真 Web UI 验收未做，状态维持 Implemented；2026-12-30 已由 §7 关闭并升 Verified。
+
+## 7. 真 Web UI 验收（2026-12-30，EV-57）
+
+- **结论：PASS**。完整取证与截图见 [2026-12-30 真 Web UI 验收记录](2026-12-30-adr0005-live-web-acceptance.md)。
+- **前置**：验收发现 `web` profile 的包清单已无 omd（11 包），真实 `hud.json` 为 404；用户 2026-12-30 选「甲」批准重挂载。`dsh plugin --profile web add D:\omd` 退出 0，恢复 `@sakura12/oh-my-deepseekharness@link:D:/omd`（12 包，SymbolicLink → `D:\omd`）。
+- **加载**：运行宿主热加载 omd，PID 18868（11:07:24 启动）未变，未冷重启；新开已登录 Edge 标签载入真实 Web UI 的 `omd HUD` 右侧视图。
+- **实机结果**：真实路由 `ok:true`，`preset:focused`，`detail` 含 `context`、顶层含 `toolCalls`，无 `counts/effort/recent`；默认聚焦空态只显示待命/启动提示/固定负载/记忆；设置卡只暴露固定负载、记忆两个开关与预设/默认/恢复；`精简` 仅状态行+纯文本卡；`完整` 显示工具调用（16 次、fallback 0）与「数据源（维护诊断）」。已用「恢复默认」回到聚焦。
+- **证据文件**：三张 2560×1392 原始窗口截图 + 590×1010 HUD 裁切，保存在 `docs/optimization/audits/assets/2026-12-30-adr0005-live-web/`（SHA-256 见验收记录）。
+- **边界**：实机为 idle 空态、中文/深色、单机 Windows Edge；英文/浅色/窄宽由 preview/audit/单测覆盖。未在实机触发活动态与 omd 干预「需要你」；F2 tooltip 文案由源码/单测/预览复核。未冷重启，故本轮不新增启动日志样本。
